@@ -748,12 +748,6 @@ abstract class AppLocalizations {
   /// **'New note type'**
   String get noteTypesAdd;
 
-  /// Name of a note type when it is created.
-  ///
-  /// In en, this message translates to:
-  /// **'New note type'**
-  String get noteTypeDefaultName;
-
   /// Name of the first field of a new note type.
   ///
   /// In en, this message translates to:
@@ -1335,6 +1329,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Study {name}'**
   String decksStudy(String name);
+
+  /// Built-in note type: a front and a back, one card.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get builtInBasic;
+
+  /// Built-in note type picker: what Basic is.
+  ///
+  /// In en, this message translates to:
+  /// **'A front and a back, one card.'**
+  String get builtInBasicDescription;
+
+  /// Built-in note type: a front and a back, a card each way.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic + reverse'**
+  String get builtInReverse;
+
+  /// Built-in note type picker: what Basic + reverse is.
+  ///
+  /// In en, this message translates to:
+  /// **'A front and a back, a card each way.'**
+  String get builtInReverseDescription;
+
+  /// Built-in Basic + reverse: the card asking with the front.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get builtInReverseForward;
+
+  /// Built-in Basic + reverse: the card asking with the back.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse'**
+  String get builtInReverseBackward;
+
+  /// Built-in note type: a word, its reading, meaning, and an example.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get builtInVocabulary;
+
+  /// Built-in note type picker: what Vocabulary is.
+  ///
+  /// In en, this message translates to:
+  /// **'A word with its reading, meaning, and an example.'**
+  String get builtInVocabularyDescription;
+
+  /// Built-in Vocabulary: the field holding the word.
+  ///
+  /// In en, this message translates to:
+  /// **'Word'**
+  String get builtInWord;
+
+  /// Built-in Vocabulary: the field holding how the word is read.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get builtInReading;
+
+  /// Built-in Vocabulary: the field holding what the word means.
+  ///
+  /// In en, this message translates to:
+  /// **'Meaning'**
+  String get builtInMeaning;
+
+  /// Built-in Vocabulary: the field holding an example sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Example'**
+  String get builtInExample;
+
+  /// Built-in Vocabulary: the card asking with the word.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition'**
+  String get builtInRecognition;
 }
 
 class _AppLocalizationsDelegate

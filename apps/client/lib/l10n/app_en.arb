@@ -464,10 +464,6 @@
   "@noteTypesAdd": {
     "description": "Note types: creates a note type."
   },
-  "noteTypeDefaultName": "New note type",
-  "@noteTypeDefaultName": {
-    "description": "Name of a note type when it is created."
-  },
   "noteTypeDefaultFront": "Front",
   "@noteTypeDefaultFront": {
     "description": "Name of the first field of a new note type."
@@ -998,5 +994,57 @@
         "type": "String"
       }
     }
+  },
+  "builtInBasic": "Basic",
+  "@builtInBasic": {
+    "description": "Built-in note type: a front and a back, one card."
+  },
+  "builtInBasicDescription": "A front and a back, one card.",
+  "@builtInBasicDescription": {
+    "description": "Built-in note type picker: what Basic is."
+  },
+  "builtInReverse": "Basic + reverse",
+  "@builtInReverse": {
+    "description": "Built-in note type: a front and a back, a card each way."
+  },
+  "builtInReverseDescription": "A front and a back, a card each way.",
+  "@builtInReverseDescription": {
+    "description": "Built-in note type picker: what Basic + reverse is."
+  },
+  "builtInReverseForward": "Forward",
+  "@builtInReverseForward": {
+    "description": "Built-in Basic + reverse: the card asking with the front."
+  },
+  "builtInReverseBackward": "Reverse",
+  "@builtInReverseBackward": {
+    "description": "Built-in Basic + reverse: the card asking with the back."
+  },
+  "builtInVocabulary": "Vocabulary",
+  "@builtInVocabulary": {
+    "description": "Built-in note type: a word, its reading, meaning, and an example."
+  },
+  "builtInVocabularyDescription": "A word with its reading, meaning, and an example.",
+  "@builtInVocabularyDescription": {
+    "description": "Built-in note type picker: what Vocabulary is."
+  },
+  "builtInWord": "Word",
+  "@builtInWord": {
+    "description": "Built-in Vocabulary: the field holding the word."
+  },
+  "builtInReading": "Reading",
+  "@builtInReading": {
+    "description": "Built-in Vocabulary: the field holding how the word is read."
+  },
+  "builtInMeaning": "Meaning",
+  "@builtInMeaning": {
+    "description": "Built-in Vocabulary: the field holding what the word means."
+  },
+  "builtInExample": "Example",
+  "@builtInExample": {
+    "description": "Built-in Vocabulary: the field holding an example sentence."
+  },
+  "builtInRecognition": "Recognition",
+  "@builtInRecognition": {
+    "description": "Built-in Vocabulary: the card asking with the word."
   }
 }
