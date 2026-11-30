@@ -5,6 +5,8 @@ import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'buttons.dart';
+import 'rows.dart';
+import 'segmented_choice.dart';
 
 /// Asks to confirm an action, such as removing something, with [title],
 /// [message], and a button labelled [confirm] beside Cancel. Completes with
@@ -17,52 +19,186 @@ Future<bool> confirm(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (context) {
-      final colors = context.colors;
-      final type = context.type;
-      final l10n = AppLocalizations.of(context);
-      return Dialog(
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          side: BorderSide(color: colors.border),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(Spacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: type.title.copyWith(color: colors.text)),
-                const SizedBox(height: Spacing.sm),
-                Text(
-                  message,
-                  style: type.body.copyWith(color: colors.textMuted),
-                ),
-                const SizedBox(height: Spacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    QuietButton(
-                      label: l10n.commonCancel,
-                      onPressed: () => Navigator.of(context).pop(false),
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    Button(
-                      label: confirm,
-                      onPressed: () => Navigator.of(context).pop(true),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
+    builder: (context) => _DialogFrame(
+      title: title,
+      body: Text(
+        message,
+        style: context.type.body.copyWith(color: context.colors.textMuted),
+      ),
+      confirm: confirm,
+      onConfirm: () => Navigator.of(context).pop(true),
+    ),
   );
   return confirmed ?? false;
+}
+
+/// Asks for a name, such as of a new deck, in a field labelled [label] that
+/// starts with [initial]. Completes with the name, trimmed, or null when
+/// cancelled. [confirm] waits until the name is not empty.
+Future<String?> promptName(
+  BuildContext context, {
+  required String title,
+  required String label,
+  required String confirm,
+  String initial = '',
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => _NameDialog(
+    title: title,
+    label: label,
+    confirm: confirm,
+    initial: initial,
+  ),
+);
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.label,
+    required this.confirm,
+    required this.initial,
+  });
+
+  final String title;
+  final String label;
+  final String confirm;
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial)
+    ..selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: widget.initial.length,
+    );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _controller,
+    builder: (context, _) => _DialogFrame(
+      title: widget.title,
+      body: TextField(
+        controller: _controller,
+        autofocus: true,
+        onSubmitted: (_) => _submit(),
+        style: context.type.body,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          isDense: true,
+          filled: true,
+          fillColor: context.colors.surfaceSunken,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Radii.sm),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+      confirm: widget.confirm,
+      onConfirm: _controller.text.trim().isEmpty ? null : _submit,
+    ),
+  );
+}
+
+/// Asks to pick one of [choices], each a row to tap. Completes with the
+/// choice picked, or null when cancelled.
+Future<Choice<T>?> choose<T>(
+  BuildContext context, {
+  required String title,
+  required List<Choice<T>> choices,
+}) => showDialog<Choice<T>>(
+  context: context,
+  builder: (context) => _DialogFrame(
+    title: title,
+    body: Flexible(
+      child: SingleChildScrollView(
+        child: RowGroup(
+          children: [
+            for (final choice in choices)
+              ListRow(
+                title: choice.label,
+                leading: choice.icon == null ? null : Icon(choice.icon),
+                trailing: const SizedBox.shrink(),
+                onTap: () => Navigator.of(context).pop(choice),
+              ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// A dialog with [title] over [body], and Cancel beside a button labelled
+/// [confirm] when there is one.
+class _DialogFrame extends StatelessWidget {
+  const _DialogFrame({
+    required this.title,
+    required this.body,
+    this.confirm,
+    this.onConfirm,
+  });
+
+  final String title;
+  final Widget body;
+  final String? confirm;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = AppLocalizations.of(context);
+    return Dialog(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: colors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: context.type.title.copyWith(color: colors.text),
+              ),
+              const SizedBox(height: Spacing.sm),
+              body,
+              const SizedBox(height: Spacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  QuietButton(
+                    label: l10n.commonCancel,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  if (confirm case final confirm?) ...[
+                    const SizedBox(width: Spacing.sm),
+                    Button(label: confirm, onPressed: onConfirm),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
