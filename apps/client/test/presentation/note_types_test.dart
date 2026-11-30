@@ -112,29 +112,43 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('settings lead to the note types, where one is made', (
+  testWidgets('settings lead to the built-in note types, and one is made', (
     tester,
   ) async {
     await pump(tester, at: '/settings');
     await tap(tester, find.text('Note types'));
     await tester.pumpAndSettle();
     expect(find.byType(NoteTypesScreen), findsOneWidget);
-    expect(find.text('No note types yet.'), findsOneWidget);
+    for (final name in ['Basic', 'Basic + reverse', 'Vocabulary']) {
+      expect(find.text(name), findsOneWidget, reason: 'seeded on first use');
+    }
 
     await tap(tester, find.text('New note type'));
     await tester.pumpAndSettle();
+    await tap(
+      tester,
+      find.text('A word with its reading, meaning, and an example.'),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.byType(NoteTypeEditorScreen), findsOneWidget);
-    expect(field('Front'), findsOneWidget);
-    expect(field('Back'), findsOneWidget);
+    expect(field('Word'), findsOneWidget);
     final collections = await tester.runAsync(repos.collections.collections);
     expect(collections!.single.name, 'My collection');
     final types = await tester.runAsync(
       () => repos.noteTypes.noteTypes(collections.single.id),
     );
-    final made = types!.single;
+    expect(types, hasLength(4));
+    final made = types!.where((t) => t.name == 'Vocabulary').last;
     expect(made.duplicateCheck, made.fields.first.id);
-    expect(made.templates.single.fieldNames, {'Front', 'Back'});
+    expect(made.fields.first.isRequired, isTrue);
+    expect(made.templates.single.name, 'Recognition');
+    expect(made.templates.single.fieldNames, {
+      'Word',
+      'Reading',
+      'Meaning',
+      'Example',
+    });
   });
 
   testWidgets('renaming a field rewrites the cards that show it', (

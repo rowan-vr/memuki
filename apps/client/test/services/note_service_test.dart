@@ -4,7 +4,9 @@ import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
 import 'package:memuki/domain/review.dart';
+import 'package:memuki/l10n/generated/app_localizations_en.dart';
 import 'package:memuki/scheduler/schedulers.dart';
+import 'package:memuki/services/built_in_note_types.dart';
 import 'package:memuki/services/note_service.dart';
 import 'package:memuki/services/review_service.dart';
 
@@ -75,6 +77,20 @@ void main() {
   Future<Set<StudyCardTemplateId>> templatesOf(NoteId id) async => {
     for (final c in await repos.cards.cardsOfNote(id)) c.templateId,
   };
+
+  test('a collection is made with the note types given', () async {
+    final other = Collection(id: CollectionId.generate(), name: 'Korean');
+    await service.createCollection(
+      other,
+      builtInNoteTypes(AppLocalizationsEn()),
+    );
+    final types = await repos.noteTypes.noteTypes(other.id);
+    expect(types.map((t) => t.name), [
+      'Basic',
+      'Basic + reverse',
+      'Vocabulary',
+    ]);
+  });
 
   test('a new note gets the cards it makes, in the given deck', () async {
     final n = note({word.id: '猫'});

@@ -212,6 +212,7 @@ A template is content in the same format, whose marks place fields:
 - Note types are edited under Settings, in the active collection, which is made on first use. Changes are a draft until saved, and saving waits until every template has one front and one back and names only fields the note type has.
   - Fields are reordered by dragging. A name is applied when it is done, on Enter or when focus leaves, and reverts when it is empty or taken.
   - One card is edited at a time, picked from a row of buttons; a new card is picked when added. It is edited visually or as source, and previewed with each field showing its name.
+- Built-in note types are offered ready-made, named in the app's language: Basic (Front and Back, one card), Basic + reverse (a card each way), and Vocabulary (Word, Reading, Meaning, and Example, with a Recognition card). Each has its first field required and as the duplicate check. A new collection starts with them, and "New note type" makes any of them again. Once made, a built-in is an ordinary note type.
 - Schema version 9 added the field settings and template source. Templates from before it get a basic source: the first field as the prompt on the front, the rest on the back.
 
 ### Notes and their cards
@@ -227,7 +228,7 @@ A template is content in the same format, whose marks place fields:
 
 ### Collections and decks
 
-- The app works on one collection at a time: the one picked on the device, kept in its preferences, or else the first by name. A collection is made the first time one is needed. The Decks tab switches, makes, renames, and deletes collections; the last one cannot be deleted.
+- The app works on one collection at a time: the one picked on the device, kept in its preferences, or else the first by name. A collection is made, with the built-in note types, the first time one is needed. The Decks tab switches, makes, renames, and deletes collections; the last one cannot be deleted.
 - Decks show as a tree, with subdecks that can be hidden. Each deck can get a subdeck, a new name, or a new parent, and deleting one first says how many cards and subdecks go with it.
 - Each deck shows its new, learning, and review cards for today, counting its subdecks, from the same study queue a review session uses. The counts are worked out again when cards, scheduling states, or review events change.
 
