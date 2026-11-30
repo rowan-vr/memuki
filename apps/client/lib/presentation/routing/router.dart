@@ -16,6 +16,7 @@ import '../notes/note_editor_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/app_shell.dart';
+import '../study/review_screen.dart';
 
 part 'router.g.dart';
 
@@ -116,6 +117,19 @@ class DecksRoute extends GoRouteData with $DecksRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const DecksScreen();
+}
+
+/// The review screen, studying the deck with [id] and the decks below it.
+/// Outside the shell, so nothing but the card is on screen.
+@TypedGoRoute<StudyRoute>(path: '/study/:id')
+class StudyRoute extends GoRouteData with $StudyRoute {
+  const StudyRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ReviewScreen(deckId: DeckId.parse(id));
 }
 
 class SettingsRoute extends GoRouteData with $SettingsRoute {

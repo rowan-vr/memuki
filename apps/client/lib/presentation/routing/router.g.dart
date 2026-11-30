@@ -6,7 +6,7 @@ part of 'router.dart';
 // GoRouterGenerator
 // **************************************************************************
 
-List<RouteBase> get $appRoutes => [$shellRouteData];
+List<RouteBase> get $appRoutes => [$shellRouteData, $studyRoute];
 
 RouteBase get $shellRouteData => StatefulShellRouteData.$route(
   factory: $ShellRouteDataExtension._fromState,
@@ -342,6 +342,36 @@ mixin $ContentPlaygroundRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/developer/content');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $studyRoute => GoRouteData.$route(
+  path: '/study/:id',
+  hasOverriddenOnExit: false,
+  factory: $StudyRoute._fromState,
+);
+
+mixin $StudyRoute on GoRouteData {
+  static StudyRoute _fromState(GoRouterState state) =>
+      StudyRoute(id: state.pathParameters['id']!);
+
+  StudyRoute get _self => this as StudyRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/study/${Uri.encodeComponent(_self.id)}');
 
   @override
   void go(BuildContext context) => context.go(location);

@@ -17,6 +17,7 @@ import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../notes/note_editor_screen.dart';
+import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -413,6 +414,7 @@ class _DeckRow extends StatelessWidget {
     final queue = this.queue;
     return ListRow(
       title: deck.name,
+      onTap: () => StudyRoute(id: deck.id.value).push<void>(context),
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

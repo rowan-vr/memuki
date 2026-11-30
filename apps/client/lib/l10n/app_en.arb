@@ -925,5 +925,78 @@
         "type": "String"
       }
     }
+  },
+  "durationHours": "{count, plural, =1{1 hr} other{{count} hr}}",
+  "@durationHours": {
+    "description": "A duration in hours, such as the interval shown on a grade button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMonths": "{count, plural, =1{1 month} other{{count} months}}",
+  "@durationMonths": {
+    "description": "A duration in months, such as the interval shown on a grade button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationYears": "{years} yr",
+  "@durationYears": {
+    "description": "A duration in years, to one decimal place, such as the interval shown on a grade button.",
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "studyBurns": "Burns",
+  "@studyBurns": {
+    "description": "Review: shown on a grade button instead of an interval when the grade would burn the card."
+  },
+  "studyShowAnswer": "Show answer",
+  "@studyShowAnswer": {
+    "description": "Review: reveals the back of the card."
+  },
+  "studyUndo": "Undo last grade",
+  "@studyUndo": {
+    "description": "Review: undoes the last grade of this session and shows that card again."
+  },
+  "studyDoneTitle": "Done for now",
+  "@studyDoneTitle": {
+    "description": "Review: shown when no cards are left to study in the deck."
+  },
+  "studyDoneBody": "No cards are left to study in this deck today.",
+  "@studyDoneBody": {
+    "description": "Review: explains that nothing is left today."
+  },
+  "studyNextDue": "The next learning card is due at {time}.",
+  "@studyNextDue": {
+    "description": "Review: when a learning card falls due later today.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "studyBackToDecks": "Back to decks",
+  "@studyBackToDecks": {
+    "description": "Review: leaves the review screen once done."
+  },
+  "studyKeysHint": "Space to reveal · 1–4 to grade · Z to undo",
+  "@studyKeysHint": {
+    "description": "Review: the keyboard keys of the review screen."
+  },
+  "decksStudy": "Study {name}",
+  "@decksStudy": {
+    "description": "Decks: opens the review screen for a deck, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

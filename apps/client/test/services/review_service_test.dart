@@ -74,6 +74,17 @@ void main() {
     );
   });
 
+  test('previews each grade without recording it', () async {
+    final (_, card) = await japanese.addNote('猫');
+    final preview = await service.preview(card.id);
+    final good = await service.review(card.id, Grade.good);
+
+    expect(preview.keys, Grade.values);
+    expect(preview[Grade.good], good.due);
+    expect(preview[Grade.again]!.isBefore(preview[Grade.easy]!), isTrue);
+    expect(await repos.reviews.history(card.id), hasLength(1));
+  });
+
   test('later reviews continue from the saved state', () async {
     final (_, card) = await japanese.addNote('猫');
     final first = await service.review(card.id, Grade.good);

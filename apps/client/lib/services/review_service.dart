@@ -84,6 +84,23 @@ class ReviewService {
     );
   });
 
+  /// When the card would next be due if graded now with each grade, or
+  /// null for a grade that would burn it. Nothing is recorded.
+  Future<Map<Grade, DateTime?>> preview(StudyCardId cardId) =>
+      _db.transaction(() async {
+        final target = await _target(cardId);
+        return {
+          for (final grade in Grade.values)
+            grade: _engine
+                .apply(
+                  target.before,
+                  _event(target, ReviewEventKind.review, grade: grade),
+                  target.settings,
+                )
+                .due,
+        };
+      });
+
   /// Burns a card manually. Throws [InvalidReviewEventException] if it is
   /// burned already.
   Future<SchedulingState> burn(StudyCardId cardId) => _db.transaction(() async {

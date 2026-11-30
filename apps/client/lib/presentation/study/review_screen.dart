@@ -1,0 +1,406 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/card_generation.dart';
+import '../../domain/content/card_renderer.dart';
+import '../../domain/content/content_parser.dart';
+import '../../domain/ids.dart';
+import '../../domain/review.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../scheduler/study_queue.dart';
+import '../../services/providers.dart';
+import '../../storage/providers.dart';
+import '../components/buttons.dart';
+import '../components/icons.dart';
+import '../components/screen.dart';
+import '../content/card_view.dart';
+import '../routing/router.dart';
+import '../theme/app_theme.dart';
+import '../theme/spacing.dart';
+
+/// [interval] in the largest unit that fits it, such as "10 min", "3 days",
+/// or "1.5 yr".
+String formatInterval(AppLocalizations l10n, Duration interval) {
+  final minutes = (interval.inSeconds / 60).round();
+  if (minutes < 60) return l10n.durationMinutes(minutes < 1 ? 1 : minutes);
+  final hours = (minutes / 60).round();
+  if (hours < 24) return l10n.durationHours(hours);
+  final days = (hours / 24).round();
+  if (days < 30) return l10n.durationDays(days);
+  final months = (days / 30).round();
+  if (months < 12) return l10n.durationMonths(months);
+  return l10n.durationYears((days / 365).toStringAsFixed(1));
+}
+
+/// A card being studied: how it renders, and when each grade would make it
+/// due next.
+typedef _Shown = ({
+  StudyCardId id,
+  RenderedCard card,
+  Map<Grade, DateTime?> due,
+});
+
+/// Studies a deck and the decks below it, one card at a time: the front,
+/// then the back once revealed, then a grade.
+///
+/// The study queue picks each card. Undo takes back this session's grades,
+/// latest first, and shows that card again. Space or Enter reveals, then
+/// grades Good; 1 to 4 grade; Z undoes.
+class ReviewScreen extends ConsumerStatefulWidget {
+  const ReviewScreen({super.key, required this.deckId});
+
+  final DeckId deckId;
+
+  @override
+  ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends ConsumerState<ReviewScreen> {
+  final _sessionStart = DateTime.now().toUtc();
+
+  /// The cards graded this session, latest last, for undo.
+  final _graded = <StudyCardId>[];
+
+  /// Since the card was shown, for the review's response time.
+  final _shownFor = Stopwatch();
+
+  String? _deckName;
+  StudyQueue? _queue;
+  _Shown? _shown;
+  bool _revealed = false;
+  bool _busy = true;
+
+  /// Reloads when the next learning card falls due, once done.
+  Timer? _wake;
+
+  /// Holds the keys, taken back after each step: a button pressed with the
+  /// pointer can keep focus and then go away.
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _wake?.cancel();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Shows [card], or else the next card of the queue.
+  Future<void> _load({StudyCardId? card}) async {
+    _wake?.cancel();
+    final deck = await ref
+        .read(collectionRepositoryProvider)
+        .deck(widget.deckId);
+    final queue = await ref
+        .read(studyQueueServiceProvider)
+        .queue(widget.deckId, sessionStart: _sessionStart);
+    final id = card ?? queue.next;
+    final shown = id == null ? null : await _render(id);
+    if (!mounted) return;
+    setState(() {
+      _deckName = deck?.name;
+      _queue = queue;
+      _shown = shown;
+      _revealed = false;
+      _busy = false;
+    });
+    _shownFor
+      ..reset()
+      ..start();
+    _focus.requestFocus();
+    final due = queue.nextDue;
+    if (shown == null && due != null) {
+      _wake = Timer(due.difference(DateTime.now().toUtc()), _load);
+    }
+  }
+
+  Future<_Shown?> _render(StudyCardId id) async {
+    final card = await ref.read(studyCardRepositoryProvider).card(id);
+    if (card == null) return null;
+    final note = await ref.read(noteRepositoryProvider).note(card.noteId);
+    if (note == null) return null;
+    final type = await ref
+        .read(noteTypeRepositoryProvider)
+        .noteType(note.noteTypeId);
+    final template = type?.templates
+        .where((t) => t.id == card.templateId)
+        .firstOrNull;
+    if (type == null || template == null) return null;
+    return (
+      id: id,
+      card: renderCard(
+        parseContent(template.source).nodes,
+        fieldsByName(type, note.fields),
+      ),
+      due: await ref.read(reviewServiceProvider).preview(id),
+    );
+  }
+
+  void _reveal() {
+    if (_shown == null || _busy) return;
+    setState(() => _revealed = true);
+    _focus.requestFocus();
+  }
+
+  Future<void> _grade(Grade grade) async {
+    final shown = _shown;
+    if (shown == null || !_revealed || _busy) return;
+    setState(() => _busy = true);
+    _shownFor.stop();
+    await ref
+        .read(reviewServiceProvider)
+        .review(shown.id, grade, responseTime: _shownFor.elapsed);
+    _graded.add(shown.id);
+    await _load();
+  }
+
+  Future<void> _undo() async {
+    if (_graded.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    final id = _graded.removeLast();
+    await ref.read(reviewServiceProvider).undo(id);
+    await _load(card: id);
+  }
+
+  /// Space and Enter reveal, then grade Good.
+  void _primary() => _revealed ? _grade(Grade.good) : _reveal();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final queue = _queue;
+    final shown = _shown;
+    return Screen(
+      title: _deckName ?? '',
+      actions: [
+        IconAction(
+          icon: MemukiIcons.undo,
+          semanticLabel: l10n.studyUndo,
+          onPressed: _graded.isEmpty || _busy ? null : _undo,
+        ),
+      ],
+      body: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.space): _primary,
+          const SingleActivator(LogicalKeyboardKey.enter): _primary,
+          const SingleActivator(LogicalKeyboardKey.digit1): () =>
+              _grade(Grade.again),
+          const SingleActivator(LogicalKeyboardKey.digit2): () =>
+              _grade(Grade.hard),
+          const SingleActivator(LogicalKeyboardKey.digit3): () =>
+              _grade(Grade.good),
+          const SingleActivator(LogicalKeyboardKey.digit4): () =>
+              _grade(Grade.easy),
+          const SingleActivator(LogicalKeyboardKey.keyZ): _undo,
+        },
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          child: queue == null
+              ? const SizedBox.expand()
+              : shown == null
+              ? _Done(nextDue: queue.nextDue)
+              : _Studying(
+                  queue: queue,
+                  shown: shown,
+                  revealed: _revealed,
+                  onReveal: _busy ? null : _reveal,
+                  onGrade: _busy ? null : _grade,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The card, what is left today, and the button to reveal it or the grade
+/// buttons.
+class _Studying extends StatelessWidget {
+  const _Studying({
+    required this.queue,
+    required this.shown,
+    required this.revealed,
+    required this.onReveal,
+    required this.onGrade,
+  });
+
+  final StudyQueue queue;
+  final _Shown shown;
+  final bool revealed;
+  final VoidCallback? onReveal;
+  final ValueChanged<Grade>? onGrade;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final now = DateTime.now().toUtc();
+    String interval(Grade grade) => switch (shown.due[grade]) {
+      final due? => formatInterval(l10n, due.difference(now)),
+      null => l10n.studyBurns,
+    };
+    final grades = [
+      (Grade.again, l10n.gradeAgain, colors.again),
+      (Grade.hard, l10n.gradeHard, colors.hard),
+      (Grade.good, l10n.gradeGood, colors.good),
+      (Grade.easy, l10n.gradeEasy, colors.easy),
+    ];
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(Spacing.lg),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        label: l10n.decksCounts(
+                          queue.newCount,
+                          queue.learningCount,
+                          queue.reviewCount,
+                        ),
+                        child: ExcludeSemantics(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final (count, color) in [
+                                (queue.newCount, colors.accent.base),
+                                (queue.learningCount, colors.again.base),
+                                (queue.reviewCount, colors.good.base),
+                              ])
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Spacing.sm,
+                                  ),
+                                  child: Text(
+                                    '$count',
+                                    style: context.type.label.copyWith(
+                                      color: count == 0
+                                          ? colors.textFaint
+                                          : color,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: Spacing.md),
+                      CardView(card: shown.card, revealed: revealed),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.lg,
+            0,
+            Spacing.lg,
+            Spacing.lg,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!revealed)
+                    Button(label: l10n.studyShowAnswer, onPressed: onReveal)
+                  else
+                    Row(
+                      children: [
+                        for (final (i, (grade, label, tone))
+                            in grades.indexed) ...[
+                          if (i > 0) const SizedBox(width: Spacing.sm),
+                          Expanded(
+                            child: GradeButton(
+                              label: label,
+                              interval: interval(grade),
+                              tone: tone,
+                              onPressed: onGrade == null
+                                  ? null
+                                  : () => onGrade!(grade),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  const SizedBox(height: Spacing.sm),
+                  Text(
+                    l10n.studyKeysHint,
+                    textAlign: TextAlign.center,
+                    style: context.type.caption.copyWith(
+                      color: colors.textFaint,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Nothing is left for now; when a learning card falls due later today,
+/// when.
+class _Done extends StatelessWidget {
+  const _Done({required this.nextDue});
+
+  final DateTime? nextDue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final nextDue = this.nextDue;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.studyDoneTitle, style: context.type.title),
+            const SizedBox(height: Spacing.sm),
+            Text(
+              nextDue == null
+                  ? l10n.studyDoneBody
+                  : l10n.studyNextDue(
+                      TimeOfDay.fromDateTime(nextDue.toLocal()).format(context),
+                    ),
+              textAlign: TextAlign.center,
+              style: context.type.body.copyWith(
+                color: context.colors.textMuted,
+              ),
+            ),
+            const SizedBox(height: Spacing.lg),
+            Button(
+              label: l10n.studyBackToDecks,
+              onPressed: () => Navigator.of(context).canPop()
+                  ? Navigator.of(context).pop()
+                  : const DecksRoute().go(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
