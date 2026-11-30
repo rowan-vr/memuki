@@ -157,6 +157,7 @@ class _Lines {
 
   _Line _item(TemplateBlock block) => switch (block) {
     FieldBlock() => _FieldLine(block),
+    TypeBlock(:final name) => _TypeLine(name),
     IfBlock(:final name, :final blocks) => _IfLine(
       name,
       _Lines.of(blocks, onChanged),
@@ -223,6 +224,15 @@ class _FieldLine extends _Line {
 
   @override
   TemplateBlock get block => field;
+}
+
+class _TypeLine extends _Line {
+  _TypeLine(this.name);
+
+  String name;
+
+  @override
+  TemplateBlock get block => TypeBlock(name);
 }
 
 class _IfLine extends _Line {
@@ -361,6 +371,14 @@ class _LineList extends StatelessWidget {
                 description: l10n.templateAddTextHint,
                 onPressed: () => lines.add(const TextBlock([])),
               ),
+              MenuItem(
+                icon: MemukiIcons.typedAnswer,
+                label: l10n.templateAddTyped,
+                description: l10n.templateAddTypedHint,
+                onPressed: first == null
+                    ? null
+                    : () => lines.add(TypeBlock(first)),
+              ),
               if (conditions)
                 MenuItem(
                   icon: MemukiIcons.condition,
@@ -437,6 +455,17 @@ class _LineRow extends StatelessWidget {
           ),
         },
       ),
+      _TypeLine(:final name) => _Sentence(l10n.templateTypeField('{field}'), {
+        'field': _FieldPicker(
+          label: l10n.templateTypedField,
+          fields: fields,
+          selected: name,
+          onSelected: (name) {
+            line.name = name;
+            lines.changed();
+          },
+        ),
+      }),
       _IfLine(:final name) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -1,9 +1,9 @@
 import 'content_node.dart';
 import 'content_writer.dart';
 
-/// The marks of a template that name fields: `field` and `if` by their first
-/// argument, `requires` by each of its arguments.
-const _placing = {'field', 'if'};
+/// The marks of a template that name fields: `field`, `type`, and `if` by
+/// their first argument, `requires` by each of its arguments.
+const _placing = {'field', 'type', 'if'};
 
 /// The names of the fields [nodes], a template, refers to.
 Set<String> fieldReferences(List<ContentNode> nodes) {

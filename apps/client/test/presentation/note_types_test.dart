@@ -119,7 +119,12 @@ void main() {
     await tap(tester, find.text('Note types'));
     await tester.pumpAndSettle();
     expect(find.byType(NoteTypesScreen), findsOneWidget);
-    for (final name in ['Basic', 'Basic + reverse', 'Vocabulary']) {
+    for (final name in [
+      'Basic',
+      'Basic + reverse',
+      'Typed answer',
+      'Vocabulary',
+    ]) {
       expect(find.text(name), findsOneWidget, reason: 'seeded on first use');
     }
 
@@ -138,7 +143,7 @@ void main() {
     final types = await tester.runAsync(
       () => repos.noteTypes.noteTypes(collections.single.id),
     );
-    expect(types, hasLength(4));
+    expect(types, hasLength(5));
     final made = types!.where((t) => t.name == 'Vocabulary').last;
     expect(made.duplicateCheck, made.fields.first.id);
     expect(made.fields.first.isRequired, isTrue);

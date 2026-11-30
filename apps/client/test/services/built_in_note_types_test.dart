@@ -16,6 +16,7 @@ void main() {
     expect(builtIns.map((b) => b.name), [
       'Basic',
       'Basic + reverse',
+      'Typed answer',
       'Vocabulary',
     ]);
     for (final builtIn in builtIns) {
@@ -58,7 +59,7 @@ void main() {
   });
 
   test('Vocabulary shows its example only when there is one', () {
-    final type = builtIns[2].build(collection);
+    final type = builtIns[3].build(collection);
     final [word, reading, meaning, example] = type.fields;
     final source = parseContent(type.templates.single.source).nodes;
     String back(Map<FieldDefinitionId, String> values) =>
@@ -67,5 +68,17 @@ void main() {
     expect(back(values), contains('cat'));
     expect(back(values), isNot(contains('role=example')));
     expect(back({...values, example.id: 'an example'}), contains('an example'));
+  });
+
+  test('Typed answer asks to type the back, and compares it on the back', () {
+    final type = builtIns[2].build(collection);
+    final [front, back] = type.fields;
+    final card = renderCard(
+      parseContent(type.templates.single.source).nodes,
+      fieldsByName(type, {front.id: 'cat', back.id: '猫'}),
+    );
+    expect(writeContent(card.front), contains('{type'));
+    expect(writeContent(card.back), contains('猫'));
+    expect(type.templates.single.fieldNames, {'Front', 'Back'});
   });
 }

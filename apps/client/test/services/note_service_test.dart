@@ -88,6 +88,7 @@ void main() {
     expect(types.map((t) => t.name), [
       'Basic',
       'Basic + reverse',
+      'Typed answer',
       'Vocabulary',
     ]);
   });

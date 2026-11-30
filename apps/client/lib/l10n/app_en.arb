@@ -1046,5 +1046,38 @@
   "builtInRecognition": "Recognition",
   "@builtInRecognition": {
     "description": "Built-in Vocabulary: the card asking with the word."
+  },
+  "studyTypeHint": "Type the answer, then press Enter",
+  "@studyTypeHint": {
+    "description": "Review: shown under the line a typed answer is written on."
+  },
+  "builtInTyped": "Typed answer",
+  "@builtInTyped": {
+    "description": "Built-in note type: the back is typed in and compared."
+  },
+  "builtInTypedDescription": "A front, with the back typed in and checked.",
+  "@builtInTypedDescription": {
+    "description": "Built-in note type picker: what Typed answer is."
+  },
+  "templateAddTyped": "Typed answer",
+  "@templateAddTyped": {
+    "description": "Template editor: adds a box to type a field's value in."
+  },
+  "templateAddTypedHint": "A box to type a field in, checked on the back.",
+  "@templateAddTypedHint": {
+    "description": "Template editor: explains the Typed answer entry of the Add line menu."
+  },
+  "templateTypeField": "Type {field}",
+  "@templateTypeField": {
+    "description": "Template editor: a line with a box to type a field in. {field} is a picker for the field.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "templateTypedField": "Field to type",
+  "@templateTypedField": {
+    "description": "Template editor: label of the picker for which field is typed."
   }
 }

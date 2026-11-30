@@ -85,7 +85,8 @@ List<ContentNode> _resolve(
           isEmptyContent(value(args.firstOrNull))
               ? const <ContentNode>[]
               : _resolve(content ?? const [], fields, kinds),
-        MarkNode(key: 'field', :final args, :final named) =>
+        // A typed answer keeps the field's value, to compare with.
+        MarkNode(key: 'field' || 'type', :final args, :final named) =>
           isEmptyContent(value(args.firstOrNull))
               ? const <ContentNode>[]
               : [
@@ -134,7 +135,7 @@ List<ContentNode> _layout(List<ContentNode> nodes, {bool top = true}) {
       TextNode(:final text) => ContentNode.text(
         text.replaceAll(_layoutBreak, '\n'),
       ),
-      MarkNode(key: 'field') => node,
+      MarkNode(key: 'field' || 'type') => node,
       MarkNode(:final content?) => node.copyWith(
         content: _layout(content, top: false),
       ),

@@ -337,6 +337,16 @@ class MarkKinds {
       content: MarkContent.forbidden,
       plainText: (mark, _) => '',
     ),
+    MarkKind(
+      'type',
+      description:
+          'A box to type the answer in, compared with the field on the back.',
+      example: '{type Meaning}',
+      scopes: const {MarkScope.template},
+      args: const [MarkArgument('name', 'The field the answer is.')],
+      content: MarkContent.forbidden,
+      plainText: (mark, _) => '',
+    ),
     const MarkKind(
       'if',
       description: 'Content shown only when the field is not empty.',
