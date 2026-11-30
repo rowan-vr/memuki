@@ -824,4 +824,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templateTypedField => 'Field to type';
+
+  @override
+  String noteEditorClozeCard(String card, int number) {
+    return '$card $number';
+  }
+
+  @override
+  String get editorCloze => 'Cloze';
+
+  @override
+  String get editorClozeNumber => 'Card number';
+
+  @override
+  String get builtInCloze => 'Cloze';
+
+  @override
+  String get builtInClozeDescription =>
+      'Text with parts hidden, a card for each.';
+
+  @override
+  String get builtInClozeText => 'Text';
+
+  @override
+  String get builtInClozeExtra => 'Extra';
 }

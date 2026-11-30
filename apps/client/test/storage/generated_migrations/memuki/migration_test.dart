@@ -602,10 +602,16 @@ void main() {
       addTearDown(db.close);
       await verifier.migrateAndValidate(db, 8);
 
+      // Read as SQL, as the repositories follow the latest schema.
+      final row = await db
+          .customSelect(
+            'SELECT suspended, buried_until FROM study_cards WHERE id = ?',
+            variables: [Variable(studyCardIdConverter.toSql(card))],
+          )
+          .getSingle();
+      expect(row.read<bool>('suspended'), isFalse);
+      expect(row.readNullable<int>('buried_until'), isNull);
       final repos = Repositories(db);
-      final migrated = (await repos.cards.card(card))!;
-      expect(migrated.suspended, isFalse);
-      expect(migrated.buriedUntil, isNull);
       final settings = (await repos.presets.preset(preset))!.version;
       expect(settings.buryNewSiblings, isTrue);
       expect(settings.buryReviewSiblings, isTrue);
@@ -653,6 +659,24 @@ void main() {
           .customSelect('SELECT hlc FROM study_card_templates')
           .getSingle();
       expect(stamp.read<String>('hlc'), hlc);
+    });
+
+    test('v9 to v10 makes existing cards no clozes, keeping their IDs and '
+        'timestamps', () async {
+      final schema = await seeded(9);
+      final card = addCard(schema);
+
+      final db = MemukiDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 10);
+
+      final migrated = (await Repositories(db).cards.card(card))!;
+      expect(migrated.cloze, 0);
+      expect(migrated.id, card);
+      final row = await db
+          .customSelect('SELECT hlc FROM study_cards')
+          .getSingle();
+      expect(row.read<String>('hlc'), hlc);
     });
 
     test(

@@ -71,17 +71,25 @@ extension type const ReviewEventId._(String value) implements Object {
   ReviewEventId.parse(String value) : this._(_parse(value));
 }
 
-/// A card is identified by its note and card template. Its ID is derived from
-/// that pair, so devices that create the same card independently produce the
-/// same ID.
+/// A card is identified by its note, card template, and cloze number. Its ID
+/// is derived from them, so devices that create the same card independently
+/// produce the same ID.
 ///
 /// The derived ID is a UUIDv8 (RFC 9562) built from the first 16 bytes of
-/// SHA-256 over both IDs' bytes.
+/// SHA-256 over both IDs' bytes, followed by the cloze number as four bytes,
+/// big-endian, when it is not 0. A card that is not a cloze keeps the ID it
+/// had before cloze numbers.
 extension type const StudyCardId._(String value) implements Object {
-  factory StudyCardId.derive(NoteId note, StudyCardTemplateId template) {
+  factory StudyCardId.derive(
+    NoteId note,
+    StudyCardTemplateId template, {
+    int cloze = 0,
+  }) {
     final digest = sha256.convert([
       ...Uuid.parse(note.value),
       ...Uuid.parse(template.value),
+      if (cloze != 0)
+        for (final shift in [24, 16, 8, 0]) (cloze >> shift) & 0xff,
     ]);
     final bytes = Uint8List.fromList(digest.bytes.sublist(0, 16));
     bytes[6] = (bytes[6] & 0x0f) | 0x80; // version 8

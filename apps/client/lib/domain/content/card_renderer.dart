@@ -14,6 +14,11 @@ import 'mark_kinds.dart';
 /// Marks of kinds shown only on request, such as `source`, are left out of a
 /// field's value unless the field is placed with `show` naming their kind.
 ///
+/// Cloze deletions show as their content, except in a field placed with
+/// `display=cloze` on the card for their number: there they stay `cloze`
+/// marks, emptied and marked `hidden=true` on the front, and as they are on
+/// the back.
+///
 /// Whitespace in the template lays out the source: a run of it that holds a
 /// line break becomes one line break, and each side is trimmed. Field values
 /// are kept as they are.
@@ -42,16 +47,21 @@ class RenderedCard {
 /// A side the template does not have is empty, and so is a field that is not
 /// in [fields]. Reading a template never fails, so neither does this: a
 /// template with issues renders as far as it can.
+///
+/// [cloze] is the number of the cloze deletions the card asks for, or 0 for a
+/// card that is not a cloze.
 RenderedCard renderCard(
   List<ContentNode> template,
   Map<String, List<ContentNode>> fields, {
   MarkKinds? kinds,
+  int cloze = 0,
 }) {
   final known = kinds ?? MarkKinds.builtIn;
   List<ContentNode> side(String key) {
     for (final node in template) {
       if (node case MarkNode(key: final k, :final content) when k == key) {
-        return _layout(_resolve(content ?? const [], fields, known));
+        final clozes = (number: cloze, front: key == 'front');
+        return _layout(_resolve(content ?? const [], fields, known, clozes));
       }
     }
     return const [];
@@ -69,10 +79,14 @@ bool isEmptyContent(List<ContentNode> nodes) => nodes.every(
   },
 );
 
+/// The cloze number a card asks for, and whether a side is its front.
+typedef _Clozes = ({int number, bool front});
+
 List<ContentNode> _resolve(
   List<ContentNode> nodes,
   Map<String, List<ContentNode>> fields,
   MarkKinds kinds,
+  _Clozes clozes,
 ) {
   List<ContentNode> value(String? name) => fields[name] ?? const [];
   return [
@@ -84,24 +98,86 @@ List<ContentNode> _resolve(
         MarkNode(key: 'if', :final args, :final content) =>
           isEmptyContent(value(args.firstOrNull))
               ? const <ContentNode>[]
-              : _resolve(content ?? const [], fields, kinds),
+              : _resolve(content ?? const [], fields, kinds, clozes),
         // A typed answer keeps the field's value, to compare with.
         MarkNode(key: 'field' || 'type', :final args, :final named) =>
           isEmptyContent(value(args.firstOrNull))
               ? const <ContentNode>[]
               : [
                   node.copyWith(
-                    content: _withoutHidden(value(args.firstOrNull), {
-                      ...?named['show']?.split(RegExp(r'\s+')),
-                    }, kinds),
+                    content: _clozed(
+                      _withoutHidden(value(args.firstOrNull), {
+                        ...?named['show']?.split(RegExp(r'\s+')),
+                      }, kinds),
+                      named['display'] == 'cloze' ? clozes.number : 0,
+                      front: clozes.front,
+                    ),
                   ),
                 ],
         MarkNode(:final content?) => [
-          node.copyWith(content: _resolve(content, fields, kinds)),
+          node.copyWith(content: _resolve(content, fields, kinds, clozes)),
         ],
         MarkNode() => [node],
       },
   ];
+}
+
+/// [nodes] with their cloze deletions shown as their content, except those
+/// numbered [number]: emptied and marked hidden on the [front], and kept on
+/// the back.
+List<ContentNode> _clozed(
+  List<ContentNode> nodes,
+  int number, {
+  required bool front,
+}) => [
+  for (final node in nodes)
+    ...switch (node) {
+      MarkNode(key: 'cloze', :final args, :final named, :final content)
+          when number != 0 && clozeNumber(node) == number =>
+        [
+          front
+              ? MarkNode(
+                  'cloze',
+                  args: args,
+                  named: {...named, 'hidden': 'true'},
+                )
+              : node.copyWith(
+                  content: _clozed(content ?? const [], number, front: front),
+                ),
+        ],
+      MarkNode(key: 'cloze', :final content) => _clozed(
+        content ?? const [],
+        number,
+        front: front,
+      ),
+      MarkNode(:final content?) => [
+        node.copyWith(content: _clozed(content, number, front: front)),
+      ],
+      _ => [node],
+    },
+];
+
+/// The number of a cloze deletion, or null when it has no valid one.
+int? clozeNumber(MarkNode cloze) {
+  final number = int.tryParse(cloze.args.firstOrNull ?? '');
+  return number != null && number > 0 ? number : null;
+}
+
+/// The cloze numbers in [nodes], at any depth, in order.
+List<int> clozeNumbers(List<ContentNode> nodes) {
+  final out = <int>{};
+  void visit(List<ContentNode> nodes) {
+    for (final node in nodes) {
+      if (node is! MarkNode) continue;
+      if (node.key == 'cloze') {
+        if (clozeNumber(node) case final n?) out.add(n);
+      }
+      visit(node.content ?? const []);
+    }
+  }
+
+  visit(nodes);
+  return out.toList()..sort();
 }
 
 /// [nodes] without marks of kinds shown only on request, at any depth,

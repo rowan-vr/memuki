@@ -48,6 +48,18 @@ class CardView extends StatelessWidget {
     final colors = context.colors;
     final marks = {
       ...(rendering ?? MarkRendering.builtIn),
+      // The renderer leaves only the card's own deletions as marks: hidden
+      // on the front, showing the hint, and shown on the back.
+      'cloze': MarkRendering(
+        style: (context, _, base) => base.copyWith(
+          color: colors.accent.base,
+          fontWeight: FontWeight.w700,
+          fontVariations: const [FontVariation.weight(700)],
+        ),
+        span: (context, mark, style, content) => mark.named['hidden'] == 'true'
+            ? TextSpan(text: '[${mark.named['hint'] ?? '…'}]', style: style)
+            : content,
+      ),
       'field': MarkRendering(
         style: (context, mark, base) =>
             roleStyle(context, mark.named['role'], base),

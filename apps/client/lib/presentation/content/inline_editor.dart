@@ -203,13 +203,19 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
   /// the first of them is focused to fill in.
   @override
   void apply(MarkKind kind) {
+    final preset = _c.editing[kind.key]?.newArguments?.call(
+      _session.field.nodes,
+    );
     final mark = ContentNode.mark(
       kind.key,
-      args: [for (final _ in kind.args) ''],
+      args: preset ?? [for (final _ in kind.args) ''],
     ) as MarkNode;
     final atom = kind.content == MarkContent.forbidden;
     final adding = atom || !_c.isMarked(kind.key);
-    if (adding && kind.args.isNotEmpty && (atom || !_c.selection.isCollapsed)) {
+    if (adding &&
+        preset == null &&
+        kind.args.isNotEmpty &&
+        (atom || !_c.selection.isCollapsed)) {
       _focusArguments = true;
     } else {
       _focus.requestFocus();

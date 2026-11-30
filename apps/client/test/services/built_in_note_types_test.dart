@@ -17,6 +17,7 @@ void main() {
       'Basic',
       'Basic + reverse',
       'Typed answer',
+      'Cloze',
       'Vocabulary',
     ]);
     for (final builtIn in builtIns) {
@@ -51,7 +52,7 @@ void main() {
     String asks(int card) => writeContent(
       renderCard(parseContent(type.templates[card].source).nodes, fields).front,
     );
-    expect(cardTemplates(type, values), hasLength(2));
+    expect(cardsMade(type, values), hasLength(2));
     expect(asks(0), contains('cat'));
     expect(asks(0), isNot(contains('猫')));
     expect(asks(1), contains('猫'));
@@ -59,7 +60,7 @@ void main() {
   });
 
   test('Vocabulary shows its example only when there is one', () {
-    final type = builtIns[3].build(collection);
+    final type = builtIns[4].build(collection);
     final [word, reading, meaning, example] = type.fields;
     final source = parseContent(type.templates.single.source).nodes;
     String back(Map<FieldDefinitionId, String> values) =>

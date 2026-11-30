@@ -187,6 +187,19 @@ void main() {
       expect(_source, '今日はいい天気');
     });
 
+    testWidgets('Cloze numbers each new deletion after the last', (
+      tester,
+    ) async {
+      await _pump(tester, 'The cat sat');
+      await _select(tester, 4, 7);
+      await tester.tap(_tool('Cloze'));
+      await tester.pumpAndSettle();
+      await _select(tester, 8, 11);
+      await tester.tap(_tool('Cloze'));
+      await tester.pumpAndSettle();
+      expect(_source, 'The {cloze 1 | cat} {cloze 2 | sat}');
+    });
+
     testWidgets('shortcuts toggle marks', (tester) async {
       await _pump(tester, 'H2O x2');
       await _select(tester, 1, 2);

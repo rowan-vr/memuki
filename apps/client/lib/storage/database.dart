@@ -82,7 +82,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -161,6 +161,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from6To7: _from6To7,
           from7To8: _from7To8,
           from8To9: _from8To9,
+          from9To10: _from9To10,
         ),
       );
 
@@ -509,6 +510,22 @@ class MemukiDatabase extends _$MemukiDatabase {
       ),
     );
     await customStatement('DROP TABLE template_source');
+  }
+
+  /// Adds the cloze number to cards, making it part of their identity.
+  /// Existing cards are not clozes: their number is 0, which keeps their
+  /// IDs, and every device derives the same, so they keep their timestamps.
+  Future<void> _from9To10(Migrator m, Schema10 schema) async {
+    final cards = schema.studyCards;
+    final cloze = cards.columnsByName['cloze']!;
+    // Rebuilt rather than altered, as the unique key gains the column.
+    await m.alterTable(
+      TableMigration(
+        cards,
+        columnTransformer: {cloze: const Constant(0)},
+        newColumns: [cloze],
+      ),
+    );
   }
 
   /// The state before each review event, by replaying each card's history.

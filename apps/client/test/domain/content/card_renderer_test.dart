@@ -9,11 +9,12 @@ import 'package:memuki/domain/content/content_writer.dart';
 (String, String) _render(
   String template, [
   Map<String, String> fields = const {},
+  int cloze = 0,
 ]) {
   final card = renderCard(parseContent(template).nodes, {
     for (final MapEntry(:key, :value) in fields.entries)
       key: parseContent(value).nodes,
-  });
+  }, cloze: cloze);
   return (writeContent(card.front), writeContent(card.back));
 }
 
@@ -134,5 +135,42 @@ void main() {
       }).$1,
       contains('{source Jitendex date=2026-10-03}'),
     );
+  });
+
+  group('cloze', () {
+    const template =
+        '{front | {field T display=cloze}}{back | {field T display=cloze}}';
+    const text = 'The {cloze 1 | cat} sat on the {cloze 2 hint=thing | mat}.';
+
+    test('a card hides its own deletions on the front, keeps them behind', () {
+      final (front, back) = _render(template, {'T': text}, 2);
+      expect(
+        front,
+        contains('The cat sat on the {cloze 2 hint=thing hidden=true}.'),
+      );
+      expect(back, contains('The cat sat on the {cloze 2 hint=thing | mat}.'));
+    });
+
+    test('other numbers, and other placements, show the content', () {
+      expect(
+        _render(template, {'T': text}, 1).$1,
+        contains('The {cloze 1 hidden=true} sat on the mat.'),
+      );
+      final (plain, _) = _render('{front | {field T}}{back |}', {'T': text}, 1);
+      expect(plain, contains('The cat sat on the mat.'));
+      expect(plain, isNot(contains('cloze')));
+    });
+
+    test('clozeNumbers finds valid numbers at any depth, once, in order', () {
+      expect(
+        clozeNumbers(
+          parseContent(
+            '{cloze 3 | a}{em | {cloze 1 | b}}{cloze 3 | c}{cloze 0 | d}'
+            '{cloze x | e}',
+          ).nodes,
+        ),
+        [1, 3],
+      );
+    });
   });
 }
