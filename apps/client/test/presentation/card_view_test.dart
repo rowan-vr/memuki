@@ -306,6 +306,29 @@ void main() {
       },
     );
 
+    testWidgets("hides the card's cloze on the front, highlights it behind", (
+      tester,
+    ) async {
+      final cloze = renderCard(
+        parseContent(
+          '{front | {field T display=cloze}}{back | {field T display=cloze}}',
+        ).nodes,
+        {
+          'T': parseContent('A {cloze 1 hint=pet | cat} and a {cloze 2 | dog}')
+              .nodes,
+        },
+        cloze: 1,
+      );
+      await _pump(tester, CardView(card: cloze));
+      expect(
+        find.textContaining('A [pet] and a dog', findRichText: true),
+        findsOneWidget,
+      );
+      await _pump(tester, CardView(card: cloze, revealed: true));
+      final context = tester.element(find.byType(CardView));
+      expect(_span(tester, 'cat').style?.color, context.colors.accent.base);
+    });
+
     testWidgets('shows the back only when revealed', (tester) async {
       await _pump(tester, CardView(card: card));
       expect(find.text('猫'), findsOneWidget);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../domain/content/card_renderer.dart' show clozeNumbers;
 import '../../domain/content/content_node.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../components/icons.dart';
@@ -63,6 +64,7 @@ class MarkEditing {
     this.argumentLabels = const {},
     this.argumentEditors = const {},
     this.offered = true,
+    this.newArguments,
   });
 
   /// The name in the toolbar and the selection menu; the key when null.
@@ -94,6 +96,11 @@ class MarkEditing {
   /// Whether the toolbar, the selection menu, and shortcuts offer it. Kinds
   /// that come from dictionaries are shown but not offered.
   final bool offered;
+
+  /// The arguments a new mark starts with, given the field's content, such
+  /// as the next cloze number. Without it they start empty and are asked
+  /// for.
+  final List<String> Function(List<ContentNode> field)? newArguments;
 
   /// The entries for the built-in kinds.
   static final Map<String, MarkEditing> builtIn = {
@@ -146,6 +153,20 @@ class MarkEditing {
       shortcut: const MarkShortcut(LogicalKeyboardKey.keyL, alt: true),
       style: (_, mark, _) => TextStyle(locale: localeOf(mark.args.firstOrNull)),
       argumentLabels: {'tag': (l10n) => l10n.editorLanguageTag},
+    ),
+    'cloze': MarkEditing(
+      label: (l10n) => l10n.editorCloze,
+      glyph: '[…]',
+      shortcut: const MarkShortcut(LogicalKeyboardKey.keyC, shift: true),
+      style: (context, _, _) => TextStyle(
+        color: context.colors.accent.onSoft,
+        backgroundColor: context.colors.accent.soft,
+      ),
+      annotation: (mark) => mark.args.firstOrNull,
+      argumentLabels: {'number': (l10n) => l10n.editorClozeNumber},
+      // Each new deletion is a card of its own; its number can be changed
+      // to group it with another.
+      newArguments: (field) => ['${(clozeNumbers(field).lastOrNull ?? 0) + 1}'],
     ),
     'tag': MarkEditing(
       offered: false,

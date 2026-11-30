@@ -151,6 +151,7 @@ class StudyCardRepository {
             noteId: card.noteId,
             templateId: card.templateId,
             deckId: card.deckId,
+            cloze: Value(card.cloze),
             suspended: Value(card.suspended),
             buriedUntil: Value(card.buriedUntil),
             hlc: hlc,
@@ -269,6 +270,7 @@ StudyCard _card(StudyCardRow row) => StudyCard(
   noteId: row.noteId,
   templateId: row.templateId,
   deckId: row.deckId,
+  cloze: row.cloze,
   suspended: row.suspended,
   buriedUntil: row.buriedUntil,
 );

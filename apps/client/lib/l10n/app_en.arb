@@ -1079,5 +1079,41 @@
   "templateTypedField": "Field to type",
   "@templateTypedField": {
     "description": "Template editor: label of the picker for which field is typed."
+  },
+  "noteEditorClozeCard": "{card} {number}",
+  "@noteEditorClozeCard": {
+    "description": "Note editor: names a cloze card in the preview, by its template's name and cloze number, such as \"Cloze 2\".",
+    "placeholders": {
+      "card": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "editorCloze": "Cloze",
+  "@editorCloze": {
+    "description": "Field editor: hides the selection on a cloze card of its own."
+  },
+  "editorClozeNumber": "Card number",
+  "@editorClozeNumber": {
+    "description": "Field editor: label of a cloze deletion's number, the card it is hidden on."
+  },
+  "builtInCloze": "Cloze",
+  "@builtInCloze": {
+    "description": "Built-in note type: text with parts hidden, a card for each."
+  },
+  "builtInClozeDescription": "Text with parts hidden, a card for each.",
+  "@builtInClozeDescription": {
+    "description": "Built-in note type picker: what Cloze is."
+  },
+  "builtInClozeText": "Text",
+  "@builtInClozeText": {
+    "description": "Built-in Cloze: the field holding the text with cloze deletions."
+  },
+  "builtInClozeExtra": "Extra",
+  "@builtInClozeExtra": {
+    "description": "Built-in Cloze: the field holding more to show on the back."
   }
 }

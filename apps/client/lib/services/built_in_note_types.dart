@@ -54,6 +54,40 @@ List<BuiltInNoteType> builtInNoteTypes(AppLocalizations l10n) => [
     },
   ),
   (
+    name: l10n.builtInCloze,
+    description: l10n.builtInClozeDescription,
+    build: (collection) {
+      final text = _field(l10n.builtInClozeText, required: true);
+      final extra = _field(l10n.builtInClozeExtra);
+      final clozed = MarkNode(
+        'field',
+        args: [text.name],
+        named: const {'display': 'cloze', 'role': 'answer'},
+      );
+      return NoteType(
+        id: NoteTypeId.generate(),
+        collectionId: collection,
+        name: l10n.builtInCloze,
+        fields: [text, extra],
+        templates: [
+          _template(
+            l10n.builtInCloze,
+            front: [clozed],
+            back: [
+              clozed,
+              MarkNode(
+                'if',
+                args: [extra.name],
+                content: [_place(extra, 'example')],
+              ),
+            ],
+          ),
+        ],
+        duplicateCheck: text.id,
+      );
+    },
+  ),
+  (
     name: l10n.builtInVocabulary,
     description: l10n.builtInVocabularyDescription,
     build: (collection) {

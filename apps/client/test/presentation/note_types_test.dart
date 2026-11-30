@@ -123,6 +123,7 @@ void main() {
       'Basic',
       'Basic + reverse',
       'Typed answer',
+      'Cloze',
       'Vocabulary',
     ]) {
       expect(find.text(name), findsOneWidget, reason: 'seeded on first use');
@@ -143,7 +144,7 @@ void main() {
     final types = await tester.runAsync(
       () => repos.noteTypes.noteTypes(collections.single.id),
     );
-    expect(types, hasLength(5));
+    expect(types, hasLength(6));
     final made = types!.where((t) => t.name == 'Vocabulary').last;
     expect(made.duplicateCheck, made.fields.first.id);
     expect(made.fields.first.isRequired, isTrue);

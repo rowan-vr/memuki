@@ -17,7 +17,7 @@ import 'built_in_note_types.dart';
 /// transaction.
 ///
 /// A note has a card for each template that makes one from its values (see
-/// [cardTemplates]). A card it no longer qualifies for is removed, keeping
+/// [cardsMade]). A card it no longer qualifies for is removed, keeping
 /// its review history, and comes back with it when the note qualifies
 /// again. A note that would make no cards keeps the ones it has, so it is
 /// never hidden by an edit.
@@ -71,12 +71,10 @@ class NoteService {
     final templates = {for (final t in noteType.templates) t.id};
     var removed = 0;
     for (final note in await _notes.notesOfType(noteType.id)) {
-      final wanted = {
-        for (final t in cardTemplates(noteType, note.fields)) t.id,
-      };
+      final wanted = _wanted(note, noteType);
       for (final card in await _cards.cardsOfNote(note.id)) {
         final gone = !templates.contains(card.templateId);
-        if (gone || (wanted.isNotEmpty && !wanted.contains(card.templateId))) {
+        if (gone || (wanted.isNotEmpty && !wanted.containsKey(card.id))) {
           removed++;
         }
       }
@@ -128,23 +126,36 @@ class NoteService {
   Future<NoteType> _noteType(NoteTypeId id) async =>
       (await _noteTypes.noteType(id))!;
 
+  /// The cards [note] makes, by ID, with the template and cloze number of
+  /// each.
+  Map<StudyCardId, CardMade> _wanted(Note note, NoteType noteType) => {
+    for (final made in cardsMade(noteType, note.fields))
+      StudyCardId.derive(note.id, made.template.id, cloze: made.cloze): made,
+  };
+
   /// Adds the cards [note] makes and does not have, in [deckId] or else the
   /// deck of its other cards, then removes those it does not make.
   Future<void> _sync(Note note, NoteType noteType, DeckId? deckId) async {
-    final wanted = {for (final t in cardTemplates(noteType, note.fields)) t.id};
+    final wanted = _wanted(note, noteType);
     if (wanted.isEmpty) return;
     final existing = await _cards.cardsOfNote(note.id);
-    final have = {for (final c in existing) c.templateId};
+    final have = {for (final c in existing) c.id};
     // New cards go first: a note whose cards are all removed is hidden.
     if (deckId ?? existing.firstOrNull?.deckId case final deck?) {
-      for (final templateId in wanted.difference(have)) {
+      for (final MapEntry(key: id, value: made) in wanted.entries) {
+        if (have.contains(id)) continue;
         await _cards.createCard(
-          StudyCard(noteId: note.id, templateId: templateId, deckId: deck),
+          StudyCard(
+            noteId: note.id,
+            templateId: made.template.id,
+            cloze: made.cloze,
+            deckId: deck,
+          ),
         );
       }
     }
     for (final card in existing) {
-      if (!wanted.contains(card.templateId)) await _cards.deleteCard(card.id);
+      if (!wanted.containsKey(card.id)) await _cards.deleteCard(card.id);
     }
   }
 

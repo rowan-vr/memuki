@@ -10,7 +10,7 @@ import 'note_type_tables.dart';
 import 'sync_tables.dart';
 
 /// A card. Its note and deck must be in [collectionId]; its ID is derived
-/// from `(note_id, template_id)`.
+/// from `(note_id, template_id, cloze)`.
 @TableIndex(name: 'study_cards_deck', columns: {#collectionId, #deckId})
 @TableIndex(name: 'study_cards_template', columns: {#templateId})
 @TableIndex(name: 'study_cards_hlc', columns: {#hlc})
@@ -24,6 +24,9 @@ class StudyCards extends Table with SyncedColumns {
       .map(studyCardTemplateIdConverter)
       .references(StudyCardTemplates, #id)();
   BlobColumn get deckId => blob().map(deckIdConverter)();
+
+  /// The cloze number the card asks for; 0 for a card that is not a cloze.
+  IntColumn get cloze => integer().withDefault(const Constant(0))();
   BoolColumn get suspended => boolean().withDefault(const Constant(false))();
   IntColumn get buriedUntil =>
       integer().map(const UtcMillisConverter()).nullable()();
@@ -33,7 +36,7 @@ class StudyCards extends Table with SyncedColumns {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-    {noteId, templateId},
+    {noteId, templateId, cloze},
   ];
 
   @override

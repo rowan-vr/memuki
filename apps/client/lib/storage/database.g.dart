@@ -3918,6 +3918,16 @@ class $StudyCardsTable extends StudyCards
         type: DriftSqlType.blob,
         requiredDuringInsert: true,
       ).withConverter<DeckId>($StudyCardsTable.$converterdeckId);
+  static const VerificationMeta _clozeMeta = const VerificationMeta('cloze');
+  @override
+  late final GeneratedColumn<int> cloze = GeneratedColumn<int>(
+    'cloze',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _suspendedMeta = const VerificationMeta(
     'suspended',
   );
@@ -3951,6 +3961,7 @@ class $StudyCardsTable extends StudyCards
     noteId,
     templateId,
     deckId,
+    cloze,
     suspended,
     buriedUntil,
   ];
@@ -3972,6 +3983,12 @@ class $StudyCardsTable extends StudyCards
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('cloze')) {
+      context.handle(
+        _clozeMeta,
+        cloze.isAcceptableOrUnknown(data['cloze']!, _clozeMeta),
+      );
+    }
     if (data.containsKey('suspended')) {
       context.handle(
         _suspendedMeta,
@@ -3985,7 +4002,7 @@ class $StudyCardsTable extends StudyCards
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
   List<Set<GeneratedColumn>> get uniqueKeys => [
-    {noteId, templateId},
+    {noteId, templateId, cloze},
   ];
   @override
   StudyCardRow map(Map<String, dynamic> data, {String? tablePrefix}) {
@@ -4031,6 +4048,10 @@ class $StudyCardsTable extends StudyCards
           data['${effectivePrefix}deck_id'],
         )!,
       ),
+      cloze: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cloze'],
+      )!,
       suspended: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}suspended'],
@@ -4072,6 +4093,9 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
   final NoteId noteId;
   final StudyCardTemplateId templateId;
   final DeckId deckId;
+
+  /// The cloze number the card asks for; 0 for a card that is not a cloze.
+  final int cloze;
   final bool suspended;
   final DateTime? buriedUntil;
   const StudyCardRow({
@@ -4082,6 +4106,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
     required this.noteId,
     required this.templateId,
     required this.deckId,
+    required this.cloze,
     required this.suspended,
     this.buriedUntil,
   });
@@ -4115,6 +4140,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
         $StudyCardsTable.$converterdeckId.toSql(deckId),
       );
     }
+    map['cloze'] = Variable<int>(cloze);
     map['suspended'] = Variable<bool>(suspended);
     if (!nullToAbsent || buriedUntil != null) {
       map['buried_until'] = Variable<int>(
@@ -4133,6 +4159,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
       noteId: Value(noteId),
       templateId: Value(templateId),
       deckId: Value(deckId),
+      cloze: Value(cloze),
       suspended: Value(suspended),
       buriedUntil: buriedUntil == null && nullToAbsent
           ? const Value.absent()
@@ -4153,6 +4180,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
       noteId: serializer.fromJson<NoteId>(json['noteId']),
       templateId: serializer.fromJson<StudyCardTemplateId>(json['templateId']),
       deckId: serializer.fromJson<DeckId>(json['deckId']),
+      cloze: serializer.fromJson<int>(json['cloze']),
       suspended: serializer.fromJson<bool>(json['suspended']),
       buriedUntil: serializer.fromJson<DateTime?>(json['buriedUntil']),
     );
@@ -4168,6 +4196,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
       'noteId': serializer.toJson<NoteId>(noteId),
       'templateId': serializer.toJson<StudyCardTemplateId>(templateId),
       'deckId': serializer.toJson<DeckId>(deckId),
+      'cloze': serializer.toJson<int>(cloze),
       'suspended': serializer.toJson<bool>(suspended),
       'buriedUntil': serializer.toJson<DateTime?>(buriedUntil),
     };
@@ -4181,6 +4210,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
     NoteId? noteId,
     StudyCardTemplateId? templateId,
     DeckId? deckId,
+    int? cloze,
     bool? suspended,
     Value<DateTime?> buriedUntil = const Value.absent(),
   }) => StudyCardRow(
@@ -4191,6 +4221,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
     noteId: noteId ?? this.noteId,
     templateId: templateId ?? this.templateId,
     deckId: deckId ?? this.deckId,
+    cloze: cloze ?? this.cloze,
     suspended: suspended ?? this.suspended,
     buriedUntil: buriedUntil.present ? buriedUntil.value : this.buriedUntil,
   );
@@ -4207,6 +4238,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
           ? data.templateId.value
           : this.templateId,
       deckId: data.deckId.present ? data.deckId.value : this.deckId,
+      cloze: data.cloze.present ? data.cloze.value : this.cloze,
       suspended: data.suspended.present ? data.suspended.value : this.suspended,
       buriedUntil: data.buriedUntil.present
           ? data.buriedUntil.value
@@ -4224,6 +4256,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
           ..write('noteId: $noteId, ')
           ..write('templateId: $templateId, ')
           ..write('deckId: $deckId, ')
+          ..write('cloze: $cloze, ')
           ..write('suspended: $suspended, ')
           ..write('buriedUntil: $buriedUntil')
           ..write(')'))
@@ -4239,6 +4272,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
     noteId,
     templateId,
     deckId,
+    cloze,
     suspended,
     buriedUntil,
   );
@@ -4253,6 +4287,7 @@ class StudyCardRow extends DataClass implements Insertable<StudyCardRow> {
           other.noteId == this.noteId &&
           other.templateId == this.templateId &&
           other.deckId == this.deckId &&
+          other.cloze == this.cloze &&
           other.suspended == this.suspended &&
           other.buriedUntil == this.buriedUntil);
 }
@@ -4265,6 +4300,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
   final Value<NoteId> noteId;
   final Value<StudyCardTemplateId> templateId;
   final Value<DeckId> deckId;
+  final Value<int> cloze;
   final Value<bool> suspended;
   final Value<DateTime?> buriedUntil;
   final Value<int> rowid;
@@ -4276,6 +4312,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
     this.noteId = const Value.absent(),
     this.templateId = const Value.absent(),
     this.deckId = const Value.absent(),
+    this.cloze = const Value.absent(),
     this.suspended = const Value.absent(),
     this.buriedUntil = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4288,6 +4325,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
     required NoteId noteId,
     required StudyCardTemplateId templateId,
     required DeckId deckId,
+    this.cloze = const Value.absent(),
     this.suspended = const Value.absent(),
     this.buriedUntil = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4305,6 +4343,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
     Expression<Uint8List>? noteId,
     Expression<Uint8List>? templateId,
     Expression<Uint8List>? deckId,
+    Expression<int>? cloze,
     Expression<bool>? suspended,
     Expression<int>? buriedUntil,
     Expression<int>? rowid,
@@ -4317,6 +4356,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
       if (noteId != null) 'note_id': noteId,
       if (templateId != null) 'template_id': templateId,
       if (deckId != null) 'deck_id': deckId,
+      if (cloze != null) 'cloze': cloze,
       if (suspended != null) 'suspended': suspended,
       if (buriedUntil != null) 'buried_until': buriedUntil,
       if (rowid != null) 'rowid': rowid,
@@ -4331,6 +4371,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
     Value<NoteId>? noteId,
     Value<StudyCardTemplateId>? templateId,
     Value<DeckId>? deckId,
+    Value<int>? cloze,
     Value<bool>? suspended,
     Value<DateTime?>? buriedUntil,
     Value<int>? rowid,
@@ -4343,6 +4384,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
       noteId: noteId ?? this.noteId,
       templateId: templateId ?? this.templateId,
       deckId: deckId ?? this.deckId,
+      cloze: cloze ?? this.cloze,
       suspended: suspended ?? this.suspended,
       buriedUntil: buriedUntil ?? this.buriedUntil,
       rowid: rowid ?? this.rowid,
@@ -4385,6 +4427,9 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
         $StudyCardsTable.$converterdeckId.toSql(deckId.value),
       );
     }
+    if (cloze.present) {
+      map['cloze'] = Variable<int>(cloze.value);
+    }
     if (suspended.present) {
       map['suspended'] = Variable<bool>(suspended.value);
     }
@@ -4409,6 +4454,7 @@ class StudyCardsCompanion extends UpdateCompanion<StudyCardRow> {
           ..write('noteId: $noteId, ')
           ..write('templateId: $templateId, ')
           ..write('deckId: $deckId, ')
+          ..write('cloze: $cloze, ')
           ..write('suspended: $suspended, ')
           ..write('buriedUntil: $buriedUntil, ')
           ..write('rowid: $rowid')
@@ -13936,6 +13982,7 @@ typedef $$StudyCardsTableCreateCompanionBuilder = StudyCardsCompanion Function({
   required NoteId noteId,
   required StudyCardTemplateId templateId,
   required DeckId deckId,
+  Value<int> cloze,
   Value<bool> suspended,
   Value<DateTime?> buriedUntil,
   Value<int> rowid,
@@ -13948,6 +13995,7 @@ typedef $$StudyCardsTableUpdateCompanionBuilder = StudyCardsCompanion Function({
   Value<NoteId> noteId,
   Value<StudyCardTemplateId> templateId,
   Value<DeckId> deckId,
+  Value<int> cloze,
   Value<bool> suspended,
   Value<DateTime?> buriedUntil,
   Value<int> rowid,
@@ -14069,6 +14117,11 @@ class $$StudyCardsTableFilterComposer
         column: $table.deckId,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get cloze => $composableBuilder(
+    column: $table.cloze,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<bool> get suspended => $composableBuilder(
     column: $table.suspended,
@@ -14212,6 +14265,11 @@ class $$StudyCardsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get cloze => $composableBuilder(
+    column: $table.cloze,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get suspended => $composableBuilder(
     column: $table.suspended,
     builder: (column) => ColumnOrderings(column),
@@ -14292,6 +14350,9 @@ class $$StudyCardsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<DeckId, Uint8List> get deckId =>
       $composableBuilder(column: $table.deckId, builder: (column) => column);
+
+  GeneratedColumn<int> get cloze =>
+      $composableBuilder(column: $table.cloze, builder: (column) => column);
 
   GeneratedColumn<bool> get suspended =>
       $composableBuilder(column: $table.suspended, builder: (column) => column);
@@ -14440,6 +14501,7 @@ class $$StudyCardsTableTableManager
                 Value<NoteId> noteId = const Value.absent(),
                 Value<StudyCardTemplateId> templateId = const Value.absent(),
                 Value<DeckId> deckId = const Value.absent(),
+                Value<int> cloze = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -14451,6 +14513,7 @@ class $$StudyCardsTableTableManager
                 noteId: noteId,
                 templateId: templateId,
                 deckId: deckId,
+                cloze: cloze,
                 suspended: suspended,
                 buriedUntil: buriedUntil,
                 rowid: rowid,
@@ -14464,6 +14527,7 @@ class $$StudyCardsTableTableManager
                 required NoteId noteId,
                 required StudyCardTemplateId templateId,
                 required DeckId deckId,
+                Value<int> cloze = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -14475,6 +14539,7 @@ class $$StudyCardsTableTableManager
                 noteId: noteId,
                 templateId: templateId,
                 deckId: deckId,
+                cloze: cloze,
                 suspended: suspended,
                 buriedUntil: buriedUntil,
                 rowid: rowid,

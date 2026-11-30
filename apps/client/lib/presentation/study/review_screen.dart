@@ -158,6 +158,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       card: renderCard(
         parseContent(template.source).nodes,
         fieldsByName(type, note.fields),
+        cloze: card.cloze,
       ),
       due: await ref.read(reviewServiceProvider).preview(id),
     );

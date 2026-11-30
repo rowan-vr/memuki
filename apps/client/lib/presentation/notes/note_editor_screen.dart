@@ -316,7 +316,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       );
     }
     final values = _values(type);
-    final cards = cardTemplates(type, values);
+    final cards = cardsMade(type, values);
     final missing = [
       for (final field in type.fields)
         if (field.isMissing(_controller(field.id).nodes)) field.id,
@@ -382,7 +382,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ];
             final preview = [
               SectionHeader(title: l10n.noteEditorCards),
-              _Preview(templates: cards, fields: fieldsByName(type, values)),
+              _Preview(cards: cards, fields: fieldsByName(type, values)),
             ];
             Widget column(List<Widget> children, double maxWidth) => ListView(
               padding: const EdgeInsets.all(Spacing.lg),
@@ -561,9 +561,9 @@ class _Field extends StatelessWidget {
 
 /// The cards the note makes, one at a time, front or back.
 class _Preview extends StatefulWidget {
-  const _Preview({required this.templates, required this.fields});
+  const _Preview({required this.cards, required this.fields});
 
-  final List<StudyCardTemplate> templates;
+  final List<CardMade> cards;
   final Map<String, List<ContentNode>> fields;
 
   @override
@@ -573,21 +573,23 @@ class _Preview extends StatefulWidget {
 enum _Side { front, back }
 
 class _PreviewState extends State<_Preview> {
-  StudyCardTemplateId? _picked;
+  (StudyCardTemplateId, int)? _picked;
   _Side _side = _Side.front;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final templates = widget.templates;
-    if (templates.isEmpty) {
+    final cards = widget.cards;
+    if (cards.isEmpty) {
       return Text(
         l10n.noteEditorNoCards,
         style: context.type.body.copyWith(color: context.colors.textMuted),
       );
     }
+    (StudyCardTemplateId, int) key(CardMade card) =>
+        (card.template.id, card.cloze);
     final current =
-        templates.where((t) => t.id == _picked).firstOrNull ?? templates.first;
+        cards.where((c) => key(c) == _picked).firstOrNull ?? cards.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -597,9 +599,20 @@ class _PreviewState extends State<_Preview> {
           alignment: WrapAlignment.spaceBetween,
           children: [
             SegmentedChoice(
-              choices: [for (final t in templates) Choice(t.id, t.name)],
-              selected: current.id,
-              onSelected: (id) => setState(() => _picked = id),
+              choices: [
+                for (final card in cards)
+                  Choice(
+                    key(card),
+                    card.cloze == 0
+                        ? card.template.name
+                        : l10n.noteEditorClozeCard(
+                            card.template.name,
+                            card.cloze,
+                          ),
+                  ),
+              ],
+              selected: key(current),
+              onSelected: (picked) => setState(() => _picked = picked),
             ),
             SegmentedChoice(
               choices: [
@@ -613,7 +626,11 @@ class _PreviewState extends State<_Preview> {
         ),
         const SizedBox(height: Spacing.sm),
         CardView(
-          card: renderCard(parseContent(current.source).nodes, widget.fields),
+          card: renderCard(
+            parseContent(current.template.source).nodes,
+            widget.fields,
+            cloze: current.cloze,
+          ),
           revealed: _side == _Side.back,
         ),
       ],

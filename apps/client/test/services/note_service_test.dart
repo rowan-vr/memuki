@@ -88,6 +88,7 @@ void main() {
     expect(types.map((t) => t.name), [
       'Basic',
       'Basic + reverse',
+      'Cloze',
       'Typed answer',
       'Vocabulary',
     ]);
@@ -129,6 +130,38 @@ void main() {
     );
     expect(await templatesOf(n.id), {recognition.id, recall.id});
     expect(await repos.reviews.history(recallCard), hasLength(1));
+  });
+
+  test('a cloze note has a card per number, following edits', () async {
+    final cloze = builtInNoteTypes(AppLocalizationsEn())
+        .firstWhere((t) => t.name == 'Cloze')
+        .build(collection.id);
+    await repos.noteTypes.createNoteType(cloze);
+    final text = cloze.fields.first.id;
+    final made = Note(
+      id: NoteId.generate(),
+      collectionId: collection.id,
+      noteTypeId: cloze.id,
+      fields: {text: '{cloze 1 | a} {cloze 2 | b}'},
+    );
+    Future<Set<int>> numbers() async => {
+      for (final c in await repos.cards.cardsOfNote(made.id)) c.cloze,
+    };
+
+    await service.createNote(made, deck.id);
+    expect(await numbers(), {1, 2});
+    final first = (await repos.cards.cardsOfNote(made.id))
+        .firstWhere((c) => c.cloze == 1)
+        .id;
+
+    await service.updateNote(
+      made.copyWith(fields: {text: '{cloze 1 | a} b {cloze 3 | c}'}),
+    );
+    expect(await numbers(), {1, 3});
+    expect(
+      (await repos.cards.cardsOfNote(made.id)).map((c) => c.id),
+      contains(first),
+    );
   });
 
   test('a note that would make no cards keeps the ones it has', () async {

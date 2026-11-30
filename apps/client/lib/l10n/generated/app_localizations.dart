@@ -1449,6 +1449,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Field to type'**
   String get templateTypedField;
+
+  /// Note editor: names a cloze card in the preview, by its template's name and cloze number, such as "Cloze 2".
+  ///
+  /// In en, this message translates to:
+  /// **'{card} {number}'**
+  String noteEditorClozeCard(String card, int number);
+
+  /// Field editor: hides the selection on a cloze card of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloze'**
+  String get editorCloze;
+
+  /// Field editor: label of a cloze deletion's number, the card it is hidden on.
+  ///
+  /// In en, this message translates to:
+  /// **'Card number'**
+  String get editorClozeNumber;
+
+  /// Built-in note type: text with parts hidden, a card for each.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloze'**
+  String get builtInCloze;
+
+  /// Built-in note type picker: what Cloze is.
+  ///
+  /// In en, this message translates to:
+  /// **'Text with parts hidden, a card for each.'**
+  String get builtInClozeDescription;
+
+  /// Built-in Cloze: the field holding the text with cloze deletions.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get builtInClozeText;
+
+  /// Built-in Cloze: the field holding more to show on the back.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra'**
+  String get builtInClozeExtra;
 }
 
 class _AppLocalizationsDelegate

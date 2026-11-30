@@ -193,6 +193,16 @@ class MarkKinds {
       args: [MarkArgument('tag', 'A BCP 47 language tag, such as zh-Hans.')],
     ),
     const MarkKind(
+      'cloze',
+      description:
+          'Text a cloze card hides. Each number is a card, which hides every '
+          'deletion with that number; the hint shows in its place.',
+      example: '{cloze 1 hint=animal | 猫}',
+      scopes: {MarkScope.field},
+      args: [MarkArgument('number', 'The card it is hidden on: 1, 2, ….')],
+      named: [MarkArgument('hint', 'Shown in place of the hidden text.')],
+    ),
+    const MarkKind(
       'sense',
       description:
           'One meaning of a word: its tags, glosses, and examples. Several '

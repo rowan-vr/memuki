@@ -150,6 +150,28 @@ void main() {
       expect(card.id, StudyCardId.derive(card.noteId, card.templateId));
       expect(card.copyWith(deckId: DeckId.generate()).id, card.id);
     });
+
+    test('a cloze number makes a card of its own; 0 keeps the old ID', () {
+      final card = StudyCard(
+        noteId: NoteId.generate(),
+        templateId: StudyCardTemplateId.generate(),
+        deckId: DeckId.generate(),
+      );
+      // Pinned, so IDs made before cloze numbers stay the same.
+      final note = NoteId.parse('01900000-0000-7000-8000-000000000001');
+      final template = StudyCardTemplateId.parse(
+        '01900000-0000-7000-8000-000000000002',
+      );
+      expect(
+        StudyCardId.derive(note, template, cloze: 0),
+        StudyCardId.derive(note, template),
+      );
+      final ids = {
+        for (final n in [0, 1, 2, 256]) card.copyWith(cloze: n).id,
+      };
+      expect(ids, hasLength(4));
+      expect(() => card.copyWith(cloze: -1), throwsArgumentError);
+    });
   });
 
   group('MediaAsset', () {
