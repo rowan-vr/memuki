@@ -153,6 +153,15 @@ void main() {
     expect(_reported, startsWith('{front |\n  {if Word |\n  }\n}'));
   });
 
+  testWidgets('a typed answer line picks its field', (tester) async {
+    await _pump(tester, '{front | }{back | }');
+    await _add(tester, 'Typed answer');
+    expect(_reported, startsWith('{front |\n  {type Word}\n}'));
+    expect(find.text('Type'), findsOneWidget);
+    await _pick(tester, _picker('Field to type'), 'Meaning');
+    expect(_reported, startsWith('{front |\n  {type Meaning}\n}'));
+  });
+
   testWidgets('the line menu cannot move a line past the ends', (tester) async {
     await _pump(tester, _vocabulary);
     await tester.tap(find.byIcon(MemukiIcons.more).first);
@@ -179,6 +188,10 @@ void main() {
     expect(find.text('The same text on every card.'), findsOneWidget);
     expect(
       find.text('Lines shown only when a field is filled.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('A box to type a field in, checked on the back.'),
       findsOneWidget,
     );
   });

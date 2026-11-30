@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../domain/content/card_renderer.dart';
 import '../../domain/content/content_node.dart';
 import '../../domain/content/mark_kinds.dart';
+import '../../domain/content/typed_answer.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../components/card_frame.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
@@ -13,16 +15,30 @@ import 'content_view.dart';
 /// A rendered card in its frame: the front, and when [revealed] the back
 /// under it. Each field is styled by its role, and shown as its placement's
 /// `display` asks: `badges` shows each `label: value` line as a badge.
+///
+/// A typed answer is a box on the front, holding [typed], and on the back
+/// what was typed compared with the answer. Without [typed], as in a
+/// preview, the box is disabled and the back shows the answer.
 class CardView extends StatelessWidget {
   const CardView({
     super.key,
     required this.card,
     this.revealed = false,
     this.rendering,
+    this.typed,
+    this.typedFocus,
+    this.onTyped,
   });
 
   final RenderedCard card;
   final bool revealed;
+
+  /// What is typed in the answer box.
+  final TextEditingController? typed;
+  final FocusNode? typedFocus;
+
+  /// Called when the typed answer is submitted, such as with Enter.
+  final VoidCallback? onTyped;
 
   /// How marks in the fields are shown; [MarkRendering.builtIn] by default.
   final Map<String, MarkRendering>? rendering;
@@ -43,8 +59,34 @@ class CardView extends StatelessWidget {
         },
       ),
     };
-    Widget side(List<ContentNode> nodes) =>
-        ContentView(nodes, textAlign: TextAlign.center, rendering: marks);
+    final typed = this.typed;
+    Widget side(List<ContentNode> nodes, {required bool front}) => ContentView(
+      nodes,
+      textAlign: TextAlign.center,
+      rendering: {
+        ...marks,
+        'type': MarkRendering(
+          // Once revealed, the back compares what was typed instead.
+          block: (context, block) => front && revealed
+              ? const SizedBox.shrink()
+              : front
+              ? _TypeBox(
+                  controller: typed,
+                  focusNode: typedFocus,
+                  enabled: typed != null,
+                  onSubmitted: onTyped,
+                )
+              : typed == null || typed.text.trim().isEmpty
+              ? null
+              : _TypedComparison(
+                  typed: typed.text,
+                  answer: MarkKinds.builtIn.plainText(
+                    block.mark.content ?? const [],
+                  ),
+                ),
+        ),
+      },
+    );
     return CardFrame(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -57,13 +99,13 @@ class CardView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            side(card.front),
+            side(card.front, front: true),
             if (revealed) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: Spacing.lg),
                 child: Divider(height: 1, thickness: 1, color: colors.border),
               ),
-              side(card.back),
+              side(card.back, front: false),
             ],
           ],
         ),
@@ -83,6 +125,138 @@ TextStyle roleStyle(BuildContext context, String? role, TextStyle base) {
     'example' => base.copyWith(color: colors.textMuted),
     _ => base,
   };
+}
+
+/// The box a typed answer goes in.
+class _TypeBox extends StatelessWidget {
+  const _TypeBox({
+    required this.controller,
+    required this.focusNode,
+    required this.enabled,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final bool enabled;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    // A ruled line on the card to write on, in the accent while focused.
+    UnderlineInputBorder line(Color color, double width) =>
+        UnderlineInputBorder(
+          borderSide: BorderSide(color: color, width: width),
+        );
+    // Its own section of the card, under a rule like the back's.
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: Spacing.md, bottom: Spacing.lg),
+          child: Divider(height: 1, thickness: 1, color: colors.border),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
+            children: [
+              TextField(
+                controller: controller,
+                focusNode: focusNode,
+                enabled: enabled,
+                textAlign: TextAlign.center,
+                onSubmitted: (_) => onSubmitted?.call(),
+                // The leading split evenly and a cursor the size of the
+                // type keep the cursor level with the text, clear of the line.
+                style: context.type.title.copyWith(
+                  color: colors.text,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+                cursorHeight: context.type.title.fontSize,
+                cursorColor: colors.accent.base,
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.only(
+                    top: Spacing.xs,
+                    bottom: Spacing.sm + Spacing.xs,
+                  ),
+                  enabledBorder: line(colors.border, 1),
+                  disabledBorder: line(colors.border, 1),
+                  focusedBorder: line(colors.accent.base, 2),
+                ),
+              ),
+              const SizedBox(height: Spacing.xs),
+              Text(
+                AppLocalizations.of(context).studyTypeHint,
+                style: context.type.caption.copyWith(color: colors.textFaint),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What was [typed] over the [answer]: typed characters that are right in
+/// the colour of a good grade and wrong ones struck through, and the
+/// answer's characters that were missed in the colour of again.
+class _TypedComparison extends StatelessWidget {
+  const _TypedComparison({required this.typed, required this.answer});
+
+  final String typed;
+  final String answer;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final base = context.type.title;
+    final parts = compareTyped(typed, answer);
+    TextSpan span(String text, TypedPart part, {required bool answerLine}) =>
+        TextSpan(
+          text: text,
+          style: switch (part) {
+            TypedPart.right when answerLine => null,
+            TypedPart.right => TextStyle(color: colors.good.base),
+            TypedPart.wrong => TextStyle(
+              color: colors.again.base,
+              decoration: TextDecoration.lineThrough,
+            ),
+            TypedPart.missing => TextStyle(
+              color: colors.again.base,
+              decoration: TextDecoration.underline,
+            ),
+          },
+        );
+    final allRight = parts.every((p) => p.$2 == TypedPart.right);
+    return Column(
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              for (final (text, part) in parts)
+                if (part != TypedPart.missing)
+                  span(text, part, answerLine: false),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          style: base,
+        ),
+        if (!allRight)
+          Text.rich(
+            TextSpan(
+              children: [
+                for (final (text, part) in parts)
+                  if (part != TypedPart.wrong)
+                    span(text, part, answerLine: true),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            style: base,
+          ),
+      ],
+    );
+  }
 }
 
 /// Each line of [text] as a badge: a `label: value` line as its label and

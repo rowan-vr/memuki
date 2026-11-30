@@ -204,4 +204,18 @@ void main() {
       const FieldBlock('X', role: 'prompt', show: 'source forms'),
     );
   });
+
+  test('a lone type is a typed answer line, written back the same', () {
+    const source =
+        '{front |\n  {field Front}\n  {type Back}\n}\n'
+        '{back |\n  {type Back}\n}';
+    final layout = _read(source)!;
+    expect(layout.front, const [FieldBlock('Front'), TypeBlock('Back')]);
+    expect(layout.back, const [TypeBlock('Back')]);
+    expect(layout.write(), source);
+    expect(
+      _read('{front | {type Back x=1}}{back | }')!.front.single,
+      isA<SourceBlock>(),
+    );
+  });
 }

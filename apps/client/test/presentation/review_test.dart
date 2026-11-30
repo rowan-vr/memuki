@@ -21,24 +21,28 @@ void main() {
   });
 
   /// Seeds a deck with a card for each of [fronts], showing Front on the
-  /// front and Back on the back.
-  Future<void> seed(WidgetTester tester, List<String> fronts) =>
-      tester.runAsync(() async {
-        final japanese = await repos.seedCollection();
-        final type = japanese.noteType;
-        await repos.noteTypes.updateNoteType(
-          type.copyWith(
-            templates: [
-              type.templates.single.copyWith(
-                source: '{front | {field Front}}\n{back | answer}',
-              ),
-            ],
+  /// front and [back] on the back.
+  Future<void> seed(
+    WidgetTester tester,
+    List<String> fronts, {
+    String back = '{back | answer}',
+    String extraFront = '',
+  }) => tester.runAsync(() async {
+    final japanese = await repos.seedCollection();
+    final type = japanese.noteType;
+    await repos.noteTypes.updateNoteType(
+      type.copyWith(
+        templates: [
+          type.templates.single.copyWith(
+            source: '{front | {field Front}$extraFront}\n$back',
           ),
-        );
-        for (final front in fronts) {
-          await japanese.addNote(front);
-        }
-      });
+        ],
+      ),
+    );
+    for (final front in fronts) {
+      await japanese.addNote(front);
+    }
+  });
 
   /// Settles, letting the database answer in between.
   Future<void> settle(WidgetTester tester) async {
@@ -124,6 +128,36 @@ void main() {
     await key(tester, LogicalKeyboardKey.enter);
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.text('犬'), findsOneWidget, reason: 'Enter grades Good');
+  });
+
+  reviewTest('a typed answer is typed, then compared', (tester) async {
+    // The answer typed is the card's own front, so it can be right.
+    await seed(
+      tester,
+      ['cat'],
+      extraFront: '\n{type Front}',
+      back: '{back | {type Front}}',
+    );
+    await study(tester);
+    final box = find.byType(TextField);
+    expect(box, findsOneWidget);
+    expect(tester.binding.focusManager.primaryFocus, isNotNull);
+
+    await tester.enterText(box, 'cta');
+    await key(tester, LogicalKeyboardKey.digit3);
+    expect(await reviews(tester), 0, reason: 'keys type while in the box');
+    expect(find.text('Again'), findsNothing);
+
+    await key(tester, LogicalKeyboardKey.enter);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byType(TextField), findsNothing, reason: 'compared instead');
+    expect(await reviews(tester), 0, reason: 'Enter only reveals');
+    expect(find.text('cta', findRichText: true), findsOneWidget);
+    expect(find.text('cat', findRichText: true), findsWidgets);
+
+    await key(tester, LogicalKeyboardKey.digit1);
+    expect(await reviews(tester), 1, reason: 'keys grade again once revealed');
   });
 
   group('intervals', () {

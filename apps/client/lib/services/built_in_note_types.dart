@@ -31,6 +31,29 @@ List<BuiltInNoteType> builtInNoteTypes(AppLocalizations l10n) => [
     ]),
   ),
   (
+    name: l10n.builtInTyped,
+    description: l10n.builtInTypedDescription,
+    build: (collection) {
+      final front = _field(l10n.noteTypeDefaultFront, required: true);
+      final back = _field(l10n.noteTypeDefaultBack, required: true);
+      final typed = MarkNode('type', args: [back.name]);
+      return NoteType(
+        id: NoteTypeId.generate(),
+        collectionId: collection,
+        name: l10n.builtInTyped,
+        fields: [front, back],
+        templates: [
+          _template(
+            l10n.noteTypeDefaultCard(1),
+            front: [_place(front, 'prompt'), typed],
+            back: [typed],
+          ),
+        ],
+        duplicateCheck: front.id,
+      );
+    },
+  ),
+  (
     name: l10n.builtInVocabulary,
     description: l10n.builtInVocabularyDescription,
     build: (collection) {

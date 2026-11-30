@@ -49,6 +49,23 @@ class FieldBlock extends TemplateBlock {
   String toString() => 'FieldBlock($name, $role, $display, $show)';
 }
 
+/// A box to type [name] in, compared on the back: `{type Meaning}`.
+@immutable
+class TypeBlock extends TemplateBlock {
+  const TypeBlock(this.name);
+
+  final String name;
+
+  @override
+  bool operator ==(Object other) => other is TypeBlock && other.name == name;
+
+  @override
+  int get hashCode => name.hashCode;
+
+  @override
+  String toString() => 'TypeBlock($name)';
+}
+
 /// Lines shown only when [name] is not empty: `{if Example | …}`. Its
 /// lines are never conditions themselves; a nested `if` is a [SourceBlock].
 @immutable
@@ -127,8 +144,8 @@ class TemplateLayout {
   /// comments outside them. Such a template is edited as source.
   ///
   /// A side is split at the line breaks in its text. A line with only a field
-  /// is a [FieldBlock], and one with only an `if` is an [IfBlock] whose
-  /// content is split the same way. A line with no template marks is a
+  /// is a [FieldBlock], one with only a `type` a [TypeBlock], and one with
+  /// only an `if` an [IfBlock], whose content is split the same way. A line with no template marks is a
   /// [TextBlock], and any other line a [SourceBlock].
   static TemplateLayout? read(List<ContentNode> template) {
     List<TemplateBlock>? front;
@@ -253,6 +270,11 @@ TemplateBlock _block(List<ContentNode> line, {required bool conditions}) {
       show: named['show'],
     );
   }
+  if (line
+      case [MarkNode(key: 'type', :final args, :final named, content: null)]
+      when args.length == 1 && named.isEmpty) {
+    return TypeBlock(args.single);
+  }
   if (line case [MarkNode(key: 'if', :final args, :final content?)]
       when conditions && args.length == 1) {
     return IfBlock(args.single, _blocks(content, conditions: false));
@@ -306,6 +328,9 @@ String _line(TemplateBlock block, String indent) => switch (block) {
         named: {'role': ?role, 'display': ?display, 'show': ?show},
       ),
     ]),
+  TypeBlock(:final name) => writeContent([
+    ContentNode.mark('type', args: [name]),
+  ]),
   IfBlock() => _condition(block, indent),
   TextBlock(:final content) ||
   SourceBlock(:final content) => writeContent(content),

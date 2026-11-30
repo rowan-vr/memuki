@@ -1407,6 +1407,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recognition'**
   String get builtInRecognition;
+
+  /// Review: shown under the line a typed answer is written on.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the answer, then press Enter'**
+  String get studyTypeHint;
+
+  /// Built-in note type: the back is typed in and compared.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answer'**
+  String get builtInTyped;
+
+  /// Built-in note type picker: what Typed answer is.
+  ///
+  /// In en, this message translates to:
+  /// **'A front, with the back typed in and checked.'**
+  String get builtInTypedDescription;
+
+  /// Template editor: adds a box to type a field's value in.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answer'**
+  String get templateAddTyped;
+
+  /// Template editor: explains the Typed answer entry of the Add line menu.
+  ///
+  /// In en, this message translates to:
+  /// **'A box to type a field in, checked on the back.'**
+  String get templateAddTypedHint;
+
+  /// Template editor: a line with a box to type a field in. {field} is a picker for the field.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {field}'**
+  String templateTypeField(String field);
+
+  /// Template editor: label of the picker for which field is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Field to type'**
+  String get templateTypedField;
 }
 
 class _AppLocalizationsDelegate

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/card_generation.dart';
 import '../../domain/content/card_renderer.dart';
+import '../../domain/content/content_node.dart';
 import '../../domain/content/content_parser.dart';
 import '../../domain/ids.dart';
 import '../../domain/review.dart';
@@ -80,6 +81,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   /// pointer can keep focus and then go away.
   final _focus = FocusNode();
 
+  /// The typed answer, for a card that asks for one.
+  final _typed = TextEditingController();
+  final _typedFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +95,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void dispose() {
     _wake?.cancel();
     _focus.dispose();
+    _typed.dispose();
+    _typedFocus.dispose();
     super.dispose();
   }
 
@@ -105,6 +112,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final id = card ?? queue.next;
     final shown = id == null ? null : await _render(id);
     if (!mounted) return;
+    _typed.clear();
     setState(() {
       _deckName = deck?.name;
       _queue = queue;
@@ -115,11 +123,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     _shownFor
       ..reset()
       ..start();
-    _focus.requestFocus();
+    (shown != null && _asksToType(shown.card) ? _typedFocus : _focus)
+        .requestFocus();
     final due = queue.nextDue;
     if (shown == null && due != null) {
       _wake = Timer(due.difference(DateTime.now().toUtc()), _load);
     }
+  }
+
+  /// Whether [card] has a box to type the answer in on its front.
+  static bool _asksToType(RenderedCard card) {
+    bool find(List<ContentNode> nodes) => nodes.any(
+      (node) =>
+          node is MarkNode &&
+          (node.key == 'type' || find(node.content ?? const [])),
+    );
+    return find(card.front);
   }
 
   Future<_Shown?> _render(StudyCardId id) async {
@@ -212,6 +231,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   queue: queue,
                   shown: shown,
                   revealed: _revealed,
+                  typed: _typed,
+                  typedFocus: _typedFocus,
                   onReveal: _busy ? null : _reveal,
                   onGrade: _busy ? null : _grade,
                 ),
@@ -228,6 +249,8 @@ class _Studying extends StatelessWidget {
     required this.queue,
     required this.shown,
     required this.revealed,
+    required this.typed,
+    required this.typedFocus,
     required this.onReveal,
     required this.onGrade,
   });
@@ -235,6 +258,8 @@ class _Studying extends StatelessWidget {
   final StudyQueue queue;
   final _Shown shown;
   final bool revealed;
+  final TextEditingController typed;
+  final FocusNode typedFocus;
   final VoidCallback? onReveal;
   final ValueChanged<Grade>? onGrade;
 
@@ -301,7 +326,13 @@ class _Studying extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: Spacing.md),
-                      CardView(card: shown.card, revealed: revealed),
+                      CardView(
+                        card: shown.card,
+                        revealed: revealed,
+                        typed: typed,
+                        typedFocus: typedFocus,
+                        onTyped: onReveal,
+                      ),
                     ],
                   ),
                 ),

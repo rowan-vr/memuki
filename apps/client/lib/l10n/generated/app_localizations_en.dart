@@ -799,4 +799,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get builtInRecognition => 'Recognition';
+
+  @override
+  String get studyTypeHint => 'Type the answer, then press Enter';
+
+  @override
+  String get builtInTyped => 'Typed answer';
+
+  @override
+  String get builtInTypedDescription =>
+      'A front, with the back typed in and checked.';
+
+  @override
+  String get templateAddTyped => 'Typed answer';
+
+  @override
+  String get templateAddTypedHint =>
+      'A box to type a field in, checked on the back.';
+
+  @override
+  String templateTypeField(String field) {
+    return 'Type $field';
+  }
+
+  @override
+  String get templateTypedField => 'Field to type';
 }

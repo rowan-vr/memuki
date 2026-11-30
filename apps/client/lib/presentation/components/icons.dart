@@ -40,6 +40,7 @@ abstract final class MemukiIcons {
   static const drag = LucideIcons.gripVertical;
   static const field = LucideIcons.textCursorInput;
   static const text = LucideIcons.type;
+  static const typedAnswer = LucideIcons.keyboard;
   static const condition = LucideIcons.gitBranch;
   static const source = LucideIcons.braces;
   static const sense = LucideIcons.bookOpenText;
