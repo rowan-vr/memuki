@@ -703,4 +703,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String decksCollapse(String name) {
     return 'Hide subdecks of $name';
   }
+
+  @override
+  String durationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hr',
+      one: '1 hr',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationYears(String years) {
+    return '$years yr';
+  }
+
+  @override
+  String get studyBurns => 'Burns';
+
+  @override
+  String get studyShowAnswer => 'Show answer';
+
+  @override
+  String get studyUndo => 'Undo last grade';
+
+  @override
+  String get studyDoneTitle => 'Done for now';
+
+  @override
+  String get studyDoneBody => 'No cards are left to study in this deck today.';
+
+  @override
+  String studyNextDue(String time) {
+    return 'The next learning card is due at $time.';
+  }
+
+  @override
+  String get studyBackToDecks => 'Back to decks';
+
+  @override
+  String get studyKeysHint => 'Space to reveal · 1–4 to grade · Z to undo';
+
+  @override
+  String decksStudy(String name) {
+    return 'Study $name';
+  }
 }

@@ -1263,6 +1263,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide subdecks of {name}'**
   String decksCollapse(String name);
+
+  /// A duration in hours, such as the interval shown on a grade button.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hr} other{{count} hr}}'**
+  String durationHours(int count);
+
+  /// A duration in months, such as the interval shown on a grade button.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
+  String durationMonths(int count);
+
+  /// A duration in years, to one decimal place, such as the interval shown on a grade button.
+  ///
+  /// In en, this message translates to:
+  /// **'{years} yr'**
+  String durationYears(String years);
+
+  /// Review: shown on a grade button instead of an interval when the grade would burn the card.
+  ///
+  /// In en, this message translates to:
+  /// **'Burns'**
+  String get studyBurns;
+
+  /// Review: reveals the back of the card.
+  ///
+  /// In en, this message translates to:
+  /// **'Show answer'**
+  String get studyShowAnswer;
+
+  /// Review: undoes the last grade of this session and shows that card again.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo last grade'**
+  String get studyUndo;
+
+  /// Review: shown when no cards are left to study in the deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Done for now'**
+  String get studyDoneTitle;
+
+  /// Review: explains that nothing is left today.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards are left to study in this deck today.'**
+  String get studyDoneBody;
+
+  /// Review: when a learning card falls due later today.
+  ///
+  /// In en, this message translates to:
+  /// **'The next learning card is due at {time}.'**
+  String studyNextDue(String time);
+
+  /// Review: leaves the review screen once done.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to decks'**
+  String get studyBackToDecks;
+
+  /// Review: the keyboard keys of the review screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Space to reveal · 1–4 to grade · Z to undo'**
+  String get studyKeysHint;
+
+  /// Decks: opens the review screen for a deck, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Study {name}'**
+  String decksStudy(String name);
 }
 
 class _AppLocalizationsDelegate

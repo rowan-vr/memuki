@@ -231,6 +231,14 @@ A template is content in the same format, whose marks place fields:
 - Decks show as a tree, with subdecks that can be hidden. Each deck can get a subdeck, a new name, or a new parent, and deleting one first says how many cards and subdecks go with it.
 - Each deck shows its new, learning, and review cards for today, counting its subdecks, from the same study queue a review session uses. The counts are worked out again when cards, scheduling states, or review events change.
 
+### Studying
+
+- Opening a deck studies it and the decks below it, on a screen of its own outside the navigation shell, so nothing but the card is on screen. The study queue picks each card, from a session that starts when the screen opens, so learning siblings are buried for that session.
+- A card shows its front, then its back once revealed, and is graded Again, Hard, Good, or Easy. Each grade button shows when the card would next be due, previewed with the scheduler and settings that grading would use, without recording anything. The time from showing the card to grading it is recorded as the response time.
+- Undo takes back this session's grades, latest first, by recording an undo event, and shows that card again.
+- Keys: Space or Enter reveals, then grades Good; 1 to 4 grade; Z undoes. They are fixed until shortcuts become configurable.
+- When nothing is left, the screen says so. If a learning card falls due later today, it shows when, and the next card appears once it is due.
+
 ## Storage
 
 - **Library:** Drift on all platforms, for typed queries and migrations. The schema and queries are shared between native and web.
