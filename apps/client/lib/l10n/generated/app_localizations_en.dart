@@ -366,9 +366,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteTypesAdd => 'New note type';
 
   @override
-  String get noteTypeDefaultName => 'New note type';
-
-  @override
   String get noteTypeDefaultFront => 'Front';
 
   @override
@@ -761,4 +758,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String decksStudy(String name) {
     return 'Study $name';
   }
+
+  @override
+  String get builtInBasic => 'Basic';
+
+  @override
+  String get builtInBasicDescription => 'A front and a back, one card.';
+
+  @override
+  String get builtInReverse => 'Basic + reverse';
+
+  @override
+  String get builtInReverseDescription =>
+      'A front and a back, a card each way.';
+
+  @override
+  String get builtInReverseForward => 'Forward';
+
+  @override
+  String get builtInReverseBackward => 'Reverse';
+
+  @override
+  String get builtInVocabulary => 'Vocabulary';
+
+  @override
+  String get builtInVocabularyDescription =>
+      'A word with its reading, meaning, and an example.';
+
+  @override
+  String get builtInWord => 'Word';
+
+  @override
+  String get builtInReading => 'Reading';
+
+  @override
+  String get builtInMeaning => 'Meaning';
+
+  @override
+  String get builtInExample => 'Example';
+
+  @override
+  String get builtInRecognition => 'Recognition';
 }

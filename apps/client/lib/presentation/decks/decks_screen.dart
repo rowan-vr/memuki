@@ -6,6 +6,7 @@ import '../../domain/collection.dart';
 import '../../domain/ids.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../scheduler/study_queue.dart';
+import '../../services/built_in_note_types.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
@@ -71,7 +72,9 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     );
     if (name == null) return;
     final collection = Collection(id: CollectionId.generate(), name: name);
-    await ref.read(collectionRepositoryProvider).createCollection(collection);
+    await ref
+        .read(noteServiceProvider)
+        .createCollection(collection, builtInNoteTypes(_l10n));
     await ref.read(pickedCollectionProvider.notifier).pick(collection.id);
   }
 
@@ -185,9 +188,7 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
-    final active = ref
-        .watch(activeCollectionProvider(l10n.collectionDefaultName))
-        .value;
+    final active = ref.watch(activeCollectionProvider(l10n)).value;
     final collections = ref.watch(collectionsProvider).value ?? const [];
     final collection = collections.where((c) => c.id == active).firstOrNull;
     final decks = active == null

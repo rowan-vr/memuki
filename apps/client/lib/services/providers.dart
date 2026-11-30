@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/collection.dart';
 import '../domain/ids.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../scheduler/schedulers.dart';
 import '../storage/providers.dart';
+import 'built_in_note_types.dart';
 import 'note_service.dart';
 import 'rebuild_service.dart';
 import 'review_service.dart';
@@ -88,18 +90,22 @@ final collectionsProvider = StreamProvider<List<Collection>>(
 );
 
 /// The collection the app works on: the one picked, or else the first by
-/// name, or else a new one named by the argument, made the first time one
-/// is needed.
-final activeCollectionProvider = FutureProvider.family<CollectionId, String>((
-  ref,
-  name,
-) async {
-  final picked = ref.watch(pickedCollectionProvider);
-  final collections = ref.watch(collectionRepositoryProvider);
-  final existing = await collections.collections();
-  if (existing.any((c) => c.id == picked)) return picked!;
-  if (existing.isNotEmpty) return existing.first.id;
-  final collection = Collection(id: CollectionId.generate(), name: name);
-  await collections.createCollection(collection);
-  return collection.id;
-});
+/// name, or else a new one with the built-in note types, named and made in
+/// the language of the argument the first time one is needed.
+final activeCollectionProvider =
+    FutureProvider.family<CollectionId, AppLocalizations>((ref, l10n) async {
+      final picked = ref.watch(pickedCollectionProvider);
+      final existing = await ref
+          .watch(collectionRepositoryProvider)
+          .collections();
+      if (existing.any((c) => c.id == picked)) return picked!;
+      if (existing.isNotEmpty) return existing.first.id;
+      final collection = Collection(
+        id: CollectionId.generate(),
+        name: l10n.collectionDefaultName,
+      );
+      await ref
+          .read(noteServiceProvider)
+          .createCollection(collection, builtInNoteTypes(l10n));
+      return collection.id;
+    });

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/content/field_references.dart';
 import '../../domain/ids.dart';
 import '../../domain/note_type.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../services/built_in_note_types.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
 import '../components/icons.dart';
+import '../components/menu.dart';
 import '../components/rows.dart';
 import '../components/screen.dart';
 import '../routing/router.dart';
@@ -29,9 +30,7 @@ class NoteTypesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final collection = ref.watch(
-      activeCollectionProvider(l10n.collectionDefaultName),
-    );
+    final collection = ref.watch(activeCollectionProvider(l10n));
     final noteTypes = switch (collection) {
       AsyncData(:final value) => ref.watch(noteTypesProvider(value)),
       AsyncError(:final error, :final stackTrace) => AsyncError<List<NoteType>>(
@@ -79,12 +78,21 @@ class NoteTypesScreen extends ConsumerWidget {
                   const SizedBox(height: Spacing.md),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Button(
-                      label: l10n.noteTypesAdd,
-                      icon: MemukiIcons.add,
-                      onPressed: collection.value == null
-                          ? null
-                          : () => _add(context, ref, collection.value!),
+                    child: Menu(
+                      items: [
+                        for (final builtIn in builtInNoteTypes(l10n))
+                          MenuItem(
+                            label: builtIn.name,
+                            description: builtIn.description,
+                            onPressed: () =>
+                                _add(context, ref, collection.value!, builtIn),
+                          ),
+                      ],
+                      builder: (context, toggle) => Button(
+                        label: l10n.noteTypesAdd,
+                        icon: MemukiIcons.add,
+                        onPressed: collection.value == null ? null : toggle,
+                      ),
                     ),
                   ),
                 ],
@@ -96,38 +104,14 @@ class NoteTypesScreen extends ConsumerWidget {
     );
   }
 
-  /// Makes a note type with a front and a back field and one card, and
-  /// opens it.
+  /// Makes [builtIn] in [collection] and opens it.
   Future<void> _add(
     BuildContext context,
     WidgetRef ref,
     CollectionId collection,
+    BuiltInNoteType builtIn,
   ) async {
-    final l10n = AppLocalizations.of(context);
-    final fields = [
-      FieldDefinition(
-        id: FieldDefinitionId.generate(),
-        name: l10n.noteTypeDefaultFront,
-      ),
-      FieldDefinition(
-        id: FieldDefinitionId.generate(),
-        name: l10n.noteTypeDefaultBack,
-      ),
-    ];
-    final noteType = NoteType(
-      id: NoteTypeId.generate(),
-      collectionId: collection,
-      name: l10n.noteTypeDefaultName,
-      fields: fields,
-      templates: [
-        StudyCardTemplate(
-          id: StudyCardTemplateId.generate(),
-          name: l10n.noteTypeDefaultCard(1),
-          source: basicTemplateSource([for (final f in fields) f.name]),
-        ),
-      ],
-      duplicateCheck: fields.first.id,
-    );
+    final noteType = builtIn.build(collection);
     await ref.read(noteTypeRepositoryProvider).createNoteType(noteType);
     if (context.mounted) NoteTypeRoute(id: noteType.id.value).go(context);
   }

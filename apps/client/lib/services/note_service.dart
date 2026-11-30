@@ -11,6 +11,7 @@ import '../storage/repositories/collection_repository.dart';
 import '../storage/repositories/note_repository.dart';
 import '../storage/repositories/note_type_repository.dart';
 import '../storage/repositories/study_card_repository.dart';
+import 'built_in_note_types.dart';
 
 /// Saves notes and note types with the cards they make, in one
 /// transaction.
@@ -96,6 +97,18 @@ class NoteService {
       (e) => e.key != note.id && _comparable(e.value) == text,
     );
   }
+
+  /// Creates [collection] with [noteTypes] in it, such as the built-in
+  /// ones (see [builtInNoteTypes]).
+  Future<void> createCollection(
+    Collection collection,
+    List<BuiltInNoteType> noteTypes,
+  ) => _db.transaction(() async {
+    await _collections.createCollection(collection);
+    for (final noteType in noteTypes) {
+      await _noteTypes.createNoteType(noteType.build(collection.id));
+    }
+  });
 
   /// The first deck of [collectionId] by name, or else a new one named
   /// [name].

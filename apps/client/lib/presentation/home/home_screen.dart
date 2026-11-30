@@ -36,9 +36,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final collection = ref
-        .watch(activeCollectionProvider(l10n.collectionDefaultName))
-        .value;
+    final collection = ref.watch(activeCollectionProvider(l10n)).value;
     final recent = collection == null
         ? const <Note>[]
         : ref.watch(recentNotesProvider(collection)).value ?? const <Note>[];

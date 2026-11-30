@@ -97,9 +97,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _load(AppLocalizations l10n) async {
-    final collection = await ref.read(
-      activeCollectionProvider(l10n.collectionDefaultName).future,
-    );
+    final collection = await ref.read(activeCollectionProvider(l10n).future);
     final id = widget.id;
     if (id != null) {
       final note = await ref.read(noteRepositoryProvider).note(id);
