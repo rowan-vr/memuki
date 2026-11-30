@@ -10,6 +10,7 @@ import '../../domain/content/template_layout.dart';
 import '../../domain/ids.dart';
 import '../../domain/note_type.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../../storage/repositories/repository_exceptions.dart';
 import '../components/buttons.dart';
@@ -122,17 +123,27 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final noteType = _draft!.copyWith(name: _name.text.trim());
+    final notes = ref.read(noteServiceProvider);
     setState(() => _busy = true);
     try {
-      await ref.read(noteTypeRepositoryProvider).updateNoteType(noteType);
+      final removed = await notes.cardsRemovedBy(noteType);
+      if (!mounted) return;
+      if (removed > 0 &&
+          !await confirm(
+            context,
+            title: l10n.noteTypeRemoveCardsTitle(removed),
+            message: l10n.noteTypeRemoveCardsBody,
+            confirm: l10n.commonSave,
+          )) {
+        return;
+      }
+      await notes.saveNoteType(noteType);
       if (!mounted) return;
       setState(() {
         _saved = noteType;
         _draft = noteType;
         _name.text = noteType.name;
       });
-    } on EntityInUseException {
-      if (mounted) setState(() => _error = l10n.noteTypeCardStudied);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

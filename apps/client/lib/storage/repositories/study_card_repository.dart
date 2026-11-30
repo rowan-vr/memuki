@@ -101,6 +101,9 @@ class StudyCardRepository {
   /// Creates a card in a deck of its note's collection, with a new-card
   /// scheduling state. The template must belong to the note's note type.
   ///
+  /// The note may be hidden because none of its cards are visible; a new
+  /// card shows it again. A deleted note gets no cards.
+  ///
   /// A card's ID is derived from its note and template, so creating a card
   /// that was deleted or hidden before revives it in [StudyCard.deckId],
   /// with the given suspended and buried status, keeping its review history
@@ -108,7 +111,10 @@ class StudyCardRepository {
   Future<void> createCard(StudyCard card) => _changes.write((hlc) async {
     final note =
         await (_db.select(_db.notes)..where(
-              (n) => n.id.equalsValue(card.noteId) & _db.isVisibleNote(n.id),
+              (n) =>
+                  n.id.equalsValue(card.noteId) &
+                  n.deleted.equals(false) &
+                  _db.isVisibleNoteType(n.noteTypeId),
             ))
             .getSingleOrNull();
     if (note == null) {

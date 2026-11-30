@@ -934,12 +934,6 @@ abstract class AppLocalizations {
   /// **'Notes use this note type, so it cannot be deleted.'**
   String get noteTypeInUse;
 
-  /// Note type editor: shown when saving removes a card template that cards were made from.
-  ///
-  /// In en, this message translates to:
-  /// **'A removed card has been studied, so it cannot be removed.'**
-  String get noteTypeCardStudied;
-
   /// Note type editor: title of the dialog shown when leaving with unsaved changes.
   ///
   /// In en, this message translates to:
@@ -987,6 +981,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview'**
   String get noteTypePreview;
+
+  /// Note type editor: asks before a save removes cards, as notes no longer make them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 card?} other{Remove {count} cards?}}'**
+  String noteTypeRemoveCardsTitle(int count);
+
+  /// Note type editor: explains removing cards on save.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes of this type no longer make them. Their review history is kept, and they come back when notes make them again.'**
+  String get noteTypeRemoveCardsBody;
+
+  /// Name of the deck made the first time a note is added to a collection without decks.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get deckDefaultName;
+
+  /// Home: button that opens the note editor for a new note.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get homeAddNote;
+
+  /// Home: heading over the notes changed most recently.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent notes'**
+  String get homeRecentNotes;
+
+  /// Stands in for a note's title when its first field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get noteEmpty;
+
+  /// Title of the note editor for a new note.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get noteEditorNewTitle;
+
+  /// Title of the note editor for an existing note.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get noteEditorEditTitle;
+
+  /// Note editor: label of the note type picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get noteEditorNoteType;
+
+  /// Note editor: label of the deck picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get noteEditorDeck;
+
+  /// Note editor: shown when the collection has no note types.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes are made from a note type. Make one first.'**
+  String get noteEditorNoNoteTypes;
+
+  /// Note editor: adds the new note, then clears the fields for the next.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get noteEditorAdd;
+
+  /// Note editor: confirms a note was added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added.'**
+  String get noteEditorAdded;
+
+  /// Note editor: a required field is empty; blocks saving.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} must be filled.'**
+  String noteEditorRequired(String field);
+
+  /// Note editor: warns that a note with the same duplicate-check value exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Another note has this {field}.'**
+  String noteEditorDuplicate(String field);
+
+  /// Note editor: warns about marks of kinds the field does not allow.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} has marks it does not allow: {marks}'**
+  String noteEditorDisallowed(String field, String marks);
+
+  /// Note editor: the note would make no cards; blocks saving.
+  ///
+  /// In en, this message translates to:
+  /// **'This note makes no cards yet. Fill in what its cards show.'**
+  String get noteEditorNoCards;
+
+  /// Note editor: heading over the preview of the cards the note makes.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get noteEditorCards;
+
+  /// Note editor: deletes the note.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete note'**
+  String get noteEditorDelete;
+
+  /// Note editor: asks before deleting the note.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note?'**
+  String get noteEditorDeleteTitle;
+
+  /// Note editor: explains deleting a note.
+  ///
+  /// In en, this message translates to:
+  /// **'Its cards go with it. Their review history is kept.'**
+  String get noteEditorDeleteBody;
+
+  /// Note editor: asks before leaving with unsaved changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes to this note are not saved.'**
+  String get noteEditorDiscardBody;
 
   /// Note type editor: edits a card template by arranging its fields.
   ///

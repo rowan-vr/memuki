@@ -17,6 +17,18 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
           path: '/',
           hasOverriddenOnExit: false,
           factory: $HomeRoute._fromState,
+          routes: [
+            GoRouteData.$route(
+              path: 'notes/new',
+              hasOverriddenOnExit: false,
+              factory: $NewNoteRoute._fromState,
+            ),
+            GoRouteData.$route(
+              path: 'notes/:id',
+              hasOverriddenOnExit: false,
+              factory: $NoteRoute._fromState,
+            ),
+          ],
         ),
       ],
     ),
@@ -96,6 +108,50 @@ mixin $HomeRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $NewNoteRoute on GoRouteData {
+  static NewNoteRoute _fromState(GoRouterState state) => const NewNoteRoute();
+
+  @override
+  String get location => GoRouteData.$location('/notes/new');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $NoteRoute on GoRouteData {
+  static NoteRoute _fromState(GoRouterState state) =>
+      NoteRoute(id: state.pathParameters['id']!);
+
+  NoteRoute get _self => this as NoteRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/notes/${Uri.encodeComponent(_self.id)}');
 
   @override
   void go(BuildContext context) => context.go(location);

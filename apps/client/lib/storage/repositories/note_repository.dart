@@ -36,6 +36,53 @@ class NoteRepository {
     _db.visibleNoteFields,
   ], () => notes(collectionId));
 
+  /// The notes of a note type, oldest first.
+  Future<List<Note>> notesOfType(NoteTypeId noteTypeId) =>
+      _query((n) => n.noteTypeId.equalsValue(noteTypeId));
+
+  /// The [limit] notes of a collection changed most recently, here or on
+  /// another device, newest first.
+  Stream<List<Note>> watchRecentNotes(CollectionId collectionId, int limit) =>
+      watchTables(_db, [
+        _db.visibleNotes,
+        _db.visibleNoteFields,
+      ], () => _recent(collectionId, limit));
+
+  Future<List<Note>> _recent(CollectionId collectionId, int limit) async {
+    // A note changes with its own row or with any of its values.
+    final rows = await _db
+        .customSelect(
+          'SELECT n.id FROM notes n '
+          'WHERE n.collection_id = ?1 '
+          'AND n.id IN (SELECT id FROM visible_notes) '
+          'ORDER BY max(n.hlc, coalesce(('
+          'SELECT max(f.hlc) FROM note_fields f WHERE f.note_id = n.id'
+          "), '')) DESC "
+          'LIMIT ?2',
+          variables: [
+            Variable(collectionIdConverter.toSql(collectionId)),
+            Variable.withInt(limit),
+          ],
+          readsFrom: {_db.notes, _db.noteFields},
+        )
+        .get();
+    final ids = [
+      for (final r in rows) noteIdConverter.fromSql(r.read<Uint8List>('id')),
+    ];
+    final notes = {
+      for (final n in await _query((n) => n.id.isInValues(ids))) n.id: n,
+    };
+    return [for (final id in ids) ?notes[id]];
+  }
+
+  /// The values of [fieldId] in the notes that have one, by note.
+  Future<Map<NoteId, String>> fieldValues(FieldDefinitionId fieldId) async {
+    final rows = await (_db.select(
+      _db.visibleNoteFields,
+    )..where((f) => f.fieldId.equalsValue(fieldId))).get();
+    return {for (final r in rows) r.noteId: r.value};
+  }
+
   /// Notes tagged with [tagId] or a tag below it, oldest first.
   Future<List<Note>> notesWithTag(TagId tagId) async {
     final tagIds = (await _tagTree.subtree(tagId)).toList();

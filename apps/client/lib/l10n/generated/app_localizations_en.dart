@@ -484,10 +484,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Notes use this note type, so it cannot be deleted.';
 
   @override
-  String get noteTypeCardStudied =>
-      'A removed card has been studied, so it cannot be removed.';
-
-  @override
   String get noteTypeDiscardTitle => 'Discard changes?';
 
   @override
@@ -515,6 +511,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteTypePreview => 'Preview';
+
+  @override
+  String noteTypeRemoveCardsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $count cards?',
+      one: 'Remove 1 card?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noteTypeRemoveCardsBody =>
+      'Notes of this type no longer make them. Their review history is kept, and they come back when notes make them again.';
+
+  @override
+  String get deckDefaultName => 'Default';
+
+  @override
+  String get homeAddNote => 'Add note';
+
+  @override
+  String get homeRecentNotes => 'Recent notes';
+
+  @override
+  String get noteEmpty => '(empty)';
+
+  @override
+  String get noteEditorNewTitle => 'Add note';
+
+  @override
+  String get noteEditorEditTitle => 'Edit note';
+
+  @override
+  String get noteEditorNoteType => 'Note type';
+
+  @override
+  String get noteEditorDeck => 'Deck';
+
+  @override
+  String get noteEditorNoNoteTypes =>
+      'Notes are made from a note type. Make one first.';
+
+  @override
+  String get noteEditorAdd => 'Add';
+
+  @override
+  String get noteEditorAdded => 'Added.';
+
+  @override
+  String noteEditorRequired(String field) {
+    return '$field must be filled.';
+  }
+
+  @override
+  String noteEditorDuplicate(String field) {
+    return 'Another note has this $field.';
+  }
+
+  @override
+  String noteEditorDisallowed(String field, String marks) {
+    return '$field has marks it does not allow: $marks';
+  }
+
+  @override
+  String get noteEditorNoCards =>
+      'This note makes no cards yet. Fill in what its cards show.';
+
+  @override
+  String get noteEditorCards => 'Cards';
+
+  @override
+  String get noteEditorDelete => 'Delete note';
+
+  @override
+  String get noteEditorDeleteTitle => 'Delete this note?';
+
+  @override
+  String get noteEditorDeleteBody =>
+      'Its cards go with it. Their review history is kept.';
+
+  @override
+  String get noteEditorDiscardBody =>
+      'Your changes to this note are not saved.';
 
   @override
   String get noteTypeVisual => 'Visual';

@@ -73,8 +73,8 @@ class NoteTypeRepository {
   /// Saves the note type's name, duplicate check, fields, and templates.
   ///
   /// Removing a field hides its values in all notes; adding it back with the
-  /// same ID shows them again. Removing a template that still has cards is
-  /// rejected.
+  /// same ID shows them again. Removing a template hides its cards, with
+  /// their review history kept, the same way.
   Future<void> updateNoteType(NoteType noteType) => _changes.write((hlc) async {
     final current = await _noteTypeRow(noteType.id);
     if (current == null) throw _notFound(noteType.id);
@@ -104,28 +104,6 @@ class NoteTypeRepository {
       throw NoteTypeMismatchException(
         'Note type ${noteType.id} uses fields or templates of another '
         'note type',
-      );
-    }
-
-    final removedTemplates = _db.selectOnly(_db.studyCardTemplates)
-      ..addColumns([_db.studyCardTemplates.id])
-      ..where(
-        _db.studyCardTemplates.noteTypeId.equalsValue(noteType.id) &
-            _db.isVisibleTemplate(_db.studyCardTemplates.id) &
-            _db.studyCardTemplates.id.isInValues(templateIds).not(),
-      );
-    final cardsOfRemoved =
-        await (_db.select(_db.studyCards)
-              ..where(
-                (c) =>
-                    c.templateId.isInQuery(removedTemplates) &
-                    _db.isVisibleCard(c.id),
-              )
-              ..limit(1))
-            .get();
-    if (cardsOfRemoved.isNotEmpty) {
-      throw EntityInUseException(
-        'Note type ${noteType.id} removes a template that has cards',
       );
     }
 

@@ -98,22 +98,22 @@ void main() {
     expect(front.id, isNot(back.id));
   });
 
-  test('removing a template that has cards is rejected', () async {
-    await japanese.addNote('猫');
-    await expectLater(
-      repos.noteTypes.updateNoteType(
-        japanese.noteType.copyWith(
-          templates: [
-            StudyCardTemplate(id: StudyCardTemplateId.generate(), name: 'New'),
-          ],
-        ),
-      ),
-      throwsA(isA<EntityInUseException>()),
+  test('removing a template hides its cards until it is back', () async {
+    final (_, card) = await japanese.addNote('猫');
+    final template = japanese.noteType.templates.single;
+    final other = StudyCardTemplate(
+      id: StudyCardTemplateId.generate(),
+      name: 'New',
     );
-    expect(
-      await repos.noteTypes.noteType(japanese.noteType.id),
-      japanese.noteType,
+    await repos.noteTypes.updateNoteType(
+      japanese.noteType.copyWith(templates: [other]),
     );
+    expect(await repos.cards.card(card.id), isNull);
+
+    await repos.noteTypes.updateNoteType(
+      japanese.noteType.copyWith(templates: [template, other]),
+    );
+    expect(await repos.cards.card(card.id), isNotNull);
   });
 
   test('cannot take over fields of another note type', () async {

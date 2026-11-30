@@ -214,6 +214,17 @@ A template is content in the same format, whose marks place fields:
   - One card is edited at a time, picked from a row of buttons; a new card is picked when added. It is edited visually or as source, and previewed with each field showing its name.
 - Schema version 9 added the field settings and template source. Templates from before it get a basic source: the first field as the prompt on the front, the rest on the back.
 
+### Notes and their cards
+
+- A note gets a card from a template when every field the template's `requires` names is filled and the card's front shows something. Without `requires`, only the front decides.
+- Saving a note adds the cards it now makes and removes those it no longer makes, in one transaction. Saving a note type does the same for each of its notes, and removing a template hides its cards; the editor first says how many cards go.
+  - New cards of an existing note go to the deck of its other cards.
+  - A removed card keeps its review history. Card IDs derive from the note and template, so a card made again comes back with its history and schedule.
+  - A note that would make no cards keeps the ones it has, since a note whose cards are all hidden is hidden. Creating a card shows a hidden note again; a deleted note gets none.
+- Notes are added from Home, which also lists the notes changed most recently, by the HLC of the note or of any of its values. The note editor shows a field editor for each field, in the field's language and offering only its allowed marks, and a preview of each card the note makes.
+  - A new note goes to the note type and deck picked, both remembered on the device. A collection without decks gets a "Default" deck on first use. After adding, the fields are cleared for the next note.
+  - Saving waits until every required field is filled and the note makes a card. A duplicate, compared by the plain text of the duplicate-check field, and marks a field does not allow only warn.
+
 ## Storage
 
 - **Library:** Drift on all platforms, for typed queries and migrations. The schema and queries are shared between native and web.
