@@ -31,6 +31,8 @@ class FieldEditor extends StatefulWidget {
     this.editing,
     this.blocks,
     this.allowedMarks,
+    this.locale,
+    this.toolsOnFocus = false,
   });
 
   final FieldController controller;
@@ -52,12 +54,21 @@ class FieldEditor extends StatefulWidget {
   /// kinds already in the content are kept.
   final Set<String>? allowedMarks;
 
+  /// The language of the field's text, which picks the glyphs of characters
+  /// shared between languages, such as kanji in Japanese and Chinese.
+  final Locale? locale;
+
+  /// Whether the toolbar and toolbox show only while the field has focus,
+  /// keeping a form of several fields compact.
+  final bool toolsOnFocus;
+
   @override
   State<FieldEditor> createState() => _FieldEditorState();
 }
 
 class _FieldEditorState extends State<FieldEditor> {
   late FieldSession _session = _newSession();
+  bool _focused = false;
 
   FieldSession _newSession() => FieldSession(
     field: widget.controller,
@@ -65,6 +76,7 @@ class _FieldEditorState extends State<FieldEditor> {
     editing: widget.editing ?? MarkEditing.builtIn,
     blocks: widget.blocks ?? BlockEditing.builtIn,
     allowed: widget.allowedMarks,
+    locale: widget.locale,
   );
 
   @override
@@ -74,7 +86,8 @@ class _FieldEditorState extends State<FieldEditor> {
         old.kinds != widget.kinds ||
         old.editing != widget.editing ||
         old.blocks != widget.blocks ||
-        !setEquals(old.allowedMarks, widget.allowedMarks)) {
+        !setEquals(old.allowedMarks, widget.allowedMarks) ||
+        old.locale != widget.locale) {
       final previous = _session;
       _session = _newSession();
       WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
@@ -97,41 +110,49 @@ class _FieldEditorState extends State<FieldEditor> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final field = widget.controller;
+    final tools = !widget.toolsOnFocus || _focused;
     return FieldSessionScope(
       session: _session,
       child: TextFieldTapRegion(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Toolbar(session: _session),
-            if (_session.blocks.entries.any(
-              (e) => _inToolbox(_session, e.key, e.value),
-            )) ...[
-              const SizedBox(height: Spacing.xs),
-              _Toolbox(session: _session),
-            ],
-            const SizedBox(height: Spacing.xs),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Spacing.md,
-                vertical: Spacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: colors.surfaceSunken,
-                borderRadius: BorderRadius.circular(Radii.sm),
-              ),
-              child: ListenableBuilder(
-                listenable: field,
-                builder: (context, _) => ContentEditor(
-                  // A new editor for a new session, whose parts start over.
-                  key: ObjectKey(_session),
-                  nodes: field.nodes,
-                  onChanged: field.edit,
-                  accepts: _topLevel,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (tools) ...[
+                _Toolbar(session: _session),
+                if (_session.blocks.entries.any(
+                  (e) => _inToolbox(_session, e.key, e.value),
+                )) ...[
+                  const SizedBox(height: Spacing.xs),
+                  _Toolbox(session: _session),
+                ],
+                const SizedBox(height: Spacing.xs),
+              ],
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                  vertical: Spacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceSunken,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: ListenableBuilder(
+                  listenable: field,
+                  builder: (context, _) => ContentEditor(
+                    // A new editor for a new session, whose parts start over.
+                    key: ObjectKey(_session),
+                    nodes: field.nodes,
+                    onChanged: field.edit,
+                    accepts: _topLevel,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

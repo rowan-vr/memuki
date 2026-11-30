@@ -4,6 +4,7 @@ import '../domain/collection.dart';
 import '../domain/ids.dart';
 import '../scheduler/schedulers.dart';
 import '../storage/providers.dart';
+import 'note_service.dart';
 import 'rebuild_service.dart';
 import 'review_service.dart';
 import 'study_queue_service.dart';
@@ -20,6 +21,16 @@ final reviewServiceProvider = Provider(
     tags: ref.watch(tagRepositoryProvider),
     reviews: ref.watch(reviewRepositoryProvider),
     schedulers: ref.watch(schedulerRegistryProvider),
+  ),
+);
+
+final noteServiceProvider = Provider(
+  (ref) => NoteService(
+    db: ref.watch(databaseProvider),
+    collections: ref.watch(collectionRepositoryProvider),
+    noteTypes: ref.watch(noteTypeRepositoryProvider),
+    notes: ref.watch(noteRepositoryProvider),
+    cards: ref.watch(studyCardRepositoryProvider),
   ),
 );
 

@@ -12,6 +12,7 @@ import '../developer/developer_tools_provider.dart';
 import '../home/home_screen.dart';
 import '../note_types/note_type_editor_screen.dart';
 import '../note_types/note_types_screen.dart';
+import '../notes/note_editor_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/app_shell.dart';
@@ -32,7 +33,15 @@ final routerProvider = Provider<GoRouter>((ref) {
 @TypedStatefulShellRoute<ShellRouteData>(
   branches: [
     TypedStatefulShellBranch<HomeBranchData>(
-      routes: [TypedGoRoute<HomeRoute>(path: '/')],
+      routes: [
+        TypedGoRoute<HomeRoute>(
+          path: '/',
+          routes: [
+            TypedGoRoute<NewNoteRoute>(path: 'notes/new'),
+            TypedGoRoute<NoteRoute>(path: 'notes/:id'),
+          ],
+        ),
+      ],
     ),
     TypedStatefulShellBranch<DecksBranchData>(
       routes: [TypedGoRoute<DecksRoute>(path: '/decks')],
@@ -144,6 +153,26 @@ class NoteTypeRoute extends GoRouteData with $NoteTypeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       NoteTypeEditorScreen(id: NoteTypeId.parse(id));
+}
+
+/// The note editor, for a new note.
+class NewNoteRoute extends GoRouteData with $NewNoteRoute {
+  const NewNoteRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const NoteEditorScreen();
+}
+
+/// The note editor, for an existing note.
+class NoteRoute extends GoRouteData with $NoteRoute {
+  const NoteRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      NoteEditorScreen(id: NoteId.parse(id));
 }
 
 /// Development tools; redirects home when they are not available.

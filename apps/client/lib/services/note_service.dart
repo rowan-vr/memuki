@@ -1,0 +1,142 @@
+import '../domain/card_generation.dart';
+import '../domain/collection.dart';
+import '../domain/content/content_parser.dart';
+import '../domain/content/mark_kinds.dart';
+import '../domain/ids.dart';
+import '../domain/note.dart';
+import '../domain/note_type.dart';
+import '../domain/study_card.dart';
+import '../storage/database.dart';
+import '../storage/repositories/collection_repository.dart';
+import '../storage/repositories/note_repository.dart';
+import '../storage/repositories/note_type_repository.dart';
+import '../storage/repositories/study_card_repository.dart';
+
+/// Saves notes and note types with the cards they make, in one
+/// transaction.
+///
+/// A note has a card for each template that makes one from its values (see
+/// [cardTemplates]). A card it no longer qualifies for is removed, keeping
+/// its review history, and comes back with it when the note qualifies
+/// again. A note that would make no cards keeps the ones it has, so it is
+/// never hidden by an edit.
+class NoteService {
+  NoteService({
+    required this._db,
+    required this._collections,
+    required this._noteTypes,
+    required this._notes,
+    required this._cards,
+  });
+
+  final MemukiDatabase _db;
+  final CollectionRepository _collections;
+  final NoteTypeRepository _noteTypes;
+  final NoteRepository _notes;
+  final StudyCardRepository _cards;
+
+  /// Creates [note] with its cards in [deckId].
+  Future<void> createNote(Note note, DeckId deckId) =>
+      _db.transaction(() async {
+        await _notes.createNote(note);
+        await _sync(note, await _noteType(note.noteTypeId), deckId);
+      });
+
+  /// Saves [note], adding the cards it now makes to the deck of its others
+  /// and removing those it no longer makes.
+  Future<void> updateNote(Note note) => _db.transaction(() async {
+    await _notes.updateNote(note);
+    await _sync(note, await _noteType(note.noteTypeId), null);
+  });
+
+  /// Saves [noteType], and gives each of its notes the cards it now makes.
+  Future<void> saveNoteType(NoteType noteType) => _db.transaction(() async {
+    // Read before saving, while cards of removed templates still show
+    // which deck a note's cards are in.
+    final notes = await _notes.notesOfType(noteType.id);
+    final decks = {
+      for (final note in notes)
+        note.id: (await _cards.cardsOfNote(note.id)).firstOrNull?.deckId,
+    };
+    await _noteTypes.updateNoteType(noteType);
+    for (final note in notes) {
+      await _sync(note, noteType, decks[note.id]);
+    }
+  });
+
+  /// How many cards saving [noteType] would remove: those of templates it
+  /// no longer has, and those its notes would no longer make.
+  Future<int> cardsRemovedBy(NoteType noteType) async {
+    final templates = {for (final t in noteType.templates) t.id};
+    var removed = 0;
+    for (final note in await _notes.notesOfType(noteType.id)) {
+      final wanted = {
+        for (final t in cardTemplates(noteType, note.fields)) t.id,
+      };
+      for (final card in await _cards.cardsOfNote(note.id)) {
+        final gone = !templates.contains(card.templateId);
+        if (gone || (wanted.isNotEmpty && !wanted.contains(card.templateId))) {
+          removed++;
+        }
+      }
+    }
+    return removed;
+  }
+
+  /// Whether another note of [note]'s type has the same text in [noteType]'s
+  /// duplicate-check field. Marks are ignored, and so is whitespace at the
+  /// ends and between words. An empty value is never a duplicate.
+  Future<bool> isDuplicate(Note note, NoteType noteType) async {
+    final fieldId = noteType.duplicateCheck;
+    if (fieldId == null) return false;
+    final text = _comparable(note.fields[fieldId] ?? '');
+    if (text.isEmpty) return false;
+    final values = await _notes.fieldValues(fieldId);
+    return values.entries.any(
+      (e) => e.key != note.id && _comparable(e.value) == text,
+    );
+  }
+
+  /// The first deck of [collectionId] by name, or else a new one named
+  /// [name].
+  Future<DeckId> defaultDeck(CollectionId collectionId, String name) =>
+      _db.transaction(() async {
+        final decks = await _collections.decks(collectionId);
+        if (decks.isNotEmpty) return decks.first.id;
+        final deck = Deck(
+          id: DeckId.generate(),
+          collectionId: collectionId,
+          name: name,
+        );
+        await _collections.createDeck(deck);
+        return deck.id;
+      });
+
+  Future<NoteType> _noteType(NoteTypeId id) async =>
+      (await _noteTypes.noteType(id))!;
+
+  /// Adds the cards [note] makes and does not have, in [deckId] or else the
+  /// deck of its other cards, then removes those it does not make.
+  Future<void> _sync(Note note, NoteType noteType, DeckId? deckId) async {
+    final wanted = {for (final t in cardTemplates(noteType, note.fields)) t.id};
+    if (wanted.isEmpty) return;
+    final existing = await _cards.cardsOfNote(note.id);
+    final have = {for (final c in existing) c.templateId};
+    // New cards go first: a note whose cards are all removed is hidden.
+    if (deckId ?? existing.firstOrNull?.deckId case final deck?) {
+      for (final templateId in wanted.difference(have)) {
+        await _cards.createCard(
+          StudyCard(noteId: note.id, templateId: templateId, deckId: deck),
+        );
+      }
+    }
+    for (final card in existing) {
+      if (!wanted.contains(card.templateId)) await _cards.deleteCard(card.id);
+    }
+  }
+
+  static String _comparable(String value) => MarkKinds.builtIn
+      .plainText(parseContent(value).nodes)
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
+}

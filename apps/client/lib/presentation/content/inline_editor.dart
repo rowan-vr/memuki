@@ -254,7 +254,9 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
     final type = context.type;
     final kinds = _kinds;
     // Room above each line for readings, most of it above the text.
-    final style = (widget.style ?? type.body).copyWith(
+    final base = widget.style ?? type.body;
+    final style = base.copyWith(
+      locale: base.locale ?? _session.locale,
       height: 2.3,
       leadingDistribution: TextLeadingDistribution.proportional,
     );

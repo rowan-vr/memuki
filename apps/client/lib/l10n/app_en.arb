@@ -621,10 +621,6 @@
   "@noteTypeInUse": {
     "description": "Note type editor: shown when deleting a note type that notes use."
   },
-  "noteTypeCardStudied": "A removed card has been studied, so it cannot be removed.",
-  "@noteTypeCardStudied": {
-    "description": "Note type editor: shown when saving removes a card template that cards were made from."
-  },
   "noteTypeDiscardTitle": "Discard changes?",
   "@noteTypeDiscardTitle": {
     "description": "Note type editor: title of the dialog shown when leaving with unsaved changes."
@@ -669,6 +665,117 @@
   "noteTypePreview": "Preview",
   "@noteTypePreview": {
     "description": "Heading over a card's preview, filled with sample values, in the note type editor."
+  },
+  "noteTypeRemoveCardsTitle": "{count, plural, =1{Remove 1 card?} other{Remove {count} cards?}}",
+  "@noteTypeRemoveCardsTitle": {
+    "description": "Note type editor: asks before a save removes cards, as notes no longer make them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteTypeRemoveCardsBody": "Notes of this type no longer make them. Their review history is kept, and they come back when notes make them again.",
+  "@noteTypeRemoveCardsBody": {
+    "description": "Note type editor: explains removing cards on save."
+  },
+  "deckDefaultName": "Default",
+  "@deckDefaultName": {
+    "description": "Name of the deck made the first time a note is added to a collection without decks."
+  },
+  "homeAddNote": "Add note",
+  "@homeAddNote": {
+    "description": "Home: button that opens the note editor for a new note."
+  },
+  "homeRecentNotes": "Recent notes",
+  "@homeRecentNotes": {
+    "description": "Home: heading over the notes changed most recently."
+  },
+  "noteEmpty": "(empty)",
+  "@noteEmpty": {
+    "description": "Stands in for a note's title when its first field is empty."
+  },
+  "noteEditorNewTitle": "Add note",
+  "@noteEditorNewTitle": {
+    "description": "Title of the note editor for a new note."
+  },
+  "noteEditorEditTitle": "Edit note",
+  "@noteEditorEditTitle": {
+    "description": "Title of the note editor for an existing note."
+  },
+  "noteEditorNoteType": "Note type",
+  "@noteEditorNoteType": {
+    "description": "Note editor: label of the note type picker."
+  },
+  "noteEditorDeck": "Deck",
+  "@noteEditorDeck": {
+    "description": "Note editor: label of the deck picker."
+  },
+  "noteEditorNoNoteTypes": "Notes are made from a note type. Make one first.",
+  "@noteEditorNoNoteTypes": {
+    "description": "Note editor: shown when the collection has no note types."
+  },
+  "noteEditorAdd": "Add",
+  "@noteEditorAdd": {
+    "description": "Note editor: adds the new note, then clears the fields for the next."
+  },
+  "noteEditorAdded": "Added.",
+  "@noteEditorAdded": {
+    "description": "Note editor: confirms a note was added."
+  },
+  "noteEditorRequired": "{field} must be filled.",
+  "@noteEditorRequired": {
+    "description": "Note editor: a required field is empty; blocks saving.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "noteEditorDuplicate": "Another note has this {field}.",
+  "@noteEditorDuplicate": {
+    "description": "Note editor: warns that a note with the same duplicate-check value exists.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "noteEditorDisallowed": "{field} has marks it does not allow: {marks}",
+  "@noteEditorDisallowed": {
+    "description": "Note editor: warns about marks of kinds the field does not allow.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "marks": {
+        "type": "String"
+      }
+    }
+  },
+  "noteEditorNoCards": "This note makes no cards yet. Fill in what its cards show.",
+  "@noteEditorNoCards": {
+    "description": "Note editor: the note would make no cards; blocks saving."
+  },
+  "noteEditorCards": "Cards",
+  "@noteEditorCards": {
+    "description": "Note editor: heading over the preview of the cards the note makes."
+  },
+  "noteEditorDelete": "Delete note",
+  "@noteEditorDelete": {
+    "description": "Note editor: deletes the note."
+  },
+  "noteEditorDeleteTitle": "Delete this note?",
+  "@noteEditorDeleteTitle": {
+    "description": "Note editor: asks before deleting the note."
+  },
+  "noteEditorDeleteBody": "Its cards go with it. Their review history is kept.",
+  "@noteEditorDeleteBody": {
+    "description": "Note editor: explains deleting a note."
+  },
+  "noteEditorDiscardBody": "Your changes to this note are not saved.",
+  "@noteEditorDiscardBody": {
+    "description": "Note editor: asks before leaving with unsaved changes."
   },
   "noteTypeVisual": "Visual",
   "@noteTypeVisual": {

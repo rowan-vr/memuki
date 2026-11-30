@@ -74,6 +74,7 @@ class FieldSession {
     required this.editing,
     required this.blocks,
     this.allowed,
+    this.locale,
   });
 
   final FieldController field;
@@ -86,6 +87,9 @@ class FieldSession {
   final Set<String>? allowed;
 
   bool allows(String key) => allowed?.contains(key) ?? true;
+
+  /// The language of the field's text, or null for the app's.
+  final Locale? locale;
 
   /// The text editor last focused, which the toolbar works on.
   final active = ValueNotifier<InlineTarget?>(null);

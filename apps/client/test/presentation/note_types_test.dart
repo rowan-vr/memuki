@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memuki/domain/collection.dart';
 import 'package:memuki/domain/ids.dart';
+import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
+import 'package:memuki/domain/study_card.dart';
 import 'package:memuki/presentation/components/check_chip.dart';
 import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/screen.dart';
@@ -11,7 +13,6 @@ import 'package:memuki/presentation/content/template_editor.dart';
 import 'package:memuki/presentation/note_types/note_type_editor_screen.dart';
 import 'package:memuki/presentation/note_types/note_types_screen.dart';
 import 'package:memuki/storage/database.dart';
-import 'package:memuki/storage/providers.dart';
 
 import '../helpers/pump_app.dart';
 import '../helpers/test_database.dart';
@@ -26,10 +27,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, {String? at}) async {
-    await tester.pumpApp(
-      size: const Size(1280, 2400),
-      overrides: [databaseProvider.overrideWithValue(db)],
-    );
+    await tester.pumpApp(size: const Size(1280, 2400), database: db);
     if (at != null) {
       GoRouter.of(tester.element(find.byType(Screen).first)).go(at);
       await tester.pumpAndSettle();
@@ -38,7 +36,7 @@ void main() {
 
   /// A note type in [collection] whose card shows both its fields, opened in
   /// the editor.
-  Future<NoteType> open(WidgetTester tester) async {
+  Future<NoteType> open(WidgetTester tester, {NoteId? withNote}) async {
     final collection = Collection(
       id: CollectionId.generate(),
       name: 'My collection',
@@ -61,6 +59,29 @@ void main() {
     await tester.runAsync(() async {
       await repos.collections.createCollection(collection);
       await repos.noteTypes.createNoteType(noteType);
+      if (withNote != null) {
+        final deck = Deck(
+          id: DeckId.generate(),
+          collectionId: collection.id,
+          name: 'Vocab',
+        );
+        await repos.collections.createDeck(deck);
+        await repos.notes.createNote(
+          Note(
+            id: withNote,
+            collectionId: collection.id,
+            noteTypeId: noteType.id,
+            fields: {front.id: '猫'},
+          ),
+        );
+        await repos.cards.createCard(
+          StudyCard(
+            noteId: withNote,
+            templateId: noteType.templates.single.id,
+            deckId: deck.id,
+          ),
+        );
+      }
     });
     await pump(tester, at: '/settings/note-types/${noteType.id.value}');
     expect(find.byType(NoteTypeEditorScreen), findsOneWidget);
@@ -341,5 +362,30 @@ void main() {
     await enter(tester, field('Other'), '');
     await tester.pumpAndSettle();
     expect(find.text('A name is needed.'), findsOneWidget);
+  });
+
+  testWidgets('saving asks first when cards would be removed', (tester) async {
+    final noteId = NoteId.generate();
+    final noteType = await open(tester, withNote: noteId);
+    await tap(tester, find.text('Add card'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Card 1'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.bySemanticsLabel('Remove card'));
+    await tester.pumpAndSettle();
+
+    await save(tester);
+    expect(find.text('Remove 1 card?'), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await stored(tester, noteType.id)).templates.single.name, 'Card 1');
+
+    await save(tester);
+    await tap(tester, find.text('Save').last);
+    await tester.pumpAndSettle();
+    final saved = await stored(tester, noteType.id);
+    expect(saved.templates.single.name, 'Card 2');
+    final cards = await tester.runAsync(() => repos.cards.cardsOfNote(noteId));
+    expect(cards!.single.templateId, saved.templates.single.id);
   });
 }
