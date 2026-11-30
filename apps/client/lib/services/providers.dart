@@ -56,15 +56,48 @@ final studyQueueServiceProvider = Provider(
   ),
 );
 
-/// The collection the app works on: the first by name, or else a new one
-/// named by the argument, made the first time one is needed. A way to pick
-/// another collection replaces this later.
+/// The device preference holding the collection picked last.
+const activeCollectionKey = 'collections.active';
+
+/// The collection picked on this device, saved in its preferences; null
+/// until one is picked.
+final pickedCollectionProvider =
+    NotifierProvider<PickedCollection, CollectionId?>(PickedCollection.new);
+
+class PickedCollection extends Notifier<CollectionId?> {
+  @override
+  CollectionId? build() {
+    final value = ref
+        .watch(devicePreferencesProvider)
+        .getString(activeCollectionKey);
+    return value == null ? null : CollectionId.parse(value);
+  }
+
+  /// Makes [id] the collection the app works on.
+  Future<void> pick(CollectionId id) {
+    state = id;
+    return ref
+        .read(devicePreferencesProvider)
+        .setString(activeCollectionKey, id.value);
+  }
+}
+
+/// The collections, by name, as they change.
+final collectionsProvider = StreamProvider<List<Collection>>(
+  (ref) => ref.watch(collectionRepositoryProvider).watchCollections(),
+);
+
+/// The collection the app works on: the one picked, or else the first by
+/// name, or else a new one named by the argument, made the first time one
+/// is needed.
 final activeCollectionProvider = FutureProvider.family<CollectionId, String>((
   ref,
   name,
 ) async {
+  final picked = ref.watch(pickedCollectionProvider);
   final collections = ref.watch(collectionRepositoryProvider);
   final existing = await collections.collections();
+  if (existing.any((c) => c.id == picked)) return picked!;
   if (existing.isNotEmpty) return existing.first.id;
   final collection = Collection(id: CollectionId.generate(), name: name);
   await collections.createCollection(collection);

@@ -62,5 +62,9 @@ void main() {
     await tester.tap(find.text('Home').first);
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Unmounted, so the database's streams close before the test does.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 }

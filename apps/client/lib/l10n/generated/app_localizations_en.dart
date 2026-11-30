@@ -29,7 +29,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Memuki is in early development. Studying is not available yet.';
 
   @override
-  String get decksEmpty => 'No decks yet.';
+  String get decksEmpty => 'No decks yet. Add one to put cards in.';
 
   @override
   String get startupErrorTitle => 'Memuki could not open your data';
@@ -603,4 +603,104 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noteTypeNotArrangeable =>
       'This card can only be arranged visually once it has one front and one back, with nothing else outside them but requires and comments.';
+
+  @override
+  String get decksCollection => 'Collection';
+
+  @override
+  String get decksCollectionActions => 'Collection actions';
+
+  @override
+  String get decksNewCollection => 'New collection';
+
+  @override
+  String get decksRenameCollection => 'Rename collection';
+
+  @override
+  String get decksDeleteCollection => 'Delete collection';
+
+  @override
+  String decksDeleteCollectionTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get decksDeleteCollectionBody =>
+      'Its decks, notes, note types, and cards are deleted with it.';
+
+  @override
+  String get decksName => 'Name';
+
+  @override
+  String get decksCreate => 'Create';
+
+  @override
+  String get decksAdd => 'Add deck';
+
+  @override
+  String decksDeckActions(String name) {
+    return 'Actions for $name';
+  }
+
+  @override
+  String get decksAddSubdeck => 'Add subdeck';
+
+  @override
+  String get decksRename => 'Rename';
+
+  @override
+  String get decksRenameTitle => 'Rename deck';
+
+  @override
+  String get decksMove => 'Move';
+
+  @override
+  String decksMoveTitle(String name) {
+    return 'Move “$name” to';
+  }
+
+  @override
+  String get decksTopLevel => 'Top level';
+
+  @override
+  String get decksDelete => 'Delete';
+
+  @override
+  String decksDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String decksDeleteBody(int cards, int subdecks) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cards,
+      locale: localeName,
+      other: 'Its $cards cards are removed.',
+      one: 'Its 1 card is removed.',
+      zero: 'It has no cards.',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      subdecks,
+      locale: localeName,
+      other: 'So are its $subdecks subdecks.',
+      one: 'So is its subdeck.',
+      zero: '',
+    );
+    return '$_temp0 $_temp1 Review history is kept.';
+  }
+
+  @override
+  String decksCounts(int newCount, int learning, int review) {
+    return '$newCount new, $learning learning, $review to review';
+  }
+
+  @override
+  String decksExpand(String name) {
+    return 'Show subdecks of $name';
+  }
+
+  @override
+  String decksCollapse(String name) {
+    return 'Hide subdecks of $name';
+  }
 }

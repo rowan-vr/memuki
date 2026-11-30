@@ -130,10 +130,10 @@ abstract class AppLocalizations {
   /// **'Memuki is in early development. Studying is not available yet.'**
   String get homeWelcomeBody;
 
-  /// Shown on the decks screen when there are no decks.
+  /// Shown on the decks screen when the collection has no decks.
   ///
   /// In en, this message translates to:
-  /// **'No decks yet.'**
+  /// **'No decks yet. Add one to put cards in.'**
   String get decksEmpty;
 
   /// Heading shown instead of the app when the database cannot be opened at startup.
@@ -1125,6 +1125,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This card can only be arranged visually once it has one front and one back, with nothing else outside them but requires and comments.'**
   String get noteTypeNotArrangeable;
+
+  /// Decks: label of the picker of the collection the app works on.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection'**
+  String get decksCollection;
+
+  /// Decks: names the menu of actions on the collection, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection actions'**
+  String get decksCollectionActions;
+
+  /// Decks: menu entry, and dialog title, to make a collection.
+  ///
+  /// In en, this message translates to:
+  /// **'New collection'**
+  String get decksNewCollection;
+
+  /// Decks: menu entry, and dialog title, to rename the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename collection'**
+  String get decksRenameCollection;
+
+  /// Decks: menu entry to delete the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete collection'**
+  String get decksDeleteCollection;
+
+  /// Decks: asks before deleting a collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String decksDeleteCollectionTitle(String name);
+
+  /// Decks: explains deleting a collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Its decks, notes, note types, and cards are deleted with it.'**
+  String get decksDeleteCollectionBody;
+
+  /// Decks: label of the name field when naming a collection or deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get decksName;
+
+  /// Decks: confirms making a collection or deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get decksCreate;
+
+  /// Decks: button, and dialog title, to make a top-level deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Add deck'**
+  String get decksAdd;
+
+  /// Decks: names a deck's menu of actions, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {name}'**
+  String decksDeckActions(String name);
+
+  /// Decks: menu entry, and dialog title, to make a deck below this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Add subdeck'**
+  String get decksAddSubdeck;
+
+  /// Decks: menu entry to rename a deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get decksRename;
+
+  /// Decks: title of the dialog renaming a deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename deck'**
+  String get decksRenameTitle;
+
+  /// Decks: menu entry to move a deck below another.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get decksMove;
+
+  /// Decks: title of the dialog picking where a deck goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Move “{name}” to'**
+  String decksMoveTitle(String name);
+
+  /// Decks: the choice to move a deck out from under any other.
+  ///
+  /// In en, this message translates to:
+  /// **'Top level'**
+  String get decksTopLevel;
+
+  /// Decks: menu entry, and confirm button, to delete a deck or collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get decksDelete;
+
+  /// Decks: asks before deleting a deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String decksDeleteTitle(String name);
+
+  /// Decks: explains deleting a deck, with the cards in it and below it.
+  ///
+  /// In en, this message translates to:
+  /// **'{cards, plural, =0{It has no cards.} =1{Its 1 card is removed.} other{Its {cards} cards are removed.}} {subdecks, plural, =0{} =1{So is its subdeck.} other{So are its {subdecks} subdecks.}} Review history is kept.'**
+  String decksDeleteBody(int cards, int subdecks);
+
+  /// Decks: what a deck has to study today, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'{newCount} new, {learning} learning, {review} to review'**
+  String decksCounts(int newCount, int learning, int review);
+
+  /// Decks: expands a deck's subdecks, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subdecks of {name}'**
+  String decksExpand(String name);
+
+  /// Decks: collapses a deck's subdecks, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide subdecks of {name}'**
+  String decksCollapse(String name);
 }
 
 class _AppLocalizationsDelegate

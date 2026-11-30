@@ -1,30 +1,520 @@
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/collection.dart';
+import '../../domain/ids.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../components/animations.dart';
+import '../../scheduler/study_queue.dart';
+import '../../services/providers.dart';
+import '../../storage/providers.dart';
+import '../components/buttons.dart';
+import '../components/dialogs.dart';
+import '../components/icons.dart';
+import '../components/menu.dart';
+import '../components/pressable.dart';
+import '../components/rows.dart';
 import '../components/screen.dart';
+import '../components/segmented_choice.dart';
+import '../notes/note_editor_screen.dart';
+import '../theme/app_theme.dart';
+import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
-class DecksScreen extends StatelessWidget {
+/// What each deck of a collection has to study today, counting the decks
+/// below it, as cards and reviews change.
+// shortcut: builds a queue per deck and does not tick over at the day's
+// start; share one pass over the cards when collections get large.
+final deckQueuesProvider = StreamProvider.autoDispose
+    .family<Map<DeckId, StudyQueue>, CollectionId>((ref, collection) async* {
+      final db = ref.watch(databaseProvider);
+      final service = ref.watch(studyQueueServiceProvider);
+      final decks = await ref.watch(decksProvider(collection).future);
+      Future<Map<DeckId, StudyQueue>> queues() async => {
+        for (final deck in decks) deck.id: await service.queue(deck.id),
+      };
+      yield await queues();
+      await for (final _ in db.tableUpdates(
+        TableUpdateQuery.onAllTables([
+          db.studyCards,
+          db.schedulingStates,
+          db.reviewEvents,
+        ]),
+      )) {
+        yield await queues();
+      }
+    });
+
+/// The collection the app works on, with a picker to switch and a menu to
+/// manage collections, and its decks as a tree with what each has to study
+/// today.
+class DecksScreen extends ConsumerStatefulWidget {
   const DecksScreen({super.key});
+
+  @override
+  ConsumerState<DecksScreen> createState() => _DecksScreenState();
+}
+
+class _DecksScreenState extends ConsumerState<DecksScreen> {
+  /// Decks whose subdecks are hidden.
+  final _collapsed = <DeckId>{};
+
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  Future<void> _newCollection() async {
+    final name = await promptName(
+      context,
+      title: _l10n.decksNewCollection,
+      label: _l10n.decksName,
+      confirm: _l10n.decksCreate,
+    );
+    if (name == null) return;
+    final collection = Collection(id: CollectionId.generate(), name: name);
+    await ref.read(collectionRepositoryProvider).createCollection(collection);
+    await ref.read(pickedCollectionProvider.notifier).pick(collection.id);
+  }
+
+  Future<void> _renameCollection(Collection collection) async {
+    final name = await promptName(
+      context,
+      title: _l10n.decksRenameCollection,
+      label: _l10n.decksName,
+      confirm: _l10n.commonSave,
+      initial: collection.name,
+    );
+    if (name == null || name == collection.name) return;
+    await ref
+        .read(collectionRepositoryProvider)
+        .updateCollection(collection.copyWith(name: name));
+  }
+
+  Future<void> _deleteCollection(
+    Collection collection,
+    List<Collection> all,
+  ) async {
+    final confirmed = await confirm(
+      context,
+      title: _l10n.decksDeleteCollectionTitle(collection.name),
+      message: _l10n.decksDeleteCollectionBody,
+      confirm: _l10n.decksDelete,
+    );
+    if (!confirmed) return;
+    await ref
+        .read(collectionRepositoryProvider)
+        .deleteCollection(collection.id);
+    final next = all.firstWhere((c) => c.id != collection.id);
+    await ref.read(pickedCollectionProvider.notifier).pick(next.id);
+  }
+
+  Future<void> _addDeck(CollectionId collection, {Deck? parent}) async {
+    final name = await promptName(
+      context,
+      title: parent == null ? _l10n.decksAdd : _l10n.decksAddSubdeck,
+      label: _l10n.decksName,
+      confirm: _l10n.decksCreate,
+    );
+    if (name == null) return;
+    await ref
+        .read(collectionRepositoryProvider)
+        .createDeck(
+          Deck(
+            id: DeckId.generate(),
+            collectionId: collection,
+            parentId: parent?.id,
+            name: name,
+          ),
+        );
+    if (parent != null) setState(() => _collapsed.remove(parent.id));
+  }
+
+  Future<void> _renameDeck(Deck deck) async {
+    final name = await promptName(
+      context,
+      title: _l10n.decksRenameTitle,
+      label: _l10n.decksName,
+      confirm: _l10n.commonSave,
+      initial: deck.name,
+    );
+    if (name == null || name == deck.name) return;
+    await ref
+        .read(collectionRepositoryProvider)
+        .updateDeck(deck.copyWith(name: name));
+  }
+
+  Future<void> _moveDeck(Deck deck, _DeckTree tree) async {
+    final below = tree.subtree(deck.id);
+    final picked = await choose<DeckId?>(
+      context,
+      title: _l10n.decksMoveTitle(deck.name),
+      choices: [
+        if (deck.parentId != null) Choice(null, _l10n.decksTopLevel),
+        for (final (other, depth) in tree.ordered(collapsed: const {}))
+          if (!below.contains(other.id) && other.id != deck.parentId)
+            Choice(other.id, '${'    ' * depth}${other.name}'),
+      ],
+    );
+    if (picked == null) return;
+    await ref
+        .read(collectionRepositoryProvider)
+        .updateDeck(deck.copyWith(parentId: picked.value));
+    if (picked.value case final parent?) {
+      setState(() => _collapsed.remove(parent));
+    }
+  }
+
+  Future<void> _deleteDeck(Deck deck, _DeckTree tree) async {
+    final cards = await ref
+        .read(studyCardRepositoryProvider)
+        .cardsInDeck(deck.id, includeSubdecks: true);
+    if (!mounted) return;
+    final confirmed = await confirm(
+      context,
+      title: _l10n.decksDeleteTitle(deck.name),
+      message: _l10n.decksDeleteBody(
+        cards.length,
+        tree.subtree(deck.id).length - 1,
+      ),
+      confirm: _l10n.decksDelete,
+    );
+    if (confirmed) {
+      await ref.read(collectionRepositoryProvider).deleteDeck(deck.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = _l10n;
+    final active = ref
+        .watch(activeCollectionProvider(l10n.collectionDefaultName))
+        .value;
+    final collections = ref.watch(collectionsProvider).value ?? const [];
+    final collection = collections.where((c) => c.id == active).firstOrNull;
+    final decks = active == null
+        ? null
+        : ref.watch(decksProvider(active)).value;
+    final queues = active == null
+        ? const <DeckId, StudyQueue>{}
+        : ref.watch(deckQueuesProvider(active)).value ?? const {};
+    final tree = _DeckTree(decks ?? const []);
+    return Screen(
+      title: l10n.navDecks,
+      body: ListView(
+        padding: const EdgeInsets.all(Spacing.lg),
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (collection != null)
+                    _CollectionBar(
+                      collection: collection,
+                      collections: collections,
+                      onPick: (id) =>
+                          ref.read(pickedCollectionProvider.notifier).pick(id),
+                      onNew: _newCollection,
+                      onRename: () => _renameCollection(collection),
+                      onDelete: collections.length < 2
+                          ? null
+                          : () => _deleteCollection(collection, collections),
+                    ),
+                  const SizedBox(height: Spacing.lg),
+                  if (decks != null && decks.isEmpty)
+                    Text(
+                      l10n.decksEmpty,
+                      style: context.type.body.copyWith(
+                        color: context.colors.textMuted,
+                      ),
+                    )
+                  else if (decks != null)
+                    RowGroup(
+                      children: [
+                        for (final (deck, depth) in tree.ordered(
+                          collapsed: _collapsed,
+                        ))
+                          _DeckRow(
+                            key: ValueKey(deck.id),
+                            deck: deck,
+                            depth: depth,
+                            queue: queues[deck.id],
+                            collapsed: tree.hasChildren(deck.id)
+                                ? _collapsed.contains(deck.id)
+                                : null,
+                            onToggle: () => setState(() {
+                              if (!_collapsed.remove(deck.id)) {
+                                _collapsed.add(deck.id);
+                              }
+                            }),
+                            onAddSubdeck: () =>
+                                _addDeck(deck.collectionId, parent: deck),
+                            onRename: () => _renameDeck(deck),
+                            onMove: () => _moveDeck(deck, tree),
+                            onDelete: () => _deleteDeck(deck, tree),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: Spacing.md),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Button(
+                      label: l10n.decksAdd,
+                      icon: MemukiIcons.add,
+                      onPressed: active == null ? null : () => _addDeck(active),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The decks of a collection as a tree, by [Deck.parentId].
+class _DeckTree {
+  _DeckTree(List<Deck> decks) {
+    final ids = {for (final deck in decks) deck.id};
+    for (final deck in decks) {
+      // A deck whose parent is not here stands at the top.
+      final parent = ids.contains(deck.parentId) ? deck.parentId : null;
+      (_children[parent] ??= []).add(deck);
+    }
+  }
+
+  /// The decks below each deck, by name; those at the top under null.
+  final _children = <DeckId?, List<Deck>>{};
+
+  bool hasChildren(DeckId id) => _children[id]?.isNotEmpty ?? false;
+
+  /// Each deck with how deep it is, parents before their children, leaving
+  /// out those below [collapsed] decks.
+  Iterable<(Deck, int)> ordered({
+    required Set<DeckId> collapsed,
+    DeckId? parent,
+    int depth = 0,
+  }) sync* {
+    for (final deck in _children[parent] ?? const <Deck>[]) {
+      yield (deck, depth);
+      if (!collapsed.contains(deck.id)) {
+        yield* ordered(collapsed: collapsed, parent: deck.id, depth: depth + 1);
+      }
+    }
+  }
+
+  /// [id] and the decks below it.
+  Set<DeckId> subtree(DeckId id) => {
+    id,
+    for (final child in _children[id] ?? const <Deck>[]) ...subtree(child.id),
+  };
+}
+
+/// The collection the app works on, to switch, and a menu to make, rename,
+/// and delete collections. The last collection cannot be deleted.
+class _CollectionBar extends StatelessWidget {
+  const _CollectionBar({
+    required this.collection,
+    required this.collections,
+    required this.onPick,
+    required this.onNew,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final Collection collection;
+  final List<Collection> collections;
+  final ValueChanged<CollectionId> onPick;
+  final VoidCallback onNew;
+  final VoidCallback onRename;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Screen(
-      title: l10n.navDecks,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(Spacing.lg),
-          child: Entrance(
-            child: Text(
-              l10n.decksEmpty,
-              style: Theme.of(context).textTheme.bodyLarge,
-              textAlign: TextAlign.center,
-            ),
+    return Row(
+      children: [
+        Text(
+          l10n.decksCollection,
+          style: context.type.label.copyWith(color: context.colors.textMuted),
+        ),
+        const SizedBox(width: Spacing.sm),
+        Flexible(
+          child: MenuChip(
+            choices: [for (final c in collections) Choice(c.id, c.name)],
+            selected: collection.id,
+            onSelected: onPick,
+            semanticLabel: l10n.decksCollection,
           ),
         ),
+        const SizedBox(width: Spacing.xs),
+        Menu(
+          items: [
+            MenuItem(
+              label: l10n.decksNewCollection,
+              icon: MemukiIcons.add,
+              onPressed: onNew,
+            ),
+            MenuItem(
+              label: l10n.decksRenameCollection,
+              icon: MemukiIcons.edit,
+              onPressed: onRename,
+            ),
+            MenuItem(
+              label: l10n.decksDeleteCollection,
+              icon: MemukiIcons.delete,
+              onPressed: onDelete,
+            ),
+          ],
+          builder: (context, toggle) => IconAction(
+            icon: MemukiIcons.more,
+            semanticLabel: l10n.decksCollectionActions,
+            onPressed: toggle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A deck, indented by [depth], with an arrow to show or hide its subdecks
+/// when [collapsed] is not null, what it has to study today, and a menu of
+/// actions.
+class _DeckRow extends StatelessWidget {
+  const _DeckRow({
+    super.key,
+    required this.deck,
+    required this.depth,
+    required this.queue,
+    required this.collapsed,
+    required this.onToggle,
+    required this.onAddSubdeck,
+    required this.onRename,
+    required this.onMove,
+    required this.onDelete,
+  });
+
+  final Deck deck;
+  final int depth;
+  final StudyQueue? queue;
+  final bool? collapsed;
+  final VoidCallback onToggle;
+  final VoidCallback onAddSubdeck;
+  final VoidCallback onRename;
+  final VoidCallback onMove;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final queue = this.queue;
+    return ListRow(
+      title: deck.name,
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: depth * Spacing.lg),
+          SizedBox.square(
+            dimension: 28,
+            child: switch (collapsed) {
+              null => null,
+              final collapsed => Pressable(
+                onPressed: onToggle,
+                semanticLabel: collapsed
+                    ? l10n.decksExpand(deck.name)
+                    : l10n.decksCollapse(deck.name),
+                borderRadius: BorderRadius.circular(Radii.xs),
+                builder: (context, _) => AnimatedRotation(
+                  turns: collapsed ? -0.25 : 0,
+                  duration: const Duration(milliseconds: 120),
+                  child: Icon(
+                    MemukiIcons.expand,
+                    size: 18,
+                    color: colors.textMuted,
+                  ),
+                ),
+              ),
+            },
+          ),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (queue != null)
+            Semantics(
+              label: l10n.decksCounts(
+                queue.newCount,
+                queue.learningCount,
+                queue.reviewCount,
+              ),
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Count(queue.newCount, colors.accent.base),
+                    _Count(queue.learningCount, colors.again.base),
+                    _Count(queue.reviewCount, colors.good.base),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(width: Spacing.xs),
+          Menu(
+            items: [
+              MenuItem(
+                label: l10n.decksAddSubdeck,
+                icon: MemukiIcons.add,
+                onPressed: onAddSubdeck,
+              ),
+              MenuItem(
+                label: l10n.decksRename,
+                icon: MemukiIcons.edit,
+                onPressed: onRename,
+              ),
+              MenuItem(
+                label: l10n.decksMove,
+                icon: MemukiIcons.drag,
+                onPressed: onMove,
+              ),
+              MenuItem(
+                label: l10n.decksDelete,
+                icon: MemukiIcons.delete,
+                onPressed: onDelete,
+              ),
+            ],
+            builder: (context, toggle) => IconAction(
+              icon: MemukiIcons.more,
+              semanticLabel: l10n.decksDeckActions(deck.name),
+              onPressed: toggle,
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// A count of cards to study, faint when there are none.
+class _Count extends StatelessWidget {
+  const _Count(this.count, this.color);
+
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 40,
+    child: Text(
+      '$count',
+      textAlign: TextAlign.end,
+      style: context.type.label.copyWith(
+        color: count == 0 ? context.colors.textFaint : color,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    ),
+  );
 }

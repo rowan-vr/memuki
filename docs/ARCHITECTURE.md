@@ -225,6 +225,12 @@ A template is content in the same format, whose marks place fields:
   - A new note goes to the note type and deck picked, both remembered on the device. A collection without decks gets a "Default" deck on first use. After adding, the fields are cleared for the next note.
   - Saving waits until every required field is filled and the note makes a card. A duplicate, compared by the plain text of the duplicate-check field, and marks a field does not allow only warn.
 
+### Collections and decks
+
+- The app works on one collection at a time: the one picked on the device, kept in its preferences, or else the first by name. A collection is made the first time one is needed. The Decks tab switches, makes, renames, and deletes collections; the last one cannot be deleted.
+- Decks show as a tree, with subdecks that can be hidden. Each deck can get a subdeck, a new name, or a new parent, and deleting one first says how many cards and subdecks go with it.
+- Each deck shows its new, learning, and review cards for today, counting its subdecks, from the same study queue a review session uses. The counts are worked out again when cards, scheduling states, or review events change.
+
 ## Storage
 
 - **Library:** Drift on all platforms, for typed queries and migrations. The schema and queries are shared between native and web.
