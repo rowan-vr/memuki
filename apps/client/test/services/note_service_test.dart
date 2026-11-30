@@ -172,6 +172,36 @@ void main() {
     expect(await repos.notes.note(n.id), isNotNull);
   });
 
+  test('removing a template hides its cards; others keep their progress, '
+      'and its cards come back with their history', () async {
+    final n = note({word.id: '猫', meaning.id: 'cat'});
+    await service.createNote(n, deck.id);
+    final reviews = ReviewService(
+      db: repos.db,
+      collections: repos.collections,
+      presets: repos.presets,
+      cards: repos.cards,
+      notes: repos.notes,
+      tags: repos.tags,
+      reviews: repos.reviews,
+      schedulers: allSchedulers,
+    );
+    final recognitionCard = StudyCardId.derive(n.id, recognition.id);
+    final recallCard = StudyCardId.derive(n.id, recall.id);
+    await reviews.review(recognitionCard, Grade.good);
+    await reviews.review(recallCard, Grade.good);
+    final kept = await repos.cards.schedulingState(recognitionCard);
+
+    await service.saveNoteType(noteType.copyWith(templates: [recognition]));
+    expect(await templatesOf(n.id), {recognition.id});
+    expect(await repos.cards.schedulingState(recognitionCard), kept);
+
+    await service.saveNoteType(noteType);
+    expect(await templatesOf(n.id), {recognition.id, recall.id});
+    expect(await repos.reviews.history(recallCard), hasLength(1));
+    expect(await repos.reviews.history(recognitionCard), hasLength(1));
+  });
+
   test('saving a note type gives its notes the cards it now makes', () async {
     final n = note({word.id: '猫'});
     await service.createNote(n, deck.id);

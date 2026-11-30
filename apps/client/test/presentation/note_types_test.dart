@@ -320,6 +320,24 @@ void main() {
     expect(find.text('B'), findsWidgets);
   });
 
+  testWidgets('the preview of a cloze template hides a deletion', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, find.text('Source').first);
+    await tester.pumpAndSettle();
+    await enter(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField && (w.controller?.text.contains('{front') ?? false),
+      ),
+      '{front | {field A display=cloze}}\n{back | {field A display=cloze}}',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('[…]', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('a note type is deleted, back to the list', (tester) async {
     final noteType = await open(tester);
     await tap(tester, find.bySemanticsLabel('Delete note type'));
