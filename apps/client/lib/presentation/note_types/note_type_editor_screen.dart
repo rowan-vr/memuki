@@ -963,9 +963,18 @@ class _CardEditorState extends State<_CardEditor> {
           ),
           const SizedBox(height: Spacing.sm),
           CardView(
+            // Each field shows its name, as cloze 1 so a cloze template
+            // shows a deletion; other placements show the name as text.
             card: renderCard(parseContent(_known).nodes, {
-              for (final name in fields) name: [TextNode(name)],
-            }),
+              for (final name in fields)
+                name: [
+                  MarkNode(
+                    'cloze',
+                    args: const ['1'],
+                    content: [TextNode(name)],
+                  ),
+                ],
+            }, cloze: 1),
             revealed: _side == _Side.back,
           ),
         ],
