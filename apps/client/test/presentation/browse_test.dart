@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memuki/presentation/browse/browse_screen.dart';
@@ -55,6 +56,13 @@ void main() {
         await settle(tester);
       });
 
+  /// Types [text] into the search box and waits out the typing delay.
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextInput), text);
+    await tester.pump(const Duration(milliseconds: 300));
+    await settle(tester);
+  }
+
   Finder inList(String text) =>
       find.descendant(of: find.byType(ListView), matching: find.text(text));
 
@@ -64,13 +72,11 @@ void main() {
     expect(inList('犬'), findsOneWidget);
     expect(find.text('3 results'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextInput), '猫');
-    await settle(tester);
+    await search(tester, '猫');
     expect(inList('猫'), findsOneWidget);
     expect(inList('犬'), findsNothing);
 
-    await tester.enterText(find.byType(TextInput), 'nothing like it');
-    await settle(tester);
+    await search(tester, 'nothing like it');
     expect(
       find.text('Nothing matches. Try other words or filters.'),
       findsOneWidget,
@@ -157,6 +163,42 @@ void main() {
     await settle(tester);
     expect(find.byType(NoteEditorScreen), findsNothing);
     expect(find.byType(BrowseScreen), findsOneWidget);
+  });
+
+  browseTest('moves through rows with the arrow keys and closes with '
+      'Escape', (tester) async {
+    await pump(tester);
+    NoteEditorScreen editor() =>
+        tester.widget<NoteEditorScreen>(find.byType(NoteEditorScreen));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester);
+    final first = editor().id;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester);
+    expect(editor().id, isNot(first));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await settle(tester);
+    expect(editor().id, first);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(NoteEditorScreen), findsNothing);
+  });
+
+  browseTest('clears the search, and offers to clear filters when nothing '
+      'matches', (tester) async {
+    await pump(tester);
+    await search(tester, 'nothing like it');
+    await tester.tap(find.text('Clear search and filters'));
+    await settle(tester);
+    expect(inList('猫'), findsOneWidget);
+
+    await search(tester, '猫');
+    expect(inList('犬'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Clear search'));
+    await settle(tester);
+    expect(inList('犬'), findsOneWidget);
   });
 
   browseTest('opens the note as its own page on narrow windows', (

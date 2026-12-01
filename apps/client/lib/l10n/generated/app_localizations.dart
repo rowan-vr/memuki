@@ -1683,6 +1683,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Due'**
   String get browseColumnDue;
+
+  /// Browser: button shown when nothing matches; clears the search and every filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and filters'**
+  String get browseClearFilters;
+
+  /// Browser: screen reader label of the button that empties the search box.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get browseClearSearch;
 }
 
 class _AppLocalizationsDelegate

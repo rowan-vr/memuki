@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
+import 'icons.dart';
+import 'screen.dart';
 
 /// A one-line text field in the look of the app's inputs.
 class TextInput extends StatelessWidget {
@@ -15,6 +17,8 @@ class TextInput extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.icon,
+    this.onClear,
+    this.clearLabel,
   });
 
   final TextEditingController controller;
@@ -29,6 +33,11 @@ class TextInput extends StatelessWidget {
   /// field instead of above it, for a compact field such as a search box.
   final IconData? icon;
 
+  /// Shows a button at the end that clears the field, named [clearLabel]
+  /// for screen readers. Hidden when null, such as when the field is empty.
+  final VoidCallback? onClear;
+  final String? clearLabel;
+
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
@@ -42,6 +51,13 @@ class TextInput extends StatelessWidget {
       prefixIcon: icon == null
           ? null
           : Icon(icon, size: 18, color: context.colors.textMuted),
+      suffixIcon: onClear == null
+          ? null
+          : IconAction(
+              icon: MemukiIcons.close,
+              semanticLabel: clearLabel ?? '',
+              onPressed: onClear,
+            ),
       errorText: error,
       isDense: true,
       filled: true,

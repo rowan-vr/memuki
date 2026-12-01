@@ -952,4 +952,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browseColumnDue => 'Due';
+
+  @override
+  String get browseClearFilters => 'Clear search and filters';
+
+  @override
+  String get browseClearSearch => 'Clear search';
 }

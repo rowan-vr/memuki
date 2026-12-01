@@ -1248,5 +1248,13 @@
   "browseColumnDue": "Due",
   "@browseColumnDue": {
     "description": "Browser table: column with when each card is due, or its state when it has no due date."
+  },
+  "browseClearFilters": "Clear search and filters",
+  "@browseClearFilters": {
+    "description": "Browser: button shown when nothing matches; clears the search and every filter."
+  },
+  "browseClearSearch": "Clear search",
+  "@browseClearSearch": {
+    "description": "Browser: screen reader label of the button that empties the search box."
   }
 }
