@@ -85,6 +85,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       return;
     }
     if (id == _selected) return;
+    await _select(id);
+  }
+
+  /// Shows [id] in the editor beside the table, or none, asking first when
+  /// the editor has unsaved changes.
+  Future<void> _select(NoteId? id) async {
     if (_editorDirty.value) {
       final l10n = AppLocalizations.of(context);
       final discard = await confirm(
@@ -137,6 +143,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 id: selected,
                 dirty: _editorDirty,
                 onDeleted: () => setState(() => _selected = null),
+                onClose: () => _select(null),
               ),
             ),
           ],

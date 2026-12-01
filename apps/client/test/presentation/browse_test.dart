@@ -147,6 +147,18 @@ void main() {
     expect(find.text('猫です'), findsOneWidget);
   });
 
+  browseTest('closing the editor beside the table deselects the note', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(inList('猫'));
+    await settle(tester);
+    await tester.tap(find.byIcon(MemukiIcons.close));
+    await settle(tester);
+    expect(find.byType(NoteEditorScreen), findsNothing);
+    expect(find.byType(BrowseScreen), findsOneWidget);
+  });
+
   browseTest('opens the note as its own page on narrow windows', (
     tester,
   ) async {

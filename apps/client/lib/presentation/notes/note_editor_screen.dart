@@ -50,7 +50,13 @@ const lastDeckKey = 'notes.lastDeck';
 /// waits until every required field is filled and the note makes a card.
 /// A duplicate, and marks a field does not allow, only warn.
 class NoteEditorScreen extends ConsumerStatefulWidget {
-  const NoteEditorScreen({super.key, this.id, this.dirty, this.onDeleted});
+  const NoteEditorScreen({
+    super.key,
+    this.id,
+    this.dirty,
+    this.onDeleted,
+    this.onClose,
+  });
 
   final NoteId? id;
 
@@ -60,6 +66,10 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
 
   /// Called after the note is deleted; goes Home when null.
   final VoidCallback? onDeleted;
+
+  /// Shows a close button that calls this in place of the back button, for
+  /// an editor shown beside other content.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -307,11 +317,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         : l10n.noteEditorEditTitle;
     final type = _currentType(watch: true);
     if (!_loaded) {
-      return Screen(title: title, body: const SizedBox.shrink());
+      return Screen(
+        title: title,
+        onClose: widget.onClose,
+        body: const SizedBox.shrink(),
+      );
     }
     if (type == null) {
       return Screen(
         title: title,
+        onClose: widget.onClose,
         body: ListView(
           padding: const EdgeInsets.all(Spacing.lg),
           children: [
@@ -349,6 +364,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       },
       child: Screen(
         title: title,
+        onClose: widget.onClose,
         actions: [
           if (_saved != null)
             IconAction(
