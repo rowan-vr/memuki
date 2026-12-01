@@ -612,6 +612,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                         tagTree,
                         loaded,
                         title: !sidebar,
+                        columnsMenu: BrowseColumnsMenu(
+                          columns: [
+                            for (final c in columns)
+                              if (c != BrowseColumn.sortField) c,
+                          ],
+                          hidden: hidden,
+                          onToggle: (column) => _toggleColumn(column, fields),
+                        ),
                       ),
                       Expanded(
                         child: BrowseTable(
@@ -629,13 +637,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           onSort: _sortBy,
                           onResize: (column, width) => setState(
                             () => _widths[column.id] = width.clamp(
-                              BrowseColumn.minWidth,
+                              BrowseColumn.resizeMin,
                               600,
                             ),
                           ),
                           onResized: _saveLayout,
-                          onToggleColumn: (column) =>
-                              _toggleColumn(column, fields),
                           empty: loaded == null ? null : _empty(context),
                         ),
                       ),
@@ -661,6 +667,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     List<(Tag, int)> tags,
     List<Object>? loaded, {
     required bool title,
+    required Widget columnsMenu,
   }) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
@@ -681,22 +688,25 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 const _TitleBar(),
                 const SizedBox(width: Spacing.md),
               ],
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: TextInput(
-                    controller: _search,
-                    label: l10n.browseSearch,
-                    icon: MemukiIcons.search,
-                    focusNode: _searchFocus,
-                    onChanged: _typed,
-                    onClear: _search.text.isEmpty ? null : _clearSearch,
-                    clearLabel: l10n.browseClearSearch,
-                    shortcut: _apple ? '⌘F' : 'Ctrl+F',
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: TextInput(
+                      controller: _search,
+                      label: l10n.browseSearch,
+                      icon: MemukiIcons.search,
+                      focusNode: _searchFocus,
+                      onChanged: _typed,
+                      onClear: _search.text.isEmpty ? null : _clearSearch,
+                      clearLabel: l10n.browseClearSearch,
+                      shortcut: _apple ? '⌘F' : 'Ctrl+F',
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: Spacing.md - 4),
+              const SizedBox(width: Spacing.md),
               Semantics(
                 label: l10n.browseShow,
                 child: SegmentedChoice<bool>(
@@ -718,94 +728,109 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   }),
                 ),
               ),
-              const Spacer(),
-              const SizedBox(width: Spacing.md),
-              // Announced when it changes, so a search is heard to have done
-              // something.
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  loaded == null
-                      ? ''
-                      : _cards
-                      ? l10n.browseCardCount(_rows.length)
-                      : l10n.browseNoteCount(_rows.length),
-                  style: context.type.row.copyWith(
-                    color: colors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: Spacing.sm + 2),
-          Wrap(
-            spacing: Spacing.sm,
-            runSpacing: Spacing.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MenuChip<DeckId?>(
-                semanticLabel: l10n.browseDeck,
-                tone: active(_deckId),
-                choices: [
-                  Choice(null, l10n.browseAllDecks),
-                  for (final (deck, depth) in decks)
-                    Choice(
-                      deck.id,
-                      '${'    ' * depth}${deck.name}',
-                      shortLabel: deck.name,
+              Expanded(
+                child: Wrap(
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    MenuChip<DeckId?>(
+                      semanticLabel: l10n.browseDeck,
+                      tone: active(_deckId),
+                      choices: [
+                        Choice(null, l10n.browseAllDecks),
+                        for (final (deck, depth) in decks)
+                          Choice(
+                            deck.id,
+                            '${'    ' * depth}${deck.name}',
+                            shortLabel: deck.name,
+                          ),
+                      ],
+                      selected: _deckId,
+                      onSelected: (id) => setState(() => _deckId = id),
                     ),
-                ],
-                selected: _deckId,
-                onSelected: (id) => setState(() => _deckId = id),
-              ),
-              MenuChip<NoteTypeId?>(
-                semanticLabel: l10n.browseNoteType,
-                tone: active(_noteTypeId),
-                choices: [
-                  Choice(null, l10n.browseAllNoteTypes),
-                  for (final type in types) Choice(type.id, type.name),
-                ],
-                selected: _noteTypeId,
-                onSelected: (id) => setState(() => _noteTypeId = id),
-              ),
-              if (tags.isNotEmpty)
-                MenuChip<TagId?>(
-                  semanticLabel: l10n.browseTag,
-                  tone: active(_tagId),
-                  choices: [
-                    Choice(null, l10n.browseAllTags),
-                    for (final (tag, depth) in tags)
-                      Choice(
-                        tag.id,
-                        '${'    ' * depth}${tag.name}',
-                        shortLabel: tag.name,
+                    MenuChip<NoteTypeId?>(
+                      semanticLabel: l10n.browseNoteType,
+                      tone: active(_noteTypeId),
+                      choices: [
+                        Choice(null, l10n.browseAllNoteTypes),
+                        for (final type in types) Choice(type.id, type.name),
+                      ],
+                      selected: _noteTypeId,
+                      onSelected: (id) => setState(() => _noteTypeId = id),
+                    ),
+                    if (tags.isNotEmpty)
+                      MenuChip<TagId?>(
+                        semanticLabel: l10n.browseTag,
+                        tone: active(_tagId),
+                        choices: [
+                          Choice(null, l10n.browseAllTags),
+                          for (final (tag, depth) in tags)
+                            Choice(
+                              tag.id,
+                              '${'    ' * depth}${tag.name}',
+                              shortLabel: tag.name,
+                            ),
+                        ],
+                        selected: _tagId,
+                        onSelected: (id) => setState(() => _tagId = id),
+                      ),
+                    MenuChip<CardFilter?>(
+                      semanticLabel: l10n.browseCardState,
+                      tone: active(_cardFilter),
+                      choices: [
+                        Choice(null, l10n.browseAnyState),
+                        for (final state in CardFilter.values)
+                          Choice(
+                            state,
+                            cardStateLabel(l10n, state),
+                            shortLabel: cardStateLabel(l10n, state),
+                          ),
+                      ],
+                      selected: _cardFilter,
+                      onSelected: (f) => setState(() => _cardFilter = f),
+                    ),
+                    if (_filtered)
+                      QuietButton(
+                        label: l10n.browseClearAll,
+                        icon: MemukiIcons.close,
+                        onPressed: _clearFilters,
                       ),
                   ],
-                  selected: _tagId,
-                  onSelected: (id) => setState(() => _tagId = id),
                 ),
-              MenuChip<CardFilter?>(
-                semanticLabel: l10n.browseCardState,
-                tone: active(_cardFilter),
-                choices: [
-                  Choice(null, l10n.browseAnyState),
-                  for (final state in CardFilter.values)
-                    Choice(
-                      state,
-                      cardStateLabel(l10n, state),
-                      shortLabel: cardStateLabel(l10n, state),
-                    ),
-                ],
-                selected: _cardFilter,
-                onSelected: (f) => setState(() => _cardFilter = f),
               ),
-              if (_filtered)
-                QuietButton(
-                  label: l10n.browseClearAll,
-                  icon: MemukiIcons.close,
-                  onPressed: _clearFilters,
+              const SizedBox(width: Spacing.md),
+              SizedBox(
+                height: 32,
+                child: Row(
+                  children: [
+                    // Announced when it changes, so a search is heard to have done
+                    // something.
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        loaded == null
+                            ? ''
+                            : _cards
+                            ? l10n.browseCardCount(_rows.length)
+                            : l10n.browseNoteCount(_rows.length),
+                        style: context.type.row.copyWith(
+                          color: colors.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.xs),
+                    columnsMenu,
+                  ],
                 ),
+              ),
             ],
           ),
         ],

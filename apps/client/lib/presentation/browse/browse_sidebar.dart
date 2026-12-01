@@ -197,7 +197,7 @@ class _Icon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: CardStateMark.size,
-    child: Icon(icon, size: 15, color: context.colors.textMuted),
+    child: Icon(icon, size: 16, color: context.colors.textMuted),
   );
 }
 
@@ -242,9 +242,9 @@ class _Item extends StatelessWidget {
         duration: Motion.quick,
         padding: EdgeInsetsDirectional.fromSTEB(
           (tree ? 0 : Spacing.xs) + depth * _indent,
-          context.layout.dense(Spacing.xs),
+          context.layout.dense(5),
           Spacing.sm,
-          context.layout.dense(Spacing.xs),
+          context.layout.dense(5),
         ),
         decoration: BoxDecoration(
           color: selected

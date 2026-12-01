@@ -50,7 +50,7 @@ class MemukiType extends ThemeExtension<MemukiType> {
       body: bodyStyle(16, 24, FontWeight.w400),
       bodyStrong: bodyStyle(16, 24, FontWeight.w600),
       label: bodyStyle(14, 20, FontWeight.w600),
-      row: bodyStyle(15, 20, FontWeight.w400),
+      row: bodyStyle(16, 22, FontWeight.w400),
       caption: bodyStyle(12.5, 18, FontWeight.w500),
     );
   }

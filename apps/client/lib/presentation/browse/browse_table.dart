@@ -12,6 +12,7 @@ import '../components/resize_handle.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
 import '../theme/memuki_type.dart';
+import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'card_state_mark.dart';
 
@@ -20,13 +21,9 @@ abstract interface class TableColumn {
   /// Names the column in saved layouts.
   String get id;
 
-  /// The narrowest default width.
-  double get width;
-
-  /// The part of the table's width the column takes by default when that is
-  /// more than [width], so wide windows do not give all their room to the
-  /// sort field.
-  double get share;
+  /// The range a column's default width, sized to its content, is kept in.
+  double get minWidth;
+  double get maxWidth;
 
   /// Aligned to the end, as numbers are.
   bool get end;
@@ -45,10 +42,10 @@ class FieldColumn implements TableColumn {
   String get id => 'field:${field.id.value}';
 
   @override
-  double get width => 140;
+  double get minWidth => 100;
 
   @override
-  double get share => 0.16;
+  double get maxWidth => 320;
 
   @override
   bool get end => false;
@@ -65,24 +62,24 @@ class FieldColumn implements TableColumn {
 
 enum BrowseColumn implements TableColumn {
   /// The first field; takes the width the other columns leave.
-  sortField(width: 0, share: 0),
-  noteType(width: 150, share: 0.16),
-  cards(width: 72, share: 0.07, end: true),
-  card(width: 130, share: 0.14),
-  deck(width: 160, share: 0.16),
-  due(width: 150, share: 0.15);
+  sortField(minWidth: 180, maxWidth: 560),
+  noteType(minWidth: 90, maxWidth: 240),
+  cards(minWidth: 64, maxWidth: 96, end: true),
+  card(minWidth: 80, maxWidth: 220),
+  deck(minWidth: 90, maxWidth: 260),
+  due(minWidth: 120, maxWidth: 200);
 
   const BrowseColumn({
-    required this.width,
-    required this.share,
+    required this.minWidth,
+    required this.maxWidth,
     this.end = false,
   });
 
   @override
-  final double width;
+  final double minWidth;
 
   @override
-  final double share;
+  final double maxWidth;
 
   @override
   final bool end;
@@ -90,9 +87,10 @@ enum BrowseColumn implements TableColumn {
   @override
   String get id => name;
 
-  static const minWidth = 48.0;
+  /// The narrowest a column can be resized to.
+  static const resizeMin = 48.0;
 
-  /// The flexible sort field column never gets narrower than this.
+  /// The sort field takes the room the others leave, but never less.
   static const minSortFieldWidth = 160.0;
 
   /// The columns of note rows and of card rows, in order.
@@ -221,7 +219,6 @@ class BrowseTable extends StatelessWidget {
     required this.onSort,
     required this.onResize,
     required this.onResized,
-    required this.onToggleColumn,
     this.empty,
   });
 
@@ -247,7 +244,6 @@ class BrowseTable extends StatelessWidget {
   /// Called with the width a column is dragged to.
   final void Function(TableColumn column, double width) onResize;
   final VoidCallback onResized;
-  final ValueChanged<TableColumn> onToggleColumn;
 
   /// Shown in place of the rows when there are none.
   final Widget? empty;
@@ -256,7 +252,7 @@ class BrowseTable extends StatelessWidget {
 
   /// Space before the first column, matching the toolbar's.
   static const _start = Spacing.md;
-  static const _menuWidth = 32.0;
+  static const _end = Spacing.md;
 
   @override
   Widget build(BuildContext context) {
@@ -268,31 +264,61 @@ class BrowseTable extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        double preferred(TableColumn c) =>
-            (widths[c.id] ??
-                    (c.share * constraints.maxWidth).clamp(c.width, 1000.0))
-                .clamp(BrowseColumn.minWidth, 1000.0);
-        final fixed = [
-          for (final c in shown)
-            if (c != BrowseColumn.sortField) preferred(c),
-        ];
-        final spare =
-            constraints.maxWidth -
-            BrowseColumn.minSortFieldWidth -
-            _start -
-            _menuWidth -
-            fixed.length * ResizeHandle.width;
-        final total = fixed.fold(0.0, (a, b) => a + b);
-        // Too narrow for the widths chosen: shrink them for now, keeping
-        // their proportions, so the row never overflows.
-        final scale = total > spare && total > 0
-            ? (spare / total).clamp(0.0, 1.0)
-            : 1.0;
-        double width(TableColumn c) => preferred(c) * scale;
-        return _build(context, l10n, colors, shown, width);
+        final content = _contentWidths(context, l10n, shown);
+        final widths = fitColumns(
+          shown,
+          available:
+              constraints.maxWidth -
+              _start -
+              _end -
+              (shown.length - 1) * ResizeHandle.width,
+          content: content,
+          chosen: this.widths,
+        );
+        return _build(context, l10n, colors, shown, (c) => widths[c.id]!);
       },
     );
   }
+
+  /// How wide each column's header and widest text are, from the first
+  /// rows. Measured once per list of rows.
+  Map<String, double> _contentWidths(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<TableColumn> shown,
+  ) {
+    final cache = _measured[rows] ??= {};
+    final type = context.type;
+    double measure(String text, TextStyle style) => (TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout()).width;
+    for (final c in shown) {
+      cache[c.id] ??= () {
+        // Room for the sort arrow beside the label.
+        var widest = measure(c.label(l10n), _headerStyle(type)) + 18;
+        for (final row in rows.take(_measureRows)) {
+          final mark = cells.state(row) != null && c == BrowseColumn.due
+              ? CardStateMark.size + Spacing.xs + 2
+              : 0;
+          final w = measure(cells.text(row, c), type.row) + mark;
+          if (w > widest) widest = w;
+        }
+        return widest + Spacing.md;
+      }();
+    }
+    return cache;
+  }
+
+  static final _measured = Expando<Map<String, double>>();
+
+  // shortcut: sizes columns from the first 200 rows; measure more if long
+  // values further down get cut off in practice.
+  static const _measureRows = 200;
+
+  static TextStyle _headerStyle(MemukiType type) =>
+      type.label.weight(FontWeight.w600);
 
   Widget _build(
     BuildContext context,
@@ -315,7 +341,6 @@ class BrowseTable extends StatelessWidget {
           if (handles)
             ResizeHandle(
               semanticLabel: l10n.browseResizeColumn(c.label(l10n)),
-              line: false,
               // The handle is on the column's start edge: dragging it
               // towards the start widens the column.
               onResize: (dx) => onResize(c, width(c) - dx),
@@ -323,9 +348,16 @@ class BrowseTable extends StatelessWidget {
             )
           else
             const SizedBox(width: ResizeHandle.width),
-          SizedBox(width: width(c), child: cell(c)),
+          SizedBox(
+            width: width(c),
+            child: Padding(
+              // Clear of the boundary line before the column.
+              padding: const EdgeInsetsDirectional.only(start: Spacing.sm - 2),
+              child: cell(c),
+            ),
+          ),
         ],
-      const SizedBox(width: _menuWidth),
+      const SizedBox(width: _end),
     ];
 
     final header = DecoratedBox(
@@ -333,38 +365,26 @@ class BrowseTable extends StatelessWidget {
         color: colors.surface,
         border: Border.symmetric(horizontal: BorderSide(color: colors.border)),
       ),
-      child: Stack(
-        children: [
-          Row(
-            children: layout(
-              (c) => _HeaderCell(
-                column: c,
-                sort: sort?.column == c.id ? sort : null,
-                onTap: () => onSort(c),
-              ),
-              handles: true,
+      child: SizedBox(
+        height: context.layout.dense(36),
+        child: Row(
+          // Stretched, so the resize handles draw their lines full height.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: layout(
+            (c) => _HeaderCell(
+              column: c,
+              sort: sort?.column == c.id ? sort : null,
+              onTap: () => onSort(c),
             ),
+            handles: true,
           ),
-          PositionedDirectional(
-            end: 0,
-            top: 0,
-            bottom: 0,
-            width: _menuWidth,
-            child: _ColumnsMenu(
-              columns: [
-                for (final c in columns)
-                  if (c != BrowseColumn.sortField) c,
-              ],
-              hidden: hidden,
-              onToggle: onToggleColumn,
-            ),
-          ),
-        ],
+        ),
       ),
     );
 
     Widget row(int i, {Key? key}) => _Row(
       key: key,
+      odd: i.isOdd,
       selected: isSelected(i),
       onTap: () => onTap(i),
       children: layout((c) => _Cell(row: rows[i], column: c, cells: cells)),
@@ -412,7 +432,7 @@ class _HeaderCell extends StatelessWidget {
       onPressed: onTap,
       semanticLabel: l10n.browseSortBy(label),
       builder: (context, state) => Padding(
-        padding: EdgeInsets.symmetric(vertical: context.layout.dense(7)),
+        padding: const EdgeInsetsDirectional.only(end: Spacing.xs),
         child: Row(
           mainAxisAlignment: column.end
               ? MainAxisAlignment.end
@@ -423,13 +443,11 @@ class _HeaderCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.type.caption
-                    .weight(FontWeight.w600)
-                    .copyWith(
-                      color: sort != null || state.hovered
-                          ? colors.text
-                          : colors.textMuted,
-                    ),
+                style: BrowseTable._headerStyle(context.type).copyWith(
+                  color: sort != null || state.hovered
+                      ? colors.text
+                      : colors.textMuted,
+                ),
               ),
             ),
             if (sort != null) ...[
@@ -447,8 +465,10 @@ class _HeaderCell extends StatelessWidget {
   }
 }
 
-class _ColumnsMenu extends StatelessWidget {
-  const _ColumnsMenu({
+/// The button and menu that show or hide [columns].
+class BrowseColumnsMenu extends StatelessWidget {
+  const BrowseColumnsMenu({
+    super.key,
     required this.columns,
     required this.hidden,
     required this.onToggle,
@@ -474,10 +494,21 @@ class _ColumnsMenu extends StatelessWidget {
       builder: (context, toggle) => Pressable(
         onPressed: toggle,
         semanticLabel: l10n.browseColumns,
-        builder: (context, state) => Center(
+        borderRadius: BorderRadius.circular(Radii.sm),
+        builder: (context, state) => Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: state.pressed
+                ? colors.border
+                : state.hovered
+                ? colors.surfaceSunken
+                : null,
+            borderRadius: BorderRadius.circular(Radii.sm),
+          ),
           child: Icon(
             MemukiIcons.columns,
-            size: 14,
+            size: 16,
             color: state.hovered ? colors.text : colors.textMuted,
           ),
         ),
@@ -494,8 +525,11 @@ class _Row extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.children,
+    this.odd = false,
   });
 
+  /// Every other row is a shade apart, so a line is easy to follow across.
+  final bool odd;
   final bool selected;
   final VoidCallback onTap;
   final List<Widget> children;
@@ -511,11 +545,13 @@ class _Row extends StatelessWidget {
             ? colors.accent.soft
             : state.hovered || state.pressed
             ? colors.surface
+            : odd
+            ? Color.lerp(colors.background, colors.surface, 0.35)!
             : Colors.transparent,
         child: Stack(
           children: [
             Padding(
-              padding: EdgeInsets.symmetric(vertical: context.layout.dense(6)),
+              padding: EdgeInsets.symmetric(vertical: context.layout.dense(7)),
               child: Row(children: children),
             ),
             if (selected)
@@ -565,4 +601,56 @@ class _Cell extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Widths for [shown] columns sharing [available] room. Each starts at the
+/// width it was given, or its [content] width kept between its minimum and
+/// maximum. Spare room widens the other columns sized to content, up to
+/// their maximum, in proportion; the sort field gets what is left. When there is too
+/// little, the other columns shrink in proportion so a row never overflows.
+Map<String, double> fitColumns(
+  List<TableColumn> shown, {
+  required double available,
+  required Map<String, double> content,
+  required Map<String, double> chosen,
+}) {
+  double start(TableColumn c) =>
+      chosen[c.id] ??
+      (content[c.id] ?? c.minWidth).clamp(c.minWidth, c.maxWidth);
+  final out = {for (final c in shown) c.id: start(c)};
+  final others = [
+    for (final c in shown)
+      if (c != BrowseColumn.sortField) c,
+  ];
+  final sortField = shown.contains(BrowseColumn.sortField)
+      ? out[BrowseColumn.sortField.id]!
+      : 0.0;
+  var spare = available - out.values.fold(0.0, (a, b) => a + b);
+  if (spare > 0) {
+    final growing = [
+      for (final c in others)
+        if (!chosen.containsKey(c.id)) c,
+    ];
+    final total = growing.fold(0.0, (a, c) => a + out[c.id]!);
+    for (final c in growing) {
+      final grown = (out[c.id]! + spare * out[c.id]! / total).clamp(
+        0.0,
+        c.maxWidth,
+      );
+      out[c.id] = grown;
+    }
+  } else {
+    final room = available - BrowseColumn.minSortFieldWidth;
+    final total = others.fold(0.0, (a, c) => a + out[c.id]!);
+    if (total > room && total > 0) {
+      for (final c in others) {
+        out[c.id] = out[c.id]! * (room / total).clamp(0.0, 1.0);
+      }
+    }
+  }
+  if (sortField > 0) {
+    spare = available - others.fold(0.0, (a, c) => a + out[c.id]!);
+    out[BrowseColumn.sortField.id] = spare;
+  }
+  return out;
 }

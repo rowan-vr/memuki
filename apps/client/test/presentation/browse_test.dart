@@ -362,7 +362,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Columns'));
     await settle(tester);
-    await tester.tap(find.text('Back').last);
+    // The menu sits above the table, so its entry comes before the header.
+    await tester.tap(find.text('Back').first);
     await settle(tester);
     expect(find.text('Back'), findsNothing);
   });
