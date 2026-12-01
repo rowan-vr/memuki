@@ -90,6 +90,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   CardFilter? _cardFilter;
   NoteId? _selected;
 
+  /// In card rows, the card selected; its note is [_selected].
+  StudyCardId? _selectedCard;
+
   /// The rows last shown, kept while a changed query loads.
   List<Object> _shown = const [];
 
@@ -129,24 +132,23 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   /// Selects the row [step] rows from the selected one, or the first row.
   void _move(int step) {
-    final ids = [
+    final rows = [
       for (final row in _shown)
         switch (row) {
-          final BrowsedNote note => note.id,
-          final BrowsedCard card => card.card.noteId,
+          final BrowsedNote note => (note.id, null),
+          final BrowsedCard card => (card.card.noteId, card.card.id),
           _ => null,
         },
-    ];
-    if (ids.isEmpty) return;
-    final at = ids.indexOf(_selected);
-    final next = at < 0 ? 0 : (at + step).clamp(0, ids.length - 1);
-    // Cards of one note share it; skip to the next note.
-    var i = next;
-    while (i > 0 && i < ids.length - 1 && ids[i] == _selected) {
-      i += step;
-    }
-    if (ids[i] case final id? when id != _selected) _select(id);
+    ].nonNulls.toList();
+    if (rows.isEmpty) return;
+    final at = rows.indexWhere(_isSelected);
+    final (note, card) =
+        rows[at < 0 ? 0 : (at + step).clamp(0, rows.length - 1)];
+    _open(note, card: card, beside: true);
   }
+
+  bool _isSelected((NoteId, StudyCardId?) row) =>
+      row.$1 == _selected && row.$2 == _selectedCard;
 
   void _escape() {
     if (_searchFocus.hasFocus && _search.text.isNotEmpty) {
@@ -156,19 +158,24 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     }
   }
 
-  Future<void> _open(NoteId id, {required bool beside}) async {
+  Future<void> _open(
+    NoteId id, {
+    StudyCardId? card,
+    required bool beside,
+  }) async {
     if (!beside) {
       await BrowseNoteRoute(id: id.value).push<void>(context);
       return;
     }
-    if (id == _selected) return;
-    await _select(id);
+    if (_isSelected((id, card))) return;
+    await _select(id, card: card);
   }
 
   /// Shows [id] in the editor beside the table, or none, asking first when
-  /// the editor has unsaved changes.
-  Future<void> _select(NoteId? id) async {
-    if (_editorDirty.value) {
+  /// the editor has unsaved changes. Another [card] of the same note keeps
+  /// the editor as it is.
+  Future<void> _select(NoteId? id, {StudyCardId? card}) async {
+    if (id != _selected && _editorDirty.value) {
       final l10n = AppLocalizations.of(context);
       final discard = await confirm(
         context,
@@ -178,8 +185,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       );
       if (!discard || !mounted) return;
     }
-    _editorDirty.value = false;
-    setState(() => _selected = id);
+    if (id != _selected) _editorDirty.value = false;
+    setState(() {
+      _selected = id;
+      _selectedCard = card;
+    });
     // Keeps the arrow keys moving through the table after a click.
     _tableFocus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -259,7 +269,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     key: ValueKey(selected),
                     id: selected,
                     dirty: _editorDirty,
-                    onDeleted: () => setState(() => _selected = null),
+                    onDeleted: () => setState(() {
+                      _selected = null;
+                      _selectedCard = null;
+                    }),
                     onClose: () => _select(null),
                   ),
                 ),
@@ -358,7 +371,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         choices: [
           Choice(null, l10n.browseAllDecks),
           for (final (deck, depth) in filters.decks)
-            Choice(deck.id, '${'  ' * depth}${deck.name}'),
+            Choice(
+              deck.id,
+              '${'    ' * depth}${deck.name}',
+              shortLabel: deck.name,
+            ),
         ],
         selected: _deckId,
         onSelected: (id) => setState(() => _deckId = id),
@@ -378,7 +395,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           choices: [
             Choice(null, l10n.browseAllTags),
             for (final (tag, depth) in filters.tags)
-              Choice(tag.id, '${'  ' * depth}${tag.name}'),
+              Choice(
+                tag.id,
+                '${'    ' * depth}${tag.name}',
+                shortLabel: tag.name,
+              ),
           ],
           selected: _tagId,
           onSelected: (id) => setState(() => _tagId = id),
@@ -435,8 +456,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         ? -1
         : rows.indexWhere(
             (row) => switch (row) {
-              final BrowsedNote note => note.id == _selected,
-              final BrowsedCard card => card.card.noteId == _selected,
+              final BrowsedNote note => _isSelected((note.id, null)),
+              final BrowsedCard card => _isSelected((
+                card.card.noteId,
+                card.card.id,
+              )),
               _ => false,
             },
           );
@@ -495,6 +519,8 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       selected: _cards,
                       onSelected: (cards) => setState(() {
                         _cards = cards;
+                        // Note rows select by note alone.
+                        if (!cards) _selectedCard = null;
                         _shown = const [];
                       }),
                     ),
@@ -571,7 +597,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           typesById[note.noteTypeId]?.name ?? '',
                           '${note.cardCount}',
                         ]),
-                        selected: beside && note.id == _selected,
+                        selected: beside && _isSelected((note.id, null)),
                         onTap: () => _open(note.id, beside: beside),
                       ),
                       final BrowsedCard card => _TableRow(
@@ -582,8 +608,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           deckNames[card.card.deckId] ?? '',
                           _due(context, card),
                         ]),
-                        selected: beside && card.card.noteId == _selected,
-                        onTap: () => _open(card.card.noteId, beside: beside),
+                        selected:
+                            beside &&
+                            _isSelected((card.card.noteId, card.card.id)),
+                        onTap: () => _open(
+                          card.card.noteId,
+                          card: card.card.id,
+                          beside: beside,
+                        ),
                       ),
                       _ => const SizedBox.shrink(),
                     };

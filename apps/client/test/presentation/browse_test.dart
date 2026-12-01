@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:memuki/domain/ids.dart';
+import 'package:memuki/domain/note_type.dart';
+import 'package:memuki/domain/study_card.dart';
 import 'package:memuki/presentation/browse/browse_screen.dart';
 import 'package:memuki/presentation/components/icons.dart';
+import 'package:memuki/presentation/components/pressable.dart';
 import 'package:memuki/presentation/components/screen.dart';
 import 'package:memuki/presentation/components/text_input.dart';
 import 'package:memuki/presentation/content/field_editor.dart';
@@ -32,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Seeds notes 猫 and 犬, and 文法 in deck Grammar, and opens the browser in a window of [size].
+  /// Seeds notes 猫 and 犬, and 文法 in deck Grammar tagged verbs › godan, and opens the browser in a window of [size].
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1280, 800),
@@ -42,7 +46,10 @@ void main() {
       await japanese.addNote('猫');
       await japanese.addNote('犬');
       final grammar = await japanese.addDeck('Grammar');
-      await japanese.addNote('文法', deckId: grammar.id);
+      final (grammarNote, _) = await japanese.addNote('文法', deckId: grammar.id);
+      final verbs = await japanese.addTag('verbs');
+      final godan = await japanese.addTag('godan', parentId: verbs.id);
+      await repos.notes.addTag(grammarNote.id, godan.id);
     });
     await tester.pumpApp(size: size, database: db);
     GoRouter.of(tester.element(find.byType(Screen).first)).go('/browse');
@@ -165,6 +172,16 @@ void main() {
     expect(find.byType(BrowseScreen), findsOneWidget);
   });
 
+  browseTest('a sub-level tag shows just its name in the chip', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('godan'));
+    await settle(tester);
+    // The sidebar and the chip.
+    expect(find.text('godan'), findsNWidgets(2));
+    expect(inList('文法'), findsOneWidget);
+    expect(inList('猫'), findsNothing);
+  });
+
   browseTest('moves through rows with the arrow keys and closes with '
       'Escape', (tester) async {
     await pump(tester);
@@ -199,6 +216,45 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Clear search'));
     await settle(tester);
     expect(inList('犬'), findsOneWidget);
+  });
+
+  browseTest('selects one card in card rows, not all cards of its note', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.runAsync(() async {
+      final collection = (await repos.collections.collections()).single;
+      final noteType = (await repos.noteTypes.noteTypes(collection.id)).single;
+      final deck = (await repos.collections.decks(collection.id)).first;
+      final second = StudyCardTemplate(
+        id: StudyCardTemplateId.generate(),
+        name: 'Card 2',
+      );
+      await repos.noteTypes.updateNoteType(
+        noteType.copyWith(templates: [...noteType.templates, second]),
+      );
+      final note = (await repos.notes.notes(collection.id)).first;
+      await repos.cards.createCard(
+        StudyCard(noteId: note.id, templateId: second.id, deckId: deck.id),
+      );
+    });
+    await tester.tap(find.text('Cards').first);
+    await settle(tester);
+    expect(find.text('Card 2'), findsOneWidget);
+
+    await tester.tap(find.text('Card 2'));
+    await settle(tester);
+    final selectedRows = find.descendant(
+      of: find.ancestor(
+        of: find.text('Card 2'),
+        matching: find.byType(ListView),
+      ),
+      matching: find.byWidgetPredicate(
+        (w) => w is Pressable && w.selected == true,
+      ),
+    );
+    expect(selectedRows, findsOneWidget);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
   });
 
   browseTest('opens the note as its own page on narrow windows', (

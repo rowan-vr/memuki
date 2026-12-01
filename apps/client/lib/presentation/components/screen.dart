@@ -70,7 +70,9 @@ class PageHeader extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           leading ? Spacing.sm : Spacing.lg,
-          Spacing.md,
+          // Beside other content, the header lines up with that content's
+          // toolbar rather than starting a page of its own.
+          onClose == null ? Spacing.md : Spacing.sm,
           Spacing.md,
           Spacing.xs,
         ),
