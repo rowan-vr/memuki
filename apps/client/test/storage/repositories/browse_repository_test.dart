@@ -156,4 +156,16 @@ void main() {
     expect((await browse.notes(byType)).single.fields, {front: '猫'});
     expect((await browse.cards(byType)).single.fields, {front: '猫'});
   });
+
+  test('previews the first non-empty field after the first', () async {
+    final front = japanese.noteType.fields[0].id;
+    final back = japanese.noteType.fields[1].id;
+    final (note, card) = await japanese.addNote('猫');
+    expect((await browse.notes(query())).single.previewText, '');
+    expect((await browse.notes(query())).single.deckId, card.deckId);
+    await repos.notes.updateNote(
+      note.copyWith(fields: {front: '猫', back: 'cat'}),
+    );
+    expect((await browse.notes(query())).single.previewText, 'cat');
+  });
 }

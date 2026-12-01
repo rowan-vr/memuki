@@ -32,6 +32,7 @@ import '../theme/breakpoints.dart';
 import '../theme/memuki_colors.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
+import 'browse_note_list.dart';
 import 'browse_sidebar.dart';
 import 'browse_table.dart';
 import 'card_state_mark.dart';
@@ -53,6 +54,14 @@ final tagsProvider = StreamProvider.family<List<Tag>, CollectionId>(
 /// Where the browser's layout is kept on this device: sidebar width,
 /// column widths, hidden columns, and sorting.
 const browseLayoutKey = 'browse.layout';
+
+/// Which presentation the browser shows on this device, `basic` (the
+/// default) or `advanced`, and the order Basic lists notes in.
+const browseModeKey = 'browse.mode';
+const browseBasicSortKey = 'browse.basicSort';
+
+/// The orders the Basic browser offers.
+enum BasicSort { newest, oldest, alphabetical }
 
 const _sidebarDefault = 280.0;
 const _sidebarMin = 200.0;
@@ -99,6 +108,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// The search text the table shows, which follows [_search] after
   /// [_searchDelay].
   String _text = '';
+
+  /// Basic lists notes simply; Advanced is the full table of notes or cards.
+  /// The two share the search, deck and tag filters, the selection, and the
+  /// editor. Advanced's own filters, columns, and sorting are kept while
+  /// Basic shows, but never apply to it.
+  bool _basic = true;
+  BasicSort _basicSort = BasicSort.newest;
   bool _cards = false;
   DeckId? _deckId;
   NoteTypeId? _noteTypeId;
@@ -136,17 +152,77 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// The rows last loaded, kept while a changed query loads, and them sorted.
   List<Object> _loaded = const [];
   List<Object> _rows = const [];
-  BrowseSort? _rowsSortedBy;
+  Object? _rowsSortedBy;
   Map<Object, Object> _rowsByKey = const {};
 
   bool get _apple =>
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
+  /// What applies in the current mode: Basic shows notes, unfiltered by
+  /// note type or card state.
+  bool get _showCards => !_basic && _cards;
+  NoteTypeId? get _activeNoteType => _basic ? null : _noteTypeId;
+  CardFilter? get _activeCardFilter => _basic ? null : _cardFilter;
+
   @override
   void initState() {
     super.initState();
+    final prefs = ref.read(devicePreferencesProvider);
+    _basic = prefs.getString(browseModeKey) != 'advanced';
+    _basicSort =
+        BasicSort.values
+            .where((s) => s.name == prefs.getString(browseBasicSortKey))
+            .firstOrNull ??
+        BasicSort.newest;
     _loadLayout();
+  }
+
+  /// Switches presentation. A selection of cards becomes one of their notes;
+  /// notes stay selected unless Advanced shows cards, where the editor stays
+  /// open on the note.
+  void _setMode(bool basic) {
+    if (basic == _basic) return;
+    final wasCards = _showCards;
+    setState(() {
+      _basic = basic;
+      if (wasCards != _showCards) {
+        Object? toNote(Object? key) => key == null ? null : _noteOf(key);
+        _selection = _showCards
+            ? {}
+            : {for (final k in _selection) ?_noteOf(k)};
+        _cursor = _showCards ? null : toNote(_cursor);
+        _anchor = _showCards ? null : toNote(_anchor);
+        // The rows change kind; the old ones must not show meanwhile.
+        _loaded = const [];
+        _rows = const [];
+      }
+    });
+    unawaited(
+      ref
+          .read(devicePreferencesProvider)
+          .setString(browseModeKey, basic ? 'basic' : 'advanced'),
+    );
+  }
+
+  /// Shows note rows or card rows in Advanced. The editor stays open.
+  void _setCards(bool cards) => setState(() {
+    if (cards == _cards) return;
+    _cards = cards;
+    _loaded = const [];
+    _rows = const [];
+    _selection = {};
+    _cursor = null;
+    _anchor = null;
+  });
+
+  void _setBasicSort(BasicSort sort) {
+    setState(() => _basicSort = sort);
+    unawaited(
+      ref
+          .read(devicePreferencesProvider)
+          .setString(browseBasicSortKey, sort.name),
+    );
   }
 
   @override
@@ -295,17 +371,20 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   bool get _filtered =>
       _search.text.trim().isNotEmpty ||
       _deckId != null ||
-      _noteTypeId != null ||
+      _activeNoteType != null ||
       _tagId != null ||
-      _cardFilter != null;
+      _activeCardFilter != null;
 
+  /// Clears the search and the filters the current mode shows.
   void _clearFilters() {
     _clearSearch();
     setState(() {
       _deckId = null;
-      _noteTypeId = null;
       _tagId = null;
-      _cardFilter = null;
+      if (!_basic) {
+        _noteTypeId = null;
+        _cardFilter = null;
+      }
     });
   }
 
@@ -452,11 +531,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       collectionId: collection,
       text: _text,
       deckId: _deckId,
-      noteTypeId: _noteTypeId,
+      noteTypeId: _activeNoteType,
       tagId: _tagId,
-      cardFilter: _cardFilter,
+      cardFilter: _activeCardFilter,
     );
-    final List<Object>? loaded = _cards
+    final List<Object>? loaded = _showCards
         ? ref.watch(browseCardsProvider(query)).value
         : ref.watch(browseNotesProvider(query)).value;
     final cells = BrowseCells(
@@ -479,12 +558,22 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     };
     final source = loaded ?? _loaded;
     final sort = _sort[_cards];
+    final Object order = _basic ? _basicSort : (_showCards, sort);
     // Sorted again only when the rows or the order change, not for every
     // selection.
-    if (!identical(source, _loaded) || sort != _rowsSortedBy) {
+    if (!identical(source, _loaded) || order != _rowsSortedBy) {
       _loaded = source;
-      _rowsSortedBy = sort;
-      _rows = cells.sorted(source, sort, columns);
+      _rowsSortedBy = order;
+      _rows = !_basic
+          ? cells.sorted(source, sort, columns)
+          : switch (_basicSort) {
+              BasicSort.newest => source,
+              BasicSort.oldest => source.reversed.toList(),
+              BasicSort.alphabetical => cells.sorted(source, (
+                column: BrowseColumn.sortField.id,
+                ascending: true,
+              ), columns),
+            };
       _rowsByKey = {for (final r in _rows) _keyOf(r): r};
     }
 
@@ -493,7 +582,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         : _selection.length > 1
         ? _SelectionSummary(
             count: _selection.length,
-            cards: _cards,
+            cards: _showCards,
             onClear: () => _setSelection({}, cursor: null),
           )
         : switch (_editing) {
@@ -573,13 +662,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           ),
                           Expanded(
                             child: BrowseSidebar(
+                              basic: _basic,
                               decks: deckTree,
                               noteTypes: types,
                               tags: tagTree,
                               deckId: _deckId,
-                              noteTypeId: _noteTypeId,
+                              noteTypeId: _activeNoteType,
                               tagId: _tagId,
-                              cardFilter: _cardFilter,
+                              cardFilter: _activeCardFilter,
                               onDeck: (id) => setState(() => _deckId = id),
                               onNoteType: (id) =>
                                   setState(() => _noteTypeId = id),
@@ -599,9 +689,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                               },
                               onClear: () => setState(() {
                                 _deckId = null;
-                                _noteTypeId = null;
                                 _tagId = null;
-                                _cardFilter = null;
+                                if (!_basic) {
+                                  _noteTypeId = null;
+                                  _cardFilter = null;
+                                }
                               }),
                             ),
                           ),
@@ -640,30 +732,51 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           onToggle: (column) => _toggleColumn(column, fields),
                         ),
                       ),
-                      Expanded(
-                        child: BrowseTable(
-                          rows: _rows,
-                          columns: columns,
-                          hidden: hidden,
-                          widths: _widths,
-                          sort: sort,
-                          cells: cells,
-                          isSelected: (i) =>
-                              _selection.contains(_keyOf(_rows[i])),
-                          cursor: _rows.indexWhere((r) => _keyOf(r) == _cursor),
-                          cursorKey: _cursorRowKey,
-                          onTap: (i) => _tap(i, beside: beside),
-                          onSort: _sortBy,
-                          onResize: (column, width) => setState(
-                            () => _widths[column.id] = width.clamp(
-                              BrowseColumn.resizeMin,
-                              600,
+                      if (_basic)
+                        Expanded(
+                          child: BrowseNoteList(
+                            rows: _rows,
+                            deckNames: cells.deckNames,
+                            // The deck is worth showing until one is chosen.
+                            showDeck: _deckId == null,
+                            untitled: l10n.browseUntitled,
+                            isSelected: (i) =>
+                                _selection.contains(_keyOf(_rows[i])),
+                            cursor: _rows.indexWhere(
+                              (r) => _keyOf(r) == _cursor,
                             ),
+                            cursorKey: _cursorRowKey,
+                            onTap: (i) => _tap(i, beside: beside),
+                            empty: loaded == null ? null : _empty(context),
                           ),
-                          onResized: _saveLayout,
-                          empty: loaded == null ? null : _empty(context),
+                        )
+                      else
+                        Expanded(
+                          child: BrowseTable(
+                            rows: _rows,
+                            columns: columns,
+                            hidden: hidden,
+                            widths: _widths,
+                            sort: sort,
+                            cells: cells,
+                            isSelected: (i) =>
+                                _selection.contains(_keyOf(_rows[i])),
+                            cursor: _rows.indexWhere(
+                              (r) => _keyOf(r) == _cursor,
+                            ),
+                            cursorKey: _cursorRowKey,
+                            onTap: (i) => _tap(i, beside: beside),
+                            onSort: _sortBy,
+                            onResize: (column, width) => setState(
+                              () => _widths[column.id] = width.clamp(
+                                BrowseColumn.resizeMin,
+                                600,
+                              ),
+                            ),
+                            onResized: _saveLayout,
+                            empty: loaded == null ? null : _empty(context),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -691,174 +804,235 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     ToneColors? active(Object? filter) => filter == null ? null : colors.accent;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Spacing.md,
-        _barTop,
-        Spacing.md,
-        Spacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (title) ...[
-                const _TitleBar(),
-                const SizedBox(width: Spacing.md),
-              ],
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: TextInput(
-                      controller: _search,
-                      label: l10n.browseSearch,
-                      icon: MemukiIcons.search,
-                      focusNode: _searchFocus,
-                      onChanged: _typed,
-                      onClear: _search.text.isEmpty ? null : _clearSearch,
-                      clearLabel: l10n.browseClearSearch,
-                      shortcut: _apple ? '⌘F' : 'Ctrl+F',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Semantics(
-                label: l10n.browseShow,
-                child: SegmentedChoice<bool>(
-                  height: _controlHeight,
-                  tone: colors.accent,
-                  choices: [
-                    Choice(false, l10n.browseNotes),
-                    Choice(true, l10n.browseCards),
-                  ],
-                  selected: _cards,
-                  onSelected: (cards) => setState(() {
-                    if (cards == _cards) return;
-                    _cards = cards;
-                    _loaded = const [];
-                    _rows = const [];
-                    // Rows are notes or cards; the editor stays open.
-                    _selection = {};
-                    _cursor = null;
-                    _anchor = null;
-                  }),
-                ),
-              ),
-            ],
+    final modes = [
+      Choice(true, l10n.browseModeBasic),
+      Choice(false, l10n.browseModeAdvanced),
+    ];
+    final rowKinds = [
+      Choice(false, l10n.browseNotes),
+      Choice(true, l10n.browseCards),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Too narrow for the switches' labels side by side: they become
+        // menus, the view switch first.
+        final compact = constraints.maxWidth < (_basic ? 520 : 720);
+        final tight = !_basic && constraints.maxWidth < 600;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.md,
+            _barTop,
+            Spacing.md,
+            Spacing.md,
           ),
-          const SizedBox(height: Spacing.md - 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: Spacing.sm,
-                  runSpacing: Spacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    MenuChip<DeckId?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseDeck,
-                      tone: active(_deckId),
-                      choices: [
-                        Choice(null, l10n.browseAllDecks),
-                        for (final (deck, depth) in decks)
-                          Choice(
-                            deck.id,
-                            '${'    ' * depth}${deck.name}',
-                            shortLabel: deck.name,
-                          ),
-                      ],
-                      selected: _deckId,
-                      onSelected: (id) => setState(() => _deckId = id),
-                    ),
-                    MenuChip<NoteTypeId?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseNoteType,
-                      tone: active(_noteTypeId),
-                      choices: [
-                        Choice(null, l10n.browseAllNoteTypes),
-                        for (final type in types) Choice(type.id, type.name),
-                      ],
-                      selected: _noteTypeId,
-                      onSelected: (id) => setState(() => _noteTypeId = id),
-                    ),
-                    if (tags.isNotEmpty)
-                      MenuChip<TagId?>(
-                        height: _chipHeight,
-                        semanticLabel: l10n.browseTag,
-                        tone: active(_tagId),
-                        choices: [
-                          Choice(null, l10n.browseAllTags),
-                          for (final (tag, depth) in tags)
-                            Choice(
-                              tag.id,
-                              '${'    ' * depth}${tag.name}',
-                              shortLabel: tag.name,
-                            ),
-                        ],
-                        selected: _tagId,
-                        onSelected: (id) => setState(() => _tagId = id),
-                      ),
-                    MenuChip<CardFilter?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseCardState,
-                      tone: active(_cardFilter),
-                      choices: [
-                        Choice(null, l10n.browseAnyState),
-                        for (final state in CardFilter.values)
-                          Choice(
-                            state,
-                            cardStateLabel(l10n, state),
-                            shortLabel: cardStateLabel(l10n, state),
-                          ),
-                      ],
-                      selected: _cardFilter,
-                      onSelected: (f) => setState(() => _cardFilter = f),
-                    ),
-                    if (_filtered)
-                      QuietButton(
-                        label: l10n.browseClearAll,
-                        icon: MemukiIcons.close,
-                        onPressed: _clearFilters,
-                      ),
+              Row(
+                children: [
+                  if (title) ...[
+                    const _TitleBar(),
+                    const SizedBox(width: Spacing.md),
                   ],
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              SizedBox(
-                height: _chipHeight,
-                child: Row(
-                  children: [
-                    // Announced when it changes, so a search is heard to have done
-                    // something.
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        loaded == null
-                            ? ''
-                            : _cards
-                            ? l10n.browseCardCount(_rows.length)
-                            : l10n.browseNoteCount(_rows.length),
-                        style: context.type.row.copyWith(
-                          color: colors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 600),
+                        child: TextInput(
+                          controller: _search,
+                          label: l10n.browseSearch,
+                          icon: MemukiIcons.search,
+                          focusNode: _searchFocus,
+                          onChanged: _typed,
+                          onClear: _search.text.isEmpty ? null : _clearSearch,
+                          clearLabel: l10n.browseClearSearch,
+                          shortcut: _apple ? '⌘F' : 'Ctrl+F',
                         ),
                       ),
                     ),
-                    const SizedBox(width: Spacing.xs),
-                    columnsMenu,
+                  ),
+                  if (!_basic) ...[
+                    const SizedBox(width: Spacing.md),
+                    if (tight)
+                      MenuChip<bool>(
+                        height: _controlHeight,
+                        semanticLabel: l10n.browseShow,
+                        tone: colors.accent,
+                        choices: rowKinds,
+                        selected: _cards,
+                        onSelected: _setCards,
+                      )
+                    else
+                      Semantics(
+                        label: l10n.browseShow,
+                        child: SegmentedChoice<bool>(
+                          height: _controlHeight,
+                          tone: colors.accent,
+                          choices: rowKinds,
+                          selected: _cards,
+                          onSelected: _setCards,
+                        ),
+                      ),
                   ],
-                ),
+                  const SizedBox(width: Spacing.md),
+                  // Neutral, unlike the accented notes/cards switch beside it:
+                  // it changes the whole browser, not what the rows are. A menu
+                  // where the line is too narrow for both labels.
+                  if (compact)
+                    MenuChip<bool>(
+                      height: _controlHeight,
+                      semanticLabel: l10n.browseMode,
+                      choices: modes,
+                      selected: _basic,
+                      onSelected: _setMode,
+                    )
+                  else
+                    Semantics(
+                      label: l10n.browseMode,
+                      child: SegmentedChoice<bool>(
+                        height: _controlHeight,
+                        choices: modes,
+                        selected: _basic,
+                        onSelected: _setMode,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Spacing.md - 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: Spacing.sm,
+                      runSpacing: Spacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        MenuChip<DeckId?>(
+                          height: _chipHeight,
+                          semanticLabel: l10n.browseDeck,
+                          tone: active(_deckId),
+                          choices: [
+                            Choice(null, l10n.browseAllDecks),
+                            for (final (deck, depth) in decks)
+                              Choice(
+                                deck.id,
+                                '${'    ' * depth}${deck.name}',
+                                shortLabel: deck.name,
+                              ),
+                          ],
+                          selected: _deckId,
+                          onSelected: (id) => setState(() => _deckId = id),
+                        ),
+                        if (!_basic)
+                          MenuChip<NoteTypeId?>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseNoteType,
+                            tone: active(_noteTypeId),
+                            choices: [
+                              Choice(null, l10n.browseAllNoteTypes),
+                              for (final type in types)
+                                Choice(type.id, type.name),
+                            ],
+                            selected: _noteTypeId,
+                            onSelected: (id) =>
+                                setState(() => _noteTypeId = id),
+                          ),
+                        if (tags.isNotEmpty)
+                          MenuChip<TagId?>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseTag,
+                            tone: active(_tagId),
+                            choices: [
+                              Choice(null, l10n.browseAllTags),
+                              for (final (tag, depth) in tags)
+                                Choice(
+                                  tag.id,
+                                  '${'    ' * depth}${tag.name}',
+                                  shortLabel: tag.name,
+                                ),
+                            ],
+                            selected: _tagId,
+                            onSelected: (id) => setState(() => _tagId = id),
+                          ),
+                        if (_basic)
+                          MenuChip<BasicSort>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseSort,
+                            choices: [
+                              Choice(BasicSort.newest, l10n.browseSortNewest),
+                              Choice(BasicSort.oldest, l10n.browseSortOldest),
+                              Choice(
+                                BasicSort.alphabetical,
+                                l10n.browseSortAlphabetical,
+                              ),
+                            ],
+                            selected: _basicSort,
+                            onSelected: _setBasicSort,
+                          )
+                        else
+                          MenuChip<CardFilter?>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseCardState,
+                            tone: active(_cardFilter),
+                            choices: [
+                              Choice(null, l10n.browseAnyState),
+                              for (final state in CardFilter.values)
+                                Choice(
+                                  state,
+                                  cardStateLabel(l10n, state),
+                                  shortLabel: cardStateLabel(l10n, state),
+                                ),
+                            ],
+                            selected: _cardFilter,
+                            onSelected: (f) => setState(() => _cardFilter = f),
+                          ),
+                        if (_filtered)
+                          QuietButton(
+                            label: l10n.browseClearAll,
+                            icon: MemukiIcons.close,
+                            onPressed: _clearFilters,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.md),
+                  SizedBox(
+                    height: _chipHeight,
+                    child: Row(
+                      children: [
+                        // Announced when it changes, so a search is heard to have done
+                        // something.
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            loaded == null
+                                ? ''
+                                : _showCards
+                                ? l10n.browseCardCount(_rows.length)
+                                : l10n.browseNoteCount(_rows.length),
+                            style: context.type.row.copyWith(
+                              color: colors.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (!_basic) ...[
+                          const SizedBox(width: Spacing.xs),
+                          columnsMenu,
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

@@ -23,13 +23,17 @@ typedef BrowseQuery = ({
   CardFilter? cardFilter,
 });
 
-/// A note in the browser. [sortText] is the plain text of its first field.
+/// A note in the browser. [sortText] is the plain text of its first field,
+/// and [previewText] that of the first non-empty field after it, whatever
+/// the note type's fields are. [deckId] is the deck of one of its cards.
 /// [fields] has the plain text of every field, only when the query is
 /// filtered by note type, so they can be shown as columns.
 typedef BrowsedNote = ({
   NoteId id,
   NoteTypeId noteTypeId,
   String sortText,
+  String previewText,
+  DeckId? deckId,
   int cardCount,
   Map<FieldDefinitionId, String> fields,
 });
@@ -71,14 +75,23 @@ class BrowseRepository {
   Stream<List<BrowsedCard>> watchCards(BrowseQuery query) =>
       watchTables(_db, _sources, () => cards(query));
 
-  // shortcut: loads every match, about 0.5 s for 30,000 notes (mostly the
-  // per-row visibility checks); page or cache visibility if the #59
-  // baselines call for it.
+  // shortcut: loads every match, about 0.55 s for 30,000 notes (mostly the
+  // per-row visibility checks, then the sort and preview text); page, or
+  // cache visibility, if the #59 baselines call for it.
   Future<List<BrowsedNote>> notes(BrowseQuery query) async {
     final (noteWhere, cardWhere, variables) = await _filters(query);
     final rows = await _db
         .customSelect(
+          // Each note type's first field position, worked out once.
+          'WITH first_fields AS MATERIALIZED (SELECT note_type_id, '
+          'min(position) AS p FROM field_definitions WHERE deleted = 0 '
+          'GROUP BY note_type_id) '
           'SELECT n.id, n.note_type_id, $_sortText AS sort_text, '
+          '$_previewText AS preview_text, '
+          // Any live card's deck: a deck that is itself deleted has no
+          // name to show, and ordering by template here doubled the time.
+          '(SELECT c.deck_id FROM study_cards c '
+          'WHERE c.note_id = n.id AND c.deleted = 0 LIMIT 1) AS deck_id, '
           '(SELECT count(*) FROM study_cards c WHERE c.note_id = n.id '
           'AND EXISTS (SELECT 1 FROM visible_study_cards v WHERE v.id = c.id)'
           ') AS card_count '
@@ -97,6 +110,11 @@ class BrowseRepository {
           id: noteIdConverter.fromSql(r.read('id')),
           noteTypeId: noteTypeIdConverter.fromSql(r.read('note_type_id')),
           sortText: r.read<String?>('sort_text') ?? '',
+          previewText: r.read<String?>('preview_text') ?? '',
+          deckId: switch (r.read<Uint8List?>('deck_id')) {
+            final id? => deckIdConverter.fromSql(id),
+            null => null,
+          },
           cardCount: r.read<int>('card_count'),
           fields: fields[noteIdConverter.fromSql(r.read('id'))] ?? const {},
         ),
@@ -193,6 +211,18 @@ class BrowseRepository {
       'JOIN field_definitions d ON d.id = f.field_id '
       'JOIN note_search ns ON ns.rowid = f.rowid '
       'WHERE f.note_id = n.id AND f.deleted = 0 AND d.deleted = 0 '
+      'ORDER BY d.position LIMIT 1)';
+
+  /// The indexed plain text of note `n`'s first non-empty live field after
+  /// its first field.
+  static const _previewText =
+      '(SELECT ns.plain_text FROM note_fields f '
+      'JOIN field_definitions d ON d.id = f.field_id '
+      'JOIN note_search ns ON ns.rowid = f.rowid '
+      'WHERE f.note_id = n.id AND f.deleted = 0 AND d.deleted = 0 '
+      "AND ns.plain_text <> '' "
+      'AND d.position > (SELECT p FROM first_fields '
+      'WHERE first_fields.note_type_id = n.note_type_id) '
       'ORDER BY d.position LIMIT 1)';
 
   /// The conditions on note `n`, and on its card `c` (empty without card

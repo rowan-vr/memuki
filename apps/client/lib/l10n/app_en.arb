@@ -1339,5 +1339,37 @@
         "type": "int"
       }
     }
+  },
+  "browseMode": "View",
+  "@browseMode": {
+    "description": "Browser: screen reader label of the switch between the Basic and Advanced views."
+  },
+  "browseModeBasic": "Basic",
+  "@browseModeBasic": {
+    "description": "Browser view switch: a simple list of notes with decks and tags."
+  },
+  "browseModeAdvanced": "Advanced",
+  "@browseModeAdvanced": {
+    "description": "Browser view switch: the full table of notes or cards, with every filter and column."
+  },
+  "browseSort": "Sort",
+  "@browseSort": {
+    "description": "Browser (Basic view): screen reader label of the sort menu."
+  },
+  "browseSortNewest": "Newest first",
+  "@browseSortNewest": {
+    "description": "Browser (Basic view): sort order, most recently added notes first."
+  },
+  "browseSortOldest": "Oldest first",
+  "@browseSortOldest": {
+    "description": "Browser (Basic view): sort order, earliest added notes first."
+  },
+  "browseSortAlphabetical": "A to Z",
+  "@browseSortAlphabetical": {
+    "description": "Browser (Basic view): sort order, alphabetical by each note's first field."
+  },
+  "browseAllNotes": "All notes",
+  "@browseAllNotes": {
+    "description": "Browser sidebar (Basic view): shows every note in the collection."
   }
 }

@@ -23,6 +23,7 @@ enum BrowseSection { decks, noteTypes, tags, states }
 class BrowseSidebar extends StatefulWidget {
   const BrowseSidebar({
     super.key,
+    this.basic = false,
     required this.decks,
     required this.noteTypes,
     required this.tags,
@@ -42,6 +43,10 @@ class BrowseSidebar extends StatefulWidget {
   /// The sections whose items are hidden, by [BrowseSection.name].
   final Set<String> collapsed;
   final ValueChanged<BrowseSection> onToggleSection;
+
+  /// The Basic view's sidebar: everything, decks, and tags, without note
+  /// types and card states.
+  final bool basic;
 
   /// The deck and tag trees in order, each item with its depth.
   final List<(Deck, int)> decks;
@@ -102,7 +107,7 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
     );
     final items = <Widget>[
       _Item(
-        label: l10n.browseWholeCollection,
+        label: w.basic ? l10n.browseAllNotes : l10n.browseWholeCollection,
         leading: const _Icon(MemukiIcons.library),
         selected: none,
         onTap: w.onClear,
@@ -120,8 +125,8 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
             selected: w.deckId == deck.id,
             onTap: () => w.onDeck(w.deckId == deck.id ? null : deck.id),
           ),
-      section(BrowseSection.noteTypes, l10n.settingsNoteTypes),
-      if (open(BrowseSection.noteTypes))
+      if (!w.basic) section(BrowseSection.noteTypes, l10n.settingsNoteTypes),
+      if (!w.basic && open(BrowseSection.noteTypes))
         for (final type in w.noteTypes)
           _Item(
             label: type.name,
@@ -144,8 +149,8 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
               onTap: () => w.onTag(w.tagId == tag.id ? null : tag.id),
             ),
       ],
-      section(BrowseSection.states, l10n.browseSectionStates),
-      if (open(BrowseSection.states))
+      if (!w.basic) section(BrowseSection.states, l10n.browseSectionStates),
+      if (!w.basic && open(BrowseSection.states))
         for (final state in CardFilter.values)
           _Item(
             label: cardStateLabel(l10n, state),

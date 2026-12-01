@@ -1027,4 +1027,28 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get browseMode => 'View';
+
+  @override
+  String get browseModeBasic => 'Basic';
+
+  @override
+  String get browseModeAdvanced => 'Advanced';
+
+  @override
+  String get browseSort => 'Sort';
+
+  @override
+  String get browseSortNewest => 'Newest first';
+
+  @override
+  String get browseSortOldest => 'Oldest first';
+
+  @override
+  String get browseSortAlphabetical => 'A to Z';
+
+  @override
+  String get browseAllNotes => 'All notes';
 }

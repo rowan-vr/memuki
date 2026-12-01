@@ -1767,6 +1767,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 card} other{{count} cards}}'**
   String browseCardCount(int count);
+
+  /// Browser: screen reader label of the switch between the Basic and Advanced views.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get browseMode;
+
+  /// Browser view switch: a simple list of notes with decks and tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get browseModeBasic;
+
+  /// Browser view switch: the full table of notes or cards, with every filter and column.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get browseModeAdvanced;
+
+  /// Browser (Basic view): screen reader label of the sort menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get browseSort;
+
+  /// Browser (Basic view): sort order, most recently added notes first.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get browseSortNewest;
+
+  /// Browser (Basic view): sort order, earliest added notes first.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get browseSortOldest;
+
+  /// Browser (Basic view): sort order, alphabetical by each note's first field.
+  ///
+  /// In en, this message translates to:
+  /// **'A to Z'**
+  String get browseSortAlphabetical;
+
+  /// Browser sidebar (Basic view): shows every note in the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'All notes'**
+  String get browseAllNotes;
 }
 
 class _AppLocalizationsDelegate
