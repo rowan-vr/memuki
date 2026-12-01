@@ -63,10 +63,11 @@ class TextInput extends StatelessWidget {
           : const BoxConstraints(minWidth: 38, minHeight: 36),
       suffixIconConstraints: icon == null
           ? null
-          : const BoxConstraints(minHeight: 36, maxHeight: 40),
+          : const BoxConstraints(minHeight: 36, maxHeight: 38),
+      // The height of a segmented control or menu chip beside it.
       contentPadding: icon == null
           ? null
-          : const EdgeInsets.symmetric(vertical: Spacing.sm),
+          : EdgeInsets.symmetric(vertical: context.layout.dense(7)),
       suffixIcon: onClear != null
           ? IconAction(
               icon: MemukiIcons.close,

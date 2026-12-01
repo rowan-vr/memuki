@@ -15,7 +15,55 @@ import '../theme/memuki_type.dart';
 import '../theme/spacing.dart';
 import 'card_state_mark.dart';
 
-enum BrowseColumn {
+/// A column of the table: one of [BrowseColumn], or a [FieldColumn].
+abstract interface class TableColumn {
+  /// Names the column in saved layouts.
+  String get id;
+
+  /// The narrowest default width.
+  double get width;
+
+  /// The part of the table's width the column takes by default when that is
+  /// more than [width], so wide windows do not give all their room to the
+  /// sort field.
+  double get share;
+
+  /// Aligned to the end, as numbers are.
+  bool get end;
+
+  String label(AppLocalizations l10n);
+}
+
+/// A field of the note type the browser is filtered by.
+@immutable
+class FieldColumn implements TableColumn {
+  const FieldColumn(this.field);
+
+  final FieldDefinition field;
+
+  @override
+  String get id => 'field:${field.id.value}';
+
+  @override
+  double get width => 140;
+
+  @override
+  double get share => 0.16;
+
+  @override
+  bool get end => false;
+
+  @override
+  String label(AppLocalizations l10n) => field.name;
+
+  @override
+  bool operator ==(Object other) => other is FieldColumn && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+enum BrowseColumn implements TableColumn {
   /// The first field; takes the width the other columns leave.
   sortField(width: 0, share: 0),
   noteType(width: 150, share: 0.16),
@@ -30,16 +78,17 @@ enum BrowseColumn {
     this.end = false,
   });
 
-  /// The narrowest default width.
+  @override
   final double width;
 
-  /// The part of the table's width the column takes by default when that is
-  /// more than [width], so wide windows do not give all their room to the
-  /// sort field.
+  @override
   final double share;
 
-  /// Aligned to the end, as numbers are.
+  @override
   final bool end;
+
+  @override
+  String get id => name;
 
   static const minWidth = 48.0;
 
@@ -53,6 +102,7 @@ enum BrowseColumn {
   /// Columns hidden until shown from the columns menu.
   static const hiddenForCards = {noteType};
 
+  @override
   String label(AppLocalizations l10n) => switch (this) {
     sortField => l10n.browseColumnSortField,
     noteType => l10n.browseColumnNoteType,
@@ -63,7 +113,8 @@ enum BrowseColumn {
   };
 }
 
-typedef BrowseSort = ({BrowseColumn column, bool ascending});
+/// Sorting by the column with this [TableColumn.id].
+typedef BrowseSort = ({String column, bool ascending});
 
 /// What each row shows in each column, and how it sorts.
 class BrowseCells {
@@ -90,7 +141,9 @@ class BrowseCells {
   CardFilter? state(Object row) =>
       row is BrowsedCard ? cardStateOf(row, now) : null;
 
-  String text(Object row, BrowseColumn column) => switch ((row, column)) {
+  String text(Object row, TableColumn column) => switch ((row, column)) {
+    (final BrowsedNote n, final FieldColumn f) => n.fields[f.field.id] ?? '',
+    (final BrowsedCard c, final FieldColumn f) => c.fields[f.field.id] ?? '',
     (final BrowsedNote n, BrowseColumn.sortField) => _title(n.sortText),
     (final BrowsedCard c, BrowseColumn.sortField) => _title(c.sortText),
     (final BrowsedNote n, BrowseColumn.noteType) =>
@@ -114,7 +167,7 @@ class BrowseCells {
   };
 
   /// Cards waiting for a date sort by it; the others after them, by state.
-  Comparable<Object> _key(Object row, BrowseColumn column) => switch ((
+  Comparable<Object> _key(Object row, TableColumn column) => switch ((
     row,
     column,
   )) {
@@ -127,11 +180,16 @@ class BrowseCells {
     _ => text(row, column).toLowerCase(),
   };
 
-  /// [rows] in the order of [sort]; as they are, newest note first, when
-  /// null.
-  List<Object> sorted(List<Object> rows, BrowseSort? sort) {
-    if (sort == null) return rows;
-    final keyed = [for (final r in rows) (r, _key(r, sort.column))];
+  /// [rows] in the order of [sort], by one of [columns]; as they are, newest
+  /// note first, when null or its column is not there.
+  List<Object> sorted(
+    List<Object> rows,
+    BrowseSort? sort,
+    List<TableColumn> columns,
+  ) {
+    final column = columns.where((c) => c.id == sort?.column).firstOrNull;
+    if (sort == null || column == null) return rows;
+    final keyed = [for (final r in rows) (r, _key(r, column))];
     // List.sort is not stable; the index keeps equal rows in their order.
     final indexed = keyed.indexed.toList()
       ..sort((a, b) {
@@ -170,9 +228,11 @@ class BrowseTable extends StatelessWidget {
   final List<Object> rows;
 
   /// Every column of this kind of row, shown or not.
-  final List<BrowseColumn> columns;
-  final Set<BrowseColumn> hidden;
-  final Map<BrowseColumn, double> widths;
+  final List<TableColumn> columns;
+
+  /// The ids of the columns not shown, and the widths columns were given.
+  final Set<String> hidden;
+  final Map<String, double> widths;
   final BrowseSort? sort;
   final BrowseCells cells;
   final bool Function(int index) isSelected;
@@ -182,12 +242,12 @@ class BrowseTable extends StatelessWidget {
   final int cursor;
   final GlobalKey cursorKey;
   final ValueChanged<int> onTap;
-  final ValueChanged<BrowseColumn> onSort;
+  final ValueChanged<TableColumn> onSort;
 
   /// Called with the width a column is dragged to.
-  final void Function(BrowseColumn column, double width) onResize;
+  final void Function(TableColumn column, double width) onResize;
   final VoidCallback onResized;
-  final ValueChanged<BrowseColumn> onToggleColumn;
+  final ValueChanged<TableColumn> onToggleColumn;
 
   /// Shown in place of the rows when there are none.
   final Widget? empty;
@@ -204,12 +264,12 @@ class BrowseTable extends StatelessWidget {
     final colors = context.colors;
     final shown = [
       for (final c in columns)
-        if (!hidden.contains(c)) c,
+        if (!hidden.contains(c.id)) c,
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        double preferred(BrowseColumn c) =>
-            (widths[c] ??
+        double preferred(TableColumn c) =>
+            (widths[c.id] ??
                     (c.share * constraints.maxWidth).clamp(c.width, 1000.0))
                 .clamp(BrowseColumn.minWidth, 1000.0);
         final fixed = [
@@ -228,7 +288,7 @@ class BrowseTable extends StatelessWidget {
         final scale = total > spare && total > 0
             ? (spare / total).clamp(0.0, 1.0)
             : 1.0;
-        double width(BrowseColumn c) => preferred(c) * scale;
+        double width(TableColumn c) => preferred(c) * scale;
         return _build(context, l10n, colors, shown, width);
       },
     );
@@ -238,13 +298,13 @@ class BrowseTable extends StatelessWidget {
     BuildContext context,
     AppLocalizations l10n,
     MemukiColors colors,
-    List<BrowseColumn> shown,
-    double Function(BrowseColumn) width,
+    List<TableColumn> shown,
+    double Function(TableColumn) width,
   ) {
     /// The columns laid out the same way in the header and every row, so
     /// they line up.
     List<Widget> layout(
-      Widget Function(BrowseColumn) cell, {
+      Widget Function(TableColumn) cell, {
       bool handles = false,
     }) => [
       const SizedBox(width: _start),
@@ -271,7 +331,7 @@ class BrowseTable extends StatelessWidget {
     final header = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border(bottom: BorderSide(color: colors.border)),
+        border: Border.symmetric(horizontal: BorderSide(color: colors.border)),
       ),
       child: Stack(
         children: [
@@ -279,7 +339,7 @@ class BrowseTable extends StatelessWidget {
             children: layout(
               (c) => _HeaderCell(
                 column: c,
-                sort: sort?.column == c ? sort : null,
+                sort: sort?.column == c.id ? sort : null,
                 onTap: () => onSort(c),
               ),
               handles: true,
@@ -338,7 +398,7 @@ class _HeaderCell extends StatelessWidget {
     required this.onTap,
   });
 
-  final BrowseColumn column;
+  final TableColumn column;
   final BrowseSort? sort;
   final VoidCallback onTap;
 
@@ -394,9 +454,9 @@ class _ColumnsMenu extends StatelessWidget {
     required this.onToggle,
   });
 
-  final List<BrowseColumn> columns;
-  final Set<BrowseColumn> hidden;
-  final ValueChanged<BrowseColumn> onToggle;
+  final List<TableColumn> columns;
+  final Set<String> hidden;
+  final ValueChanged<TableColumn> onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -407,7 +467,7 @@ class _ColumnsMenu extends StatelessWidget {
         for (final c in columns)
           MenuItem(
             label: c.label(l10n),
-            selected: !hidden.contains(c),
+            selected: !hidden.contains(c.id),
             onPressed: () => onToggle(c),
           ),
       ],
@@ -477,7 +537,7 @@ class _Cell extends StatelessWidget {
   const _Cell({required this.row, required this.column, required this.cells});
 
   final Object row;
-  final BrowseColumn column;
+  final TableColumn column;
   final BrowseCells cells;
 
   @override

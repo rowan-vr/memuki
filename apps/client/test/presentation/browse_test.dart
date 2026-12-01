@@ -79,7 +79,7 @@ void main() {
     await pump(tester);
     expect(inList('猫'), findsOneWidget);
     expect(inList('犬'), findsOneWidget);
-    expect(find.text('3 results'), findsOneWidget);
+    expect(find.text('3 notes'), findsOneWidget);
 
     await search(tester, '猫');
     expect(inList('猫'), findsOneWidget);
@@ -321,7 +321,7 @@ void main() {
     await search(tester, '文');
     await tester.tap(find.text('Clear'));
     await settle(tester);
-    expect(find.text('3 results'), findsOneWidget);
+    expect(find.text('3 notes'), findsOneWidget);
     expect(find.text('Clear'), findsNothing);
   });
 
@@ -349,5 +349,21 @@ void main() {
     await settle(tester);
     expect(find.text('Note type'), findsWidgets);
     expect(preferences.getString(browseLayoutKey), contains('"notes":[]'));
+  });
+
+  browseTest('shows the fields of the selected note type as columns', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Back'), findsNothing);
+    await tester.tap(find.text('Basic').first);
+    await settle(tester);
+    expect(find.text('Back'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Columns'));
+    await settle(tester);
+    await tester.tap(find.text('Back').last);
+    await settle(tester);
+    expect(find.text('Back'), findsNothing);
   });
 }

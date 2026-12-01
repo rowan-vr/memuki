@@ -916,17 +916,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseUntitled => '(empty)';
 
   @override
-  String browseCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count results',
-      one: '1 result',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get browseWholeCollection => 'Whole collection';
 
   @override
@@ -1016,4 +1005,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browseClearSelection => 'Clear selection';
+
+  @override
+  String browseNoteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseCardCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0';
+  }
 }

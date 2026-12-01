@@ -1204,15 +1204,6 @@
   "@browseUntitled": {
     "description": "Browser: a note whose first field is empty."
   },
-  "browseCount": "{count, plural, =1{1 result} other{{count} results}}",
-  "@browseCount": {
-    "description": "Browser: how many notes or cards match.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "browseWholeCollection": "Whole collection",
   "@browseWholeCollection": {
     "description": "Browser sidebar: shows everything, clearing the filters."
@@ -1330,5 +1321,23 @@
   "browseClearSelection": "Clear selection",
   "@browseClearSelection": {
     "description": "Browser: deselects every selected row."
+  },
+  "browseNoteCount": "{count, plural, =1{1 note} other{{count} notes}}",
+  "@browseNoteCount": {
+    "description": "Browser toolbar: how many notes match, in notes mode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseCardCount": "{count, plural, =1{1 card} other{{count} cards}}",
+  "@browseCardCount": {
+    "description": "Browser toolbar: how many cards match, in cards mode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -19,6 +19,7 @@ import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
 import '../components/menu.dart';
+import '../components/pressable.dart';
 import '../components/resize_handle.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
@@ -29,6 +30,7 @@ import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
 import '../theme/memuki_colors.dart';
+import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'browse_sidebar.dart';
 import 'browse_table.dart';
@@ -115,11 +117,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   NoteId? _editing;
 
   double _sidebarWidth = _sidebarDefault;
-  final _widths = <BrowseColumn, double>{};
-  final _hidden = <bool, Set<BrowseColumn>>{
+
+  /// Column widths and the built-in columns hidden in each mode, by id.
+  final _widths = <String, double>{};
+  final _hidden = <bool, Set<String>>{
     false: {},
-    true: {...BrowseColumn.hiddenForCards},
+    true: {for (final c in BrowseColumn.hiddenForCards) c.id},
   };
+
+  /// Field columns shown or hidden from the columns menu; the others follow
+  /// [_fieldShownByDefault].
+  final _fieldShown = <String, bool>{};
   final _sort = <bool, BrowseSort?>{false: null, true: null};
 
   /// The rows last loaded, kept while a changed query loads, and them sorted.
@@ -157,26 +165,29 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (saved == null) return;
     try {
       final json = jsonDecode(saved) as Map<String, dynamic>;
-      BrowseColumn? column(Object? name) =>
-          BrowseColumn.values.where((c) => c.name == name).firstOrNull;
-      BrowseSort? sort(Object? value) => switch (value) {
-        {'column': final String name, 'ascending': final bool ascending}
-            when column(name) != null =>
-          (column: column(name)!, ascending: ascending),
-        _ => null,
-      };
       _sidebarWidth = ((json['sidebar'] as num?)?.toDouble() ?? _sidebarDefault)
           .clamp(_sidebarMin, _sidebarMax);
       for (final MapEntry(:key, :value)
           in (json['widths'] as Map<String, dynamic>? ?? {}).entries) {
-        if (column(key) case final c?) _widths[c] = (value as num).toDouble();
+        _widths[key] = (value as num).toDouble();
+      }
+      for (final MapEntry(:key, :value)
+          in (json['fields'] as Map<String, dynamic>? ?? {}).entries) {
+        _fieldShown[key] = value as bool;
       }
       final hidden = json['hidden'] as Map<String, dynamic>? ?? {};
+      final sorts = json['sort'] as Map<String, dynamic>? ?? {};
       for (final (cards, name) in [(false, 'notes'), (true, 'cards')]) {
-        if (hidden[name] case final List<dynamic> names) {
-          _hidden[cards] = {for (final n in names) ?column(n)};
+        if (hidden[name] case final List<dynamic> ids) {
+          _hidden[cards] = {for (final id in ids) id as String};
         }
-        _sort[cards] = sort((json['sort'] as Map<String, dynamic>?)?[name]);
+        _sort[cards] = switch (sorts[name]) {
+          {'column': final String id, 'ascending': final bool ascending} => (
+            column: id,
+            ascending: ascending,
+          ),
+          _ => null,
+        };
       }
     } on Object {
       // A layout saved by another version, or damaged: start from the
@@ -185,9 +196,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   }
 
   void _saveLayout() {
-    Map<String, Object?> sort(BrowseSort? s) => {
-      'column': s?.column.name,
-      'ascending': s?.ascending,
+    Map<String, Object?> sort(BrowseSort s) => {
+      'column': s.column,
+      'ascending': s.ascending,
     };
     unawaited(
       ref
@@ -196,13 +207,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             browseLayoutKey,
             jsonEncode({
               'sidebar': _sidebarWidth,
-              'widths': {
-                for (final MapEntry(:key, :value) in _widths.entries)
-                  key.name: value,
-              },
+              'widths': _widths,
+              'fields': _fieldShown,
               'hidden': {
-                'notes': [for (final c in _hidden[false]!) c.name],
-                'cards': [for (final c in _hidden[true]!) c.name],
+                'notes': [..._hidden[false]!],
+                'cards': [..._hidden[true]!],
               },
               'sort': {
                 if (_sort[false] case final s?) 'notes': sort(s),
@@ -213,17 +222,47 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     );
   }
 
+  /// The selected note type's fields after the first, which is the sort
+  /// field, as columns; none without a note type filter.
+  List<FieldColumn> _fieldColumns(List<NoteType> types) => [
+    for (final field
+        in types
+                .where((t) => t.id == _noteTypeId)
+                .firstOrNull
+                ?.fields
+                .skip(1) ??
+            const <FieldDefinition>[])
+      FieldColumn(field),
+  ];
+
+  /// The first two field columns are shown until changed in the menu.
+  bool _fieldShownByDefault(List<FieldColumn> fields, FieldColumn column) =>
+      _fieldShown[column.id] ?? fields.indexOf(column) < 2;
+
+  void _toggleColumn(TableColumn column, List<FieldColumn> fields) {
+    setState(() {
+      if (column is FieldColumn) {
+        _fieldShown[column.id] = !_fieldShownByDefault(fields, column);
+      } else {
+        final hidden = _hidden[_cards]!;
+        if (!hidden.remove(column.id)) hidden.add(column.id);
+      }
+    });
+    _saveLayout();
+  }
+
   /// Sorts by [column], then the other way, then back to newest first.
-  void _sortBy(BrowseColumn column) {
+  void _sortBy(TableColumn column) {
     final current = _sort[_cards];
+    final id = column.id;
     setState(() {
       _sort[_cards] = switch (current) {
-        (column: final c, ascending: true) when c == column => (
-          column: column,
+        (column: final c, ascending: true) when c == id => (
+          column: id,
           ascending: false,
         ),
-        (column: final c, ascending: false) when c == column => null,
-        _ => (column: column, ascending: true),
+        (column: final c, ascending: false) when c == id => null,
+        _ => (column: id, ascending: true),
       };
     });
     _saveLayout();
@@ -419,6 +458,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       deckNames: {for (final (d, _) in deckTree) d.id: d.name},
       now: DateTime.now(),
     );
+    final fields = _fieldColumns(types);
+    final columns = <TableColumn>[
+      BrowseColumn.sortField,
+      ...fields,
+      ...(_cards ? BrowseColumn.forCards : BrowseColumn.forNotes).skip(1),
+    ];
+    final hidden = {
+      ..._hidden[_cards]!,
+      for (final f in fields)
+        if (!_fieldShownByDefault(fields, f)) f.id,
+    };
     final source = loaded ?? _loaded;
     final sort = _sort[_cards];
     // Sorted again only when the rows or the order change, not for every
@@ -426,7 +476,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (!identical(source, _loaded) || sort != _rowsSortedBy) {
       _loaded = source;
       _rowsSortedBy = sort;
-      _rows = cells.sorted(source, sort);
+      _rows = cells.sorted(source, sort, columns);
       _rowsByKey = {for (final r in _rows) _keyOf(r): r};
     }
 
@@ -452,123 +502,152 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             null => null,
           };
 
-    return Screen(
-      title: l10n.navBrowse,
-      body: CallbackShortcuts(
-        bindings: {
-          SingleActivator(
-            LogicalKeyboardKey.keyF,
-            control: !_apple,
-            meta: _apple,
-          ): _searchFocus.requestFocus,
-          SingleActivator(
-            LogicalKeyboardKey.keyA,
-            control: !_apple,
-            meta: _apple,
-          ): _selectAll,
-          const SingleActivator(LogicalKeyboardKey.escape): _escape,
-          const SingleActivator(LogicalKeyboardKey.enter): () =>
-              _enter(beside: beside),
-          // Text fields handle these keys themselves, so they only arrive
-          // from outside them.
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-              _move(1, extend: false),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-              _move(-1, extend: false),
-          const SingleActivator(
-            LogicalKeyboardKey.arrowDown,
-            shift: true,
-          ): () =>
-              _move(1, extend: true),
-          const SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): () =>
-              _move(-1, extend: true),
-        },
-        child: Focus(
-          focusNode: _tableFocus,
-          autofocus: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (sidebar) ...[
-                SizedBox(
-                  width: _sidebarWidth,
-                  child: BrowseSidebar(
-                    decks: deckTree,
-                    noteTypes: types,
-                    tags: tagTree,
-                    deckId: _deckId,
-                    noteTypeId: _noteTypeId,
-                    tagId: _tagId,
-                    cardFilter: _cardFilter,
-                    onDeck: (id) => setState(() => _deckId = id),
-                    onNoteType: (id) => setState(() => _noteTypeId = id),
-                    onTag: (id) => setState(() => _tagId = id),
-                    onCardFilter: (f) => setState(() => _cardFilter = f),
-                    onClear: () => setState(() {
-                      _deckId = null;
-                      _noteTypeId = null;
-                      _tagId = null;
-                      _cardFilter = null;
-                    }),
-                  ),
-                ),
-                ResizeHandle(
-                  semanticLabel: l10n.browseResizeSidebar,
-                  onResize: (dx) => setState(
-                    () => _sidebarWidth = (_sidebarWidth + dx).clamp(
-                      _sidebarMin,
-                      _sidebarMax,
-                    ),
-                  ),
-                  onResized: _saveLayout,
-                ),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _toolbar(context, deckTree, types, tagTree, loaded),
-                    Expanded(
-                      child: BrowseTable(
-                        rows: _rows,
-                        columns: _cards
-                            ? BrowseColumn.forCards
-                            : BrowseColumn.forNotes,
-                        hidden: _hidden[_cards]!,
-                        widths: _widths,
-                        sort: sort,
-                        cells: cells,
-                        isSelected: (i) =>
-                            _selection.contains(_keyOf(_rows[i])),
-                        cursor: _rows.indexWhere((r) => _keyOf(r) == _cursor),
-                        cursorKey: _cursorRowKey,
-                        onTap: (i) => _tap(i, beside: beside),
-                        onSort: _sortBy,
-                        onResize: (column, width) => setState(
-                          () => _widths[column] = width.clamp(
-                            BrowseColumn.minWidth,
-                            600,
+    // A workspace rather than a page: no app bar across the top. The title
+    // and back button head the sidebar, or the toolbar without one.
+    return Scaffold(
+      backgroundColor: context.colors.background,
+      body: SafeArea(
+        bottom: false,
+        child: CallbackShortcuts(
+          bindings: {
+            SingleActivator(
+              LogicalKeyboardKey.keyF,
+              control: !_apple,
+              meta: _apple,
+            ): _searchFocus.requestFocus,
+            SingleActivator(
+              LogicalKeyboardKey.keyA,
+              control: !_apple,
+              meta: _apple,
+            ): _selectAll,
+            const SingleActivator(LogicalKeyboardKey.escape): _escape,
+            const SingleActivator(LogicalKeyboardKey.enter): () =>
+                _enter(beside: beside),
+            // Text fields handle these keys themselves, so they only arrive
+            // from outside them.
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                _move(1, extend: false),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                _move(-1, extend: false),
+            const SingleActivator(
+              LogicalKeyboardKey.arrowDown,
+              shift: true,
+            ): () =>
+                _move(1, extend: true),
+            const SingleActivator(
+              LogicalKeyboardKey.arrowUp,
+              shift: true,
+            ): () =>
+                _move(-1, extend: true),
+          },
+          child: Focus(
+            focusNode: _tableFocus,
+            autofocus: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (sidebar) ...[
+                  SizedBox(
+                    width: _sidebarWidth,
+                    child: ColoredBox(
+                      color: context.colors.surface,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              Spacing.sm,
+                              _barTop,
+                              Spacing.sm,
+                              0,
+                            ),
+                            child: _TitleBar(),
                           ),
-                        ),
-                        onResized: _saveLayout,
-                        onToggleColumn: (column) {
-                          setState(() {
-                            final hidden = _hidden[_cards]!;
-                            if (!hidden.remove(column)) hidden.add(column);
-                          });
-                          _saveLayout();
-                        },
-                        empty: loaded == null ? null : _empty(context),
+                          Expanded(
+                            child: BrowseSidebar(
+                              decks: deckTree,
+                              noteTypes: types,
+                              tags: tagTree,
+                              deckId: _deckId,
+                              noteTypeId: _noteTypeId,
+                              tagId: _tagId,
+                              cardFilter: _cardFilter,
+                              onDeck: (id) => setState(() => _deckId = id),
+                              onNoteType: (id) =>
+                                  setState(() => _noteTypeId = id),
+                              onTag: (id) => setState(() => _tagId = id),
+                              onCardFilter: (f) =>
+                                  setState(() => _cardFilter = f),
+                              onClear: () => setState(() {
+                                _deckId = null;
+                                _noteTypeId = null;
+                                _tagId = null;
+                                _cardFilter = null;
+                              }),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                  ResizeHandle(
+                    semanticLabel: l10n.browseResizeSidebar,
+                    onResize: (dx) => setState(
+                      () => _sidebarWidth = (_sidebarWidth + dx).clamp(
+                        _sidebarMin,
+                        _sidebarMax,
+                      ),
+                    ),
+                    onResized: _saveLayout,
+                  ),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _toolbar(
+                        context,
+                        deckTree,
+                        types,
+                        tagTree,
+                        loaded,
+                        title: !sidebar,
+                      ),
+                      Expanded(
+                        child: BrowseTable(
+                          rows: _rows,
+                          columns: columns,
+                          hidden: hidden,
+                          widths: _widths,
+                          sort: sort,
+                          cells: cells,
+                          isSelected: (i) =>
+                              _selection.contains(_keyOf(_rows[i])),
+                          cursor: _rows.indexWhere((r) => _keyOf(r) == _cursor),
+                          cursorKey: _cursorRowKey,
+                          onTap: (i) => _tap(i, beside: beside),
+                          onSort: _sortBy,
+                          onResize: (column, width) => setState(
+                            () => _widths[column.id] = width.clamp(
+                              BrowseColumn.minWidth,
+                              600,
+                            ),
+                          ),
+                          onResized: _saveLayout,
+                          onToggleColumn: (column) =>
+                              _toggleColumn(column, fields),
+                          empty: loaded == null ? null : _empty(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (panel != null) ...[
-                VerticalDivider(width: 1, color: context.colors.border),
-                SizedBox(width: _editorWidth, child: panel),
+                if (panel != null) ...[
+                  VerticalDivider(width: 1, color: context.colors.border),
+                  SizedBox(width: _editorWidth, child: panel),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -580,33 +659,41 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     List<(Deck, int)> decks,
     List<NoteType> types,
     List<(Tag, int)> tags,
-    List<Object>? loaded,
-  ) {
+    List<Object>? loaded, {
+    required bool title,
+  }) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     ToneColors? active(Object? filter) => filter == null ? null : colors.accent;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Spacing.md,
-        Spacing.md - 4,
+        _barTop,
         Spacing.md,
-        Spacing.md - 4,
+        Spacing.sm + 2,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(
-                child: TextInput(
-                  controller: _search,
-                  label: l10n.browseSearch,
-                  icon: MemukiIcons.search,
-                  focusNode: _searchFocus,
-                  onChanged: _typed,
-                  onClear: _search.text.isEmpty ? null : _clearSearch,
-                  clearLabel: l10n.browseClearSearch,
-                  shortcut: _apple ? '⌘F' : 'Ctrl+F',
+              if (title) ...[
+                const _TitleBar(),
+                const SizedBox(width: Spacing.md),
+              ],
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: TextInput(
+                    controller: _search,
+                    label: l10n.browseSearch,
+                    icon: MemukiIcons.search,
+                    focusNode: _searchFocus,
+                    onChanged: _typed,
+                    onClear: _search.text.isEmpty ? null : _clearSearch,
+                    clearLabel: l10n.browseClearSearch,
+                    shortcut: _apple ? '⌘F' : 'Ctrl+F',
+                  ),
                 ),
               ),
               const SizedBox(width: Spacing.md - 4),
@@ -631,95 +718,94 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   }),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: Spacing.sm + 2),
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: Spacing.sm,
-                  runSpacing: Spacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    MenuChip<DeckId?>(
-                      semanticLabel: l10n.browseDeck,
-                      tone: active(_deckId),
-                      choices: [
-                        Choice(null, l10n.browseAllDecks),
-                        for (final (deck, depth) in decks)
-                          Choice(
-                            deck.id,
-                            '${'    ' * depth}${deck.name}',
-                            shortLabel: deck.name,
-                          ),
-                      ],
-                      selected: _deckId,
-                      onSelected: (id) => setState(() => _deckId = id),
-                    ),
-                    MenuChip<NoteTypeId?>(
-                      semanticLabel: l10n.browseNoteType,
-                      tone: active(_noteTypeId),
-                      choices: [
-                        Choice(null, l10n.browseAllNoteTypes),
-                        for (final type in types) Choice(type.id, type.name),
-                      ],
-                      selected: _noteTypeId,
-                      onSelected: (id) => setState(() => _noteTypeId = id),
-                    ),
-                    if (tags.isNotEmpty)
-                      MenuChip<TagId?>(
-                        semanticLabel: l10n.browseTag,
-                        tone: active(_tagId),
-                        choices: [
-                          Choice(null, l10n.browseAllTags),
-                          for (final (tag, depth) in tags)
-                            Choice(
-                              tag.id,
-                              '${'    ' * depth}${tag.name}',
-                              shortLabel: tag.name,
-                            ),
-                        ],
-                        selected: _tagId,
-                        onSelected: (id) => setState(() => _tagId = id),
-                      ),
-                    MenuChip<CardFilter?>(
-                      semanticLabel: l10n.browseCardState,
-                      tone: active(_cardFilter),
-                      choices: [
-                        Choice(null, l10n.browseAnyState),
-                        for (final state in CardFilter.values)
-                          Choice(
-                            state,
-                            cardStateLabel(l10n, state),
-                            shortLabel: cardStateLabel(l10n, state),
-                          ),
-                      ],
-                      selected: _cardFilter,
-                      onSelected: (f) => setState(() => _cardFilter = f),
-                    ),
-                    if (_filtered)
-                      QuietButton(
-                        label: l10n.browseClearAll,
-                        icon: MemukiIcons.close,
-                        onPressed: _clearFilters,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Spacing.sm),
+              const Spacer(),
+              const SizedBox(width: Spacing.md),
               // Announced when it changes, so a search is heard to have done
               // something.
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  loaded == null ? '' : l10n.browseCount(_rows.length),
-                  style: context.type.caption.copyWith(
+                  loaded == null
+                      ? ''
+                      : _cards
+                      ? l10n.browseCardCount(_rows.length)
+                      : l10n.browseNoteCount(_rows.length),
+                  style: context.type.row.copyWith(
                     color: colors.textMuted,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: Spacing.sm + 2),
+          Wrap(
+            spacing: Spacing.sm,
+            runSpacing: Spacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MenuChip<DeckId?>(
+                semanticLabel: l10n.browseDeck,
+                tone: active(_deckId),
+                choices: [
+                  Choice(null, l10n.browseAllDecks),
+                  for (final (deck, depth) in decks)
+                    Choice(
+                      deck.id,
+                      '${'    ' * depth}${deck.name}',
+                      shortLabel: deck.name,
+                    ),
+                ],
+                selected: _deckId,
+                onSelected: (id) => setState(() => _deckId = id),
+              ),
+              MenuChip<NoteTypeId?>(
+                semanticLabel: l10n.browseNoteType,
+                tone: active(_noteTypeId),
+                choices: [
+                  Choice(null, l10n.browseAllNoteTypes),
+                  for (final type in types) Choice(type.id, type.name),
+                ],
+                selected: _noteTypeId,
+                onSelected: (id) => setState(() => _noteTypeId = id),
+              ),
+              if (tags.isNotEmpty)
+                MenuChip<TagId?>(
+                  semanticLabel: l10n.browseTag,
+                  tone: active(_tagId),
+                  choices: [
+                    Choice(null, l10n.browseAllTags),
+                    for (final (tag, depth) in tags)
+                      Choice(
+                        tag.id,
+                        '${'    ' * depth}${tag.name}',
+                        shortLabel: tag.name,
+                      ),
+                  ],
+                  selected: _tagId,
+                  onSelected: (id) => setState(() => _tagId = id),
+                ),
+              MenuChip<CardFilter?>(
+                semanticLabel: l10n.browseCardState,
+                tone: active(_cardFilter),
+                choices: [
+                  Choice(null, l10n.browseAnyState),
+                  for (final state in CardFilter.values)
+                    Choice(
+                      state,
+                      cardStateLabel(l10n, state),
+                      shortLabel: cardStateLabel(l10n, state),
+                    ),
+                ],
+                selected: _cardFilter,
+                onSelected: (f) => setState(() => _cardFilter = f),
+              ),
+              if (_filtered)
+                QuietButton(
+                  label: l10n.browseClearAll,
+                  icon: MemukiIcons.close,
+                  onPressed: _clearFilters,
+                ),
             ],
           ),
         ],
@@ -751,6 +837,63 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               label: l10n.browseClearFilters,
               onPressed: _clearFilters,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the first line of the sidebar and toolbar starts, so it lines up
+/// with the header of the editor beside them.
+const _barTop = Spacing.sm;
+
+/// The browser's title, after a back button when there is somewhere to go
+/// back to. Compact, as a desktop window's header is.
+class _TitleBar extends StatelessWidget {
+  const _TitleBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final canGoBack = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final radius = BorderRadius.circular(Radii.xs);
+    return SizedBox(
+      height: 40,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canGoBack) ...[
+            Pressable(
+              onPressed: () => Navigator.of(context).maybePop(),
+              semanticLabel: MaterialLocalizations.of(context)
+                  .backButtonTooltip,
+              borderRadius: radius,
+              builder: (context, state) => Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: state.pressed
+                      ? colors.border
+                      : state.hovered
+                      ? colors.surfaceSunken
+                      : null,
+                  borderRadius: radius,
+                ),
+                child: Icon(
+                  MemukiIcons.back,
+                  size: 18,
+                  color: state.hovered ? colors.text : colors.textMuted,
+                ),
+              ),
+            ),
+            const SizedBox(width: Spacing.xs),
+          ] else
+            const SizedBox(width: Spacing.xs),
+          Semantics(
+            header: true,
+            child: Text(l10n.navBrowse, style: context.type.bodyStrong),
+          ),
         ],
       ),
     );

@@ -1624,12 +1624,6 @@ abstract class AppLocalizations {
   /// **'(empty)'**
   String get browseUntitled;
 
-  /// Browser: how many notes or cards match.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 result} other{{count} results}}'**
-  String browseCount(int count);
-
   /// Browser sidebar: shows everything, clearing the filters.
   ///
   /// In en, this message translates to:
@@ -1761,6 +1755,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear selection'**
   String get browseClearSelection;
+
+  /// Browser toolbar: how many notes match, in notes mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note} other{{count} notes}}'**
+  String browseNoteCount(int count);
+
+  /// Browser toolbar: how many cards match, in cards mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card} other{{count} cards}}'**
+  String browseCardCount(int count);
 }
 
 class _AppLocalizationsDelegate

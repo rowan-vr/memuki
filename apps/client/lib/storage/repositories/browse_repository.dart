@@ -24,19 +24,24 @@ typedef BrowseQuery = ({
 });
 
 /// A note in the browser. [sortText] is the plain text of its first field.
+/// [fields] has the plain text of every field, only when the query is
+/// filtered by note type, so they can be shown as columns.
 typedef BrowsedNote = ({
   NoteId id,
   NoteTypeId noteTypeId,
   String sortText,
   int cardCount,
+  Map<FieldDefinitionId, String> fields,
 });
 
-/// A card in the browser, with its note's [sortText].
+/// A card in the browser, with its note's [sortText] and, as for
+/// [BrowsedNote], [fields].
 typedef BrowsedCard = ({
   StudyCard card,
   StudyCardState state,
   DateTime? due,
   String sortText,
+  Map<FieldDefinitionId, String> fields,
 });
 
 /// Searches notes and cards for the browser. Newest notes come first, and a
@@ -85,6 +90,7 @@ class BrowseRepository {
           readsFrom: _readsFrom,
         )
         .get();
+    final fields = await _fields(query, noteWhere, variables);
     return [
       for (final r in rows)
         (
@@ -92,6 +98,7 @@ class BrowseRepository {
           noteTypeId: noteTypeIdConverter.fromSql(r.read('note_type_id')),
           sortText: r.read<String?>('sort_text') ?? '',
           cardCount: r.read<int>('card_count'),
+          fields: fields[noteIdConverter.fromSql(r.read('id'))] ?? const {},
         ),
     ];
   }
@@ -111,6 +118,7 @@ class BrowseRepository {
           readsFrom: _readsFrom,
         )
         .get();
+    final fields = await _fields(query, noteWhere, variables);
     DateTime? time(QueryRow r, String column) => switch (r.read<int?>(column)) {
       final millis? => const UtcMillisConverter().fromSql(millis),
       null => null,
@@ -134,8 +142,37 @@ class BrowseRepository {
           },
           due: time(r, 'due'),
           sortText: r.read<String?>('sort_text') ?? '',
+          fields:
+              fields[noteIdConverter.fromSql(r.read('note_id'))] ?? const {},
         ),
     ];
+  }
+
+  /// The plain text of each live field of the notes matching [noteWhere],
+  /// when [query] is filtered by note type; otherwise none.
+  Future<Map<NoteId, Map<FieldDefinitionId, String>>> _fields(
+    BrowseQuery query,
+    String noteWhere,
+    List<Variable> variables,
+  ) async {
+    if (query.noteTypeId == null) return const {};
+    final rows = await _db
+        .customSelect(
+          'SELECT f.note_id, f.field_id, ns.plain_text FROM note_fields f '
+          'JOIN note_search ns ON ns.rowid = f.rowid '
+          'WHERE f.deleted = 0 AND f.note_id IN '
+          '(SELECT n.id FROM notes n WHERE $noteWhere)',
+          variables: variables,
+          readsFrom: _readsFrom,
+        )
+        .get();
+    final out = <NoteId, Map<FieldDefinitionId, String>>{};
+    for (final r in rows) {
+      (out[noteIdConverter.fromSql(r.read('note_id'))] ??=
+          {})[fieldDefinitionIdConverter.fromSql(r.read('field_id'))] = r
+          .read<String>('plain_text');
+    }
+    return out;
   }
 
   Set<ResultSetImplementation<Object?, Object?>> get _readsFrom => {
