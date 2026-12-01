@@ -14,6 +14,7 @@ class TextInput extends StatelessWidget {
     this.focusNode,
     this.onChanged,
     this.onSubmitted,
+    this.icon,
   });
 
   final TextEditingController controller;
@@ -24,6 +25,10 @@ class TextInput extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
+  /// Shown at the start. With an icon, [label] is shown inside the empty
+  /// field instead of above it, for a compact field such as a search box.
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
@@ -32,8 +37,11 @@ class TextInput extends StatelessWidget {
     onSubmitted: onSubmitted,
     style: context.type.body,
     decoration: InputDecoration(
-      labelText: label,
-      hintText: hint,
+      labelText: icon == null ? label : null,
+      hintText: icon == null ? hint : label,
+      prefixIcon: icon == null
+          ? null
+          : Icon(icon, size: 18, color: context.colors.textMuted),
       errorText: error,
       isDense: true,
       filled: true,

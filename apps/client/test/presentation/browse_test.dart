@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memuki/presentation/browse/browse_screen.dart';
+import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/screen.dart';
 import 'package:memuki/presentation/components/text_input.dart';
 import 'package:memuki/presentation/content/field_editor.dart';
@@ -30,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Seeds notes 猫 and 犬 and opens the browser in a window of [size].
+  /// Seeds notes 猫 and 犬, and 文法 in deck Grammar, and opens the browser in a window of [size].
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1280, 800),
@@ -39,6 +40,8 @@ void main() {
       final japanese = await repos.seedCollection();
       await japanese.addNote('猫');
       await japanese.addNote('犬');
+      final grammar = await japanese.addDeck('Grammar');
+      await japanese.addNote('文法', deckId: grammar.id);
     });
     await tester.pumpApp(size: size, database: db);
     GoRouter.of(tester.element(find.byType(Screen).first)).go('/browse');
@@ -59,7 +62,7 @@ void main() {
     await pump(tester);
     expect(inList('猫'), findsOneWidget);
     expect(inList('犬'), findsOneWidget);
-    expect(find.text('2 results'), findsOneWidget);
+    expect(find.text('3 results'), findsOneWidget);
 
     await tester.enterText(find.byType(TextInput), '猫');
     await settle(tester);
@@ -78,20 +81,45 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.text('Cards'));
+    await tester.tap(find.text('Cards').first);
     await settle(tester);
-    expect(find.text('Card 1 · Vocab · New'), findsNWidgets(2));
+    expect(find.text('Card 1'), findsNWidgets(3));
+    expect(inList('Grammar'), findsNWidgets(2));
   });
 
   browseTest('edits the selected note beside the list on wide windows', (
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Select a note to edit it.'), findsOneWidget);
+    expect(find.byType(NoteEditorScreen), findsNothing);
     await tester.tap(inList('猫'));
     await settle(tester);
     expect(find.byType(NoteEditorScreen), findsOneWidget);
     expect(find.byType(BrowseScreen), findsOneWidget);
+  });
+
+  browseTest('filters from the sidebar, and clears on a second tap', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('Grammar'));
+    await settle(tester);
+    expect(inList('文法'), findsOneWidget);
+    expect(inList('猫'), findsNothing);
+
+    await tester.tap(find.text('Grammar'));
+    await settle(tester);
+    expect(inList('猫'), findsOneWidget);
+  });
+
+  browseTest('opens over the whole window from the navigation', (tester) async {
+    await tester.pumpApp(database: db);
+    await tester.tap(find.text('Browse'));
+    await settle(tester);
+    expect(find.byType(BrowseScreen), findsOneWidget);
+    await tester.tap(find.byIcon(MemukiIcons.back));
+    await settle(tester);
+    expect(find.byType(BrowseScreen), findsNothing);
   });
 
   browseTest('asks before switching away from unsaved edits', (tester) async {

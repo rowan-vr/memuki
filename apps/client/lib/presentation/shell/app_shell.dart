@@ -7,6 +7,7 @@ import '../components/animations.dart';
 import '../components/icons.dart';
 import '../components/navigation.dart';
 import '../developer/developer_tools_provider.dart';
+import '../routing/router.dart';
 import '../theme/breakpoints.dart';
 
 /// The app frame around the top-level destinations.
@@ -15,8 +16,15 @@ import '../theme/breakpoints.dart';
 /// medium windows, and an extended rail with the app's name on expanded
 /// windows.
 ///
+/// Browse opens the browser over the whole window instead of switching
+/// branch.
+///
 /// The Developer destination is shown only when developer tools are
 /// available. Its label is not localized.
+/// The position of the Browse destination, which opens a page outside the
+/// shell.
+const _browseIndex = 2;
+
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -33,7 +41,10 @@ class AppShell extends ConsumerWidget {
       if (ref.watch(developerToolsProvider))
         const NavDestination(icon: MemukiIcons.developer, label: 'Developer'),
     ];
-    final selected = navigationShell.currentIndex;
+    final current = navigationShell.currentIndex;
+    // Browse is a page of its own rather than a branch, so destinations after
+    // it are one past their branch.
+    final selected = current < _browseIndex ? current : current + 1;
     final page = SwitchTransition(value: selected, child: navigationShell);
 
     final windowSize = WindowSize.of(context);
@@ -43,7 +54,7 @@ class AppShell extends ConsumerWidget {
         bottomNavigationBar: NavBar(
           destinations: destinations,
           selectedIndex: selected,
-          onSelected: _goBranch,
+          onSelected: (index) => _select(context, index),
         ),
       );
     }
@@ -54,7 +65,7 @@ class AppShell extends ConsumerWidget {
           NavRail(
             destinations: destinations,
             selectedIndex: selected,
-            onSelected: _goBranch,
+            onSelected: (index) => _select(context, index),
             extended: windowSize == WindowSize.expanded,
             title: l10n.appTitle,
           ),
@@ -62,6 +73,14 @@ class AppShell extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  void _select(BuildContext context, int index) {
+    if (index == _browseIndex) {
+      const BrowseRoute().push<void>(context);
+    } else {
+      _goBranch(index < _browseIndex ? index : index - 1);
+    }
   }
 
   /// Switches branch. Selecting the current destination again returns to the

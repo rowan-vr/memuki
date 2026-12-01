@@ -48,14 +48,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     TypedStatefulShellBranch<DecksBranchData>(
       routes: [TypedGoRoute<DecksRoute>(path: '/decks')],
     ),
-    TypedStatefulShellBranch<BrowseBranchData>(
-      routes: [
-        TypedGoRoute<BrowseRoute>(
-          path: '/browse',
-          routes: [TypedGoRoute<BrowseNoteRoute>(path: 'notes/:id')],
-        ),
-      ],
-    ),
     TypedStatefulShellBranch<SettingsBranchData>(
       routes: [
         TypedGoRoute<SettingsRoute>(
@@ -103,10 +95,6 @@ class DecksBranchData extends StatefulShellBranchData {
   const DecksBranchData();
 }
 
-class BrowseBranchData extends StatefulShellBranchData {
-  const BrowseBranchData();
-}
-
 class SettingsBranchData extends StatefulShellBranchData {
   const SettingsBranchData();
 }
@@ -132,7 +120,12 @@ class DecksRoute extends GoRouteData with $DecksRoute {
       const DecksScreen();
 }
 
-/// The note and card browser.
+/// The note and card browser. Outside the shell, so the whole window is
+/// left for its sidebar, table, and editor.
+@TypedGoRoute<BrowseRoute>(
+  path: '/browse',
+  routes: [TypedGoRoute<BrowseNoteRoute>(path: 'notes/:id')],
+)
 class BrowseRoute extends GoRouteData with $BrowseRoute {
   const BrowseRoute();
 
@@ -141,7 +134,8 @@ class BrowseRoute extends GoRouteData with $BrowseRoute {
       const BrowseScreen();
 }
 
-/// The note editor opened from the browser on a narrow window.
+/// The note editor opened from the browser when there is no room beside the
+/// table.
 class BrowseNoteRoute extends GoRouteData with $BrowseNoteRoute {
   const BrowseNoteRoute({required this.id});
 

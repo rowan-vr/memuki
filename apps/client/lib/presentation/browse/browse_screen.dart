@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../domain/collection.dart';
 import '../../domain/ids.dart';
 import '../../domain/note.dart';
 import '../../domain/note_type.dart';
@@ -11,8 +12,9 @@ import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../../storage/repositories/browse_repository.dart';
 import '../components/dialogs.dart';
+import '../components/icons.dart';
 import '../components/menu.dart';
-import '../components/rows.dart';
+import '../components/pressable.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
@@ -20,6 +22,8 @@ import '../note_types/note_types_screen.dart';
 import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
+import '../theme/breakpoints.dart';
+import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
@@ -37,12 +41,16 @@ final tagsProvider = StreamProvider.family<List<Tag>, CollectionId>(
   (ref, collection) => ref.watch(tagRepositoryProvider).watchTags(collection),
 );
 
-/// From this width, the selected note is edited beside the list.
-const _sideBySideWidth = 960.0;
-const _listWidth = 440.0;
+const _sidebarWidth = 240.0;
+const _editorWidth = 560.0;
+
+/// From this width, the selected note is edited beside the table.
+const _editorBesideWidth = 1200.0;
 
 /// Searches the notes or cards of the active collection by the text of their
-/// fields, filtered by deck, note type, tag, and card state.
+/// fields, filtered by deck, note type, tag, and card state. Covers the whole
+/// window: on wide windows the filters are a sidebar, on narrow ones chips
+/// above the table.
 class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({super.key});
 
@@ -72,7 +80,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   Future<void> _open(NoteId id, {required bool beside}) async {
     if (!beside) {
-      BrowseNoteRoute(id: id.value).go(context);
+      await BrowseNoteRoute(id: id.value).push<void>(context);
       return;
     }
     if (id == _selected) return;
@@ -94,54 +102,187 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final collection = ref.watch(activeCollectionProvider(l10n)).value;
-    return Screen(
-      title: l10n.navBrowse,
-      body: collection == null
-          ? const SizedBox.shrink()
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final beside = constraints.maxWidth >= _sideBySideWidth;
-                final list = _list(context, collection, beside: beside);
-                if (!beside) return list;
-                final selected = _selected;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: _listWidth, child: list),
-                    VerticalDivider(width: 1, color: context.colors.border),
-                    Expanded(
-                      child: selected == null
-                          ? Center(
-                              child: Text(
-                                l10n.browseSelect,
-                                style: context.type.body.copyWith(
-                                  color: context.colors.textMuted,
-                                ),
-                              ),
-                            )
-                          : NoteEditorScreen(
-                              key: ValueKey(selected),
-                              id: selected,
-                              dirty: _editorDirty,
-                              onDeleted: () => setState(() => _selected = null),
-                            ),
-                    ),
-                  ],
-                );
-              },
-            ),
-    );
-  }
-
-  Widget _list(
-    BuildContext context,
-    CollectionId collection, {
-    required bool beside,
-  }) {
-    final l10n = AppLocalizations.of(context);
+    if (collection == null) {
+      return Screen(title: l10n.navBrowse, body: const SizedBox.shrink());
+    }
     final decks = ref.watch(decksProvider(collection)).value ?? const [];
     final types = ref.watch(noteTypesProvider(collection)).value ?? const [];
     final tags = ref.watch(tagsProvider(collection)).value ?? const [];
+    final filters = _Filters(
+      decks: _tree(decks, (d) => d.id, (d) => d.parentId, (d) => d.name),
+      types: types,
+      tags: _tree(tags, (t) => t.id, (t) => t.parentId, (t) => t.name),
+    );
+    final width = MediaQuery.sizeOf(context).width;
+    final sidebar = WindowSize.fromWidth(width) == WindowSize.expanded;
+    final beside = width >= _editorBesideWidth;
+    final selected = _selected;
+    return Screen(
+      title: l10n.navBrowse,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (sidebar) ...[
+            SizedBox(width: _sidebarWidth, child: _sidebar(context, filters)),
+            VerticalDivider(width: 1, color: context.colors.border),
+          ],
+          Expanded(
+            child: _table(
+              context,
+              collection,
+              filters,
+              chips: !sidebar,
+              beside: beside,
+            ),
+          ),
+          if (beside && selected != null) ...[
+            VerticalDivider(width: 1, color: context.colors.border),
+            SizedBox(
+              width: _editorWidth,
+              child: NoteEditorScreen(
+                key: ValueKey(selected),
+                id: selected,
+                dirty: _editorDirty,
+                onDeleted: () => setState(() => _selected = null),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sidebar(BuildContext context, _Filters filters) {
+    final l10n = AppLocalizations.of(context);
+    final none =
+        _deckId == null &&
+        _noteTypeId == null &&
+        _tagId == null &&
+        _cardFilter == null;
+    Widget heading(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.sm,
+        Spacing.md,
+        Spacing.sm,
+        Spacing.xs,
+      ),
+      child: Text(
+        title,
+        style: context.type.caption.copyWith(color: context.colors.textMuted),
+      ),
+    );
+    return ListView(
+      padding: const EdgeInsets.all(Spacing.sm),
+      children: [
+        _SidebarItem(
+          label: l10n.browseWholeCollection,
+          icon: MemukiIcons.library,
+          selected: none,
+          onTap: () => setState(() {
+            _deckId = null;
+            _noteTypeId = null;
+            _tagId = null;
+            _cardFilter = null;
+          }),
+        ),
+        heading(l10n.navDecks),
+        for (final (deck, depth) in filters.decks)
+          _SidebarItem(
+            label: deck.name,
+            depth: depth,
+            selected: _deckId == deck.id,
+            onTap: () =>
+                setState(() => _deckId = _deckId == deck.id ? null : deck.id),
+          ),
+        heading(l10n.settingsNoteTypes),
+        for (final type in filters.types)
+          _SidebarItem(
+            label: type.name,
+            selected: _noteTypeId == type.id,
+            onTap: () => setState(
+              () => _noteTypeId = _noteTypeId == type.id ? null : type.id,
+            ),
+          ),
+        if (filters.tags.isNotEmpty) ...[
+          heading(l10n.browseSectionTags),
+          for (final (tag, depth) in filters.tags)
+            _SidebarItem(
+              label: tag.name,
+              icon: MemukiIcons.tag,
+              depth: depth,
+              selected: _tagId == tag.id,
+              onTap: () =>
+                  setState(() => _tagId = _tagId == tag.id ? null : tag.id),
+            ),
+        ],
+        heading(l10n.browseSectionStates),
+        for (final filter in CardFilter.values)
+          _SidebarItem(
+            label: _filterLabel(l10n, filter),
+            selected: _cardFilter == filter,
+            onTap: () => setState(
+              () => _cardFilter = _cardFilter == filter ? null : filter,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Filter chips, for windows too narrow for the sidebar.
+  List<Widget> _chips(BuildContext context, _Filters filters) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      MenuChip<DeckId?>(
+        semanticLabel: l10n.browseDeck,
+        choices: [
+          Choice(null, l10n.browseAllDecks),
+          for (final (deck, depth) in filters.decks)
+            Choice(deck.id, '${'  ' * depth}${deck.name}'),
+        ],
+        selected: _deckId,
+        onSelected: (id) => setState(() => _deckId = id),
+      ),
+      MenuChip<NoteTypeId?>(
+        semanticLabel: l10n.browseNoteType,
+        choices: [
+          Choice(null, l10n.browseAllNoteTypes),
+          for (final type in filters.types) Choice(type.id, type.name),
+        ],
+        selected: _noteTypeId,
+        onSelected: (id) => setState(() => _noteTypeId = id),
+      ),
+      if (filters.tags.isNotEmpty)
+        MenuChip<TagId?>(
+          semanticLabel: l10n.browseTag,
+          choices: [
+            Choice(null, l10n.browseAllTags),
+            for (final (tag, depth) in filters.tags)
+              Choice(tag.id, '${'  ' * depth}${tag.name}'),
+          ],
+          selected: _tagId,
+          onSelected: (id) => setState(() => _tagId = id),
+        ),
+      MenuChip<CardFilter?>(
+        semanticLabel: l10n.browseCardState,
+        choices: [
+          Choice(null, l10n.browseAnyState),
+          for (final filter in CardFilter.values)
+            Choice(filter, _filterLabel(l10n, filter)),
+        ],
+        selected: _cardFilter,
+        onSelected: (filter) => setState(() => _cardFilter = filter),
+      ),
+    ];
+  }
+
+  Widget _table(
+    BuildContext context,
+    CollectionId collection,
+    _Filters filters, {
+    required bool chips,
+    required bool beside,
+  }) {
+    final l10n = AppLocalizations.of(context);
     final BrowseQuery query = (
       collectionId: collection,
       text: _search.text,
@@ -160,45 +301,54 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         ? ref.watch(browseCardsProvider(query)).value
         : ref.watch(browseNotesProvider(query)).value;
     final rows = _shown = loaded ?? _shown;
+    final typesById = {for (final t in filters.types) t.id: t};
+    final deckNames = {for (final (d, _) in filters.decks) d.id: d.name};
+    final count = Text(
+      loaded == null ? '' : l10n.browseCount(rows.length),
+      style: context.type.caption.copyWith(color: context.colors.textMuted),
+    );
 
-    final deckNames = _paths(
-      decks,
-      (d) => d.id,
-      (d) => d.parentId,
-      (d) => d.name,
-    );
-    final tagNames = _paths(
-      tags,
-      (t) => t.id,
-      (t) => t.parentId,
-      (t) => t.name,
-    );
-    final typesById = {for (final t in types) t.id: t};
+    final columns = _cards
+        ? [
+            (l10n.browseColumnSortField, 3, false),
+            (l10n.browseColumnCard, 2, false),
+            (l10n.browseColumnDeck, 2, false),
+            (l10n.browseColumnDue, 2, false),
+          ]
+        : [
+            (l10n.browseColumnSortField, 4, false),
+            (l10n.browseColumnNoteType, 2, false),
+            (l10n.browseColumnCards, 1, true),
+          ];
+    List<_Cell> cells(List<String> texts) => [
+      for (final (i, (_, flex, end)) in columns.indexed)
+        (text: texts[i], flex: flex, end: end),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            Spacing.lg,
+            Spacing.md,
             Spacing.sm,
-            Spacing.lg,
+            Spacing.md,
             Spacing.sm,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextInput(
-                controller: _search,
-                label: l10n.browseSearch,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: Spacing.sm),
-              Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
                 children: [
+                  Expanded(
+                    child: TextInput(
+                      controller: _search,
+                      label: l10n.browseSearch,
+                      icon: MemukiIcons.search,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.sm),
                   Semantics(
                     label: l10n.browseShow,
                     child: SegmentedChoice<bool>(
@@ -213,60 +363,36 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       }),
                     ),
                   ),
-                  MenuChip<DeckId?>(
-                    semanticLabel: l10n.browseDeck,
-                    choices: [
-                      Choice(null, l10n.browseAllDecks),
-                      for (final MapEntry(:key, :value) in deckNames.entries)
-                        Choice(key, value),
-                    ],
-                    selected: _deckId,
-                    onSelected: (id) => setState(() => _deckId = id),
-                  ),
-                  MenuChip<NoteTypeId?>(
-                    semanticLabel: l10n.browseNoteType,
-                    choices: [
-                      Choice(null, l10n.browseAllNoteTypes),
-                      for (final type in types) Choice(type.id, type.name),
-                    ],
-                    selected: _noteTypeId,
-                    onSelected: (id) => setState(() => _noteTypeId = id),
-                  ),
-                  if (tags.isNotEmpty)
-                    MenuChip<TagId?>(
-                      semanticLabel: l10n.browseTag,
-                      choices: [
-                        Choice(null, l10n.browseAllTags),
-                        for (final MapEntry(:key, :value) in tagNames.entries)
-                          Choice(key, value),
-                      ],
-                      selected: _tagId,
-                      onSelected: (id) => setState(() => _tagId = id),
-                    ),
-                  MenuChip<CardFilter?>(
-                    semanticLabel: l10n.browseCardState,
-                    choices: [
-                      Choice(null, l10n.browseAnyState),
-                      for (final filter in CardFilter.values)
-                        Choice(filter, _filterLabel(l10n, filter)),
-                    ],
-                    selected: _cardFilter,
-                    onSelected: (filter) =>
-                        setState(() => _cardFilter = filter),
-                  ),
                 ],
               ),
               const SizedBox(height: Spacing.sm),
-              if (loaded != null && rows.isNotEmpty)
-                Text(
-                  l10n.browseCount(rows.length),
-                  style: context.type.caption.copyWith(
-                    color: context.colors.textMuted,
-                  ),
-                ),
+              if (chips)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        children: _chips(context, filters),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.sm),
+                    count,
+                  ],
+                )
+              else
+                Align(alignment: AlignmentDirectional.centerEnd, child: count),
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+          child: _TableRow(
+            cells: cells([for (final (title, _, _) in columns) title]),
+            header: true,
+          ),
+        ),
+        Divider(height: 1, color: context.colors.border),
         Expanded(
           child: loaded != null && rows.isEmpty
               ? Padding(
@@ -281,30 +407,30 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(
                     Spacing.md,
-                    0,
+                    Spacing.xs,
                     Spacing.md,
                     Spacing.lg,
                   ),
                   itemCount: rows.length,
                   itemBuilder: (context, i) => switch (rows[i]) {
-                    final BrowsedNote note => _Row(
+                    final BrowsedNote note => _TableRow(
                       key: ValueKey(note.id),
-                      title: note.sortText,
-                      subtitle: [
-                        ?typesById[note.noteTypeId]?.name,
-                        l10n.browseNoteCards(note.cardCount),
-                      ].join(' · '),
+                      cells: cells([
+                        _title(l10n, note.sortText),
+                        typesById[note.noteTypeId]?.name ?? '',
+                        '${note.cardCount}',
+                      ]),
                       selected: beside && note.id == _selected,
                       onTap: () => _open(note.id, beside: beside),
                     ),
-                    final BrowsedCard card => _Row(
+                    final BrowsedCard card => _TableRow(
                       key: ValueKey(card.card.id),
-                      title: card.sortText,
-                      subtitle: [
-                        ?_templateName(typesById, card),
-                        ?deckNames[card.card.deckId],
-                        _stateLabel(context, card),
-                      ].join(' · '),
+                      cells: cells([
+                        _title(l10n, card.sortText),
+                        _templateName(typesById, card) ?? '',
+                        deckNames[card.card.deckId] ?? '',
+                        _due(context, card),
+                      ]),
                       selected: beside && card.card.noteId == _selected,
                       onTap: () => _open(card.card.noteId, beside: beside),
                     ),
@@ -317,37 +443,59 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   }
 }
 
-/// Each item's name, prefixed with the names of those above it, in the
-/// order of [items].
-Map<I, String> _paths<T, I>(
+/// What the filters offer: the deck and tag trees in order with their
+/// depth, and the note types.
+class _Filters {
+  _Filters({required this.decks, required this.types, required this.tags});
+
+  final List<(Deck, int)> decks;
+  final List<NoteType> types;
+  final List<(Tag, int)> tags;
+}
+
+/// [items] in tree order, each after its parent and siblings by name, with
+/// their depth. Items whose parent is missing are roots.
+List<(T, int)> _tree<T, I>(
   List<T> items,
   I Function(T) id,
   I? Function(T) parent,
   String Function(T) name,
 ) {
-  final byId = {for (final item in items) id(item): item};
-  String path(T item, int depth) => switch (parent(item)) {
-    final p? when byId[p] != null && depth < 64 =>
-      '${path(byId[p] as T, depth + 1)} › ${name(item)}',
-    _ => name(item),
-  };
-  final paths = {for (final item in items) id(item): path(item, 0)};
-  return Map.fromEntries(
-    paths.entries.toList()..sort((a, b) => a.value.compareTo(b.value)),
-  );
+  final ids = {for (final item in items) id(item)};
+  final children = <I?, List<T>>{};
+  for (final item in items) {
+    final p = parent(item);
+    (children[ids.contains(p) ? p : null] ??= []).add(item);
+  }
+  final out = <(T, int)>[];
+  void walk(I? parentId, int depth) {
+    final level = [...?children[parentId]]
+      ..sort((a, b) => name(a).compareTo(name(b)));
+    for (final item in level) {
+      out.add((item, depth));
+      // A cycle in corrupt data has no root, so it is never reached.
+      if (depth < 64) walk(id(item), depth + 1);
+    }
+  }
+
+  walk(null, 0);
+  return out;
 }
 
+String _title(AppLocalizations l10n, String text) =>
+    text.trim().isEmpty ? l10n.browseUntitled : text.trim();
+
 String? _templateName(Map<NoteTypeId, NoteType> types, BrowsedCard card) {
-  final noteTypes = types.values.where(
-    (t) => t.templates.any((s) => s.id == card.card.templateId),
-  );
-  final template = noteTypes.firstOrNull?.templates.firstWhere(
-    (s) => s.id == card.card.templateId,
-  );
-  if (template == null) return null;
-  return card.card.cloze > 0
-      ? '${template.name} ${card.card.cloze}'
-      : template.name;
+  for (final type in types.values) {
+    for (final template in type.templates) {
+      if (template.id == card.card.templateId) {
+        return card.card.cloze > 0
+            ? '${template.name} ${card.card.cloze}'
+            : template.name;
+      }
+    }
+  }
+  return null;
 }
 
 String _filterLabel(AppLocalizations l10n, CardFilter filter) =>
@@ -360,58 +508,143 @@ String _filterLabel(AppLocalizations l10n, CardFilter filter) =>
       CardFilter.buried => l10n.cardStateBuried,
     };
 
-String _stateLabel(BuildContext context, BrowsedCard card) {
+/// When [card] is due, or its state when it is not waiting for a date.
+String _due(BuildContext context, BrowsedCard card) {
   final l10n = AppLocalizations.of(context);
   if (card.card.suspended) return l10n.cardStateSuspended;
   if (card.card.buriedUntil?.isAfter(DateTime.now()) ?? false) {
     return l10n.cardStateBuried;
   }
-  final state = switch (card.state) {
-    StudyCardState.newCard => l10n.cardStateNew,
-    StudyCardState.learning ||
-    StudyCardState.relearning => l10n.cardStateLearning,
-    StudyCardState.review => l10n.cardStateReview,
-    StudyCardState.burned => l10n.cardStateBurned,
-  };
   final due = card.due;
-  if (due == null ||
-      card.state == StudyCardState.newCard ||
-      card.state == StudyCardState.burned) {
-    return state;
-  }
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  return '$state · ${l10n.browseDue(DateFormat.yMMMd(locale).format(due.toLocal()))}';
+  return switch (card.state) {
+    StudyCardState.newCard => l10n.cardStateNew,
+    StudyCardState.burned => l10n.cardStateBurned,
+    _ when due != null => DateFormat.yMMMd(
+      Localizations.localeOf(context).toLanguageTag(),
+    ).format(due.toLocal()),
+    StudyCardState.review => l10n.cardStateReview,
+    _ => l10n.cardStateLearning,
+  };
 }
 
-/// A result row; the selected one is highlighted.
-class _Row extends StatelessWidget {
-  const _Row({
+/// A table cell's text, its share of the row's width, and whether it is
+/// aligned to the end, as numbers are.
+typedef _Cell = ({String text, int flex, bool end});
+
+/// One line of the results table, or its [header].
+class _TableRow extends StatelessWidget {
+  const _TableRow({
     super.key,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
+    required this.cells,
+    this.header = false,
+    this.selected = false,
+    this.onTap,
   });
 
-  final String title;
-  final String subtitle;
+  final List<_Cell> cells;
+  final bool header;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Semantics(
+    final colors = context.colors;
+    final style = header
+        ? context.type.caption.copyWith(color: colors.textMuted)
+        : context.type.body;
+    Widget content(bool hovered) => AnimatedContainer(
+      duration: Motion.quick,
+      padding: EdgeInsets.symmetric(
+        horizontal: Spacing.sm,
+        vertical: context.layout.dense(header ? Spacing.xs : Spacing.xs + 2),
+      ),
+      decoration: BoxDecoration(
+        color: selected || hovered ? colors.surfaceSunken : null,
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Row(
+        children: [
+          for (final (i, cell) in cells.indexed) ...[
+            if (i > 0) const SizedBox(width: Spacing.md),
+            Expanded(
+              flex: cell.flex,
+              child: Text(
+                cell.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: cell.end ? TextAlign.end : TextAlign.start,
+                style: i == 0 || header
+                    ? style
+                    : style.copyWith(color: colors.textMuted),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content(false);
+    return Pressable(
+      onPressed: onTap,
       selected: selected,
-      child: DecoratedBox(
+      borderRadius: BorderRadius.circular(Radii.sm),
+      builder: (context, state) => content(state.hovered || state.pressed),
+    );
+  }
+}
+
+/// A filter in the sidebar, indented by its [depth] in a tree. Selecting
+/// it again clears it.
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.depth = 0,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Pressable(
+      onPressed: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(Radii.sm),
+      builder: (context, state) => AnimatedContainer(
+        duration: Motion.quick,
+        padding: EdgeInsetsDirectional.fromSTEB(
+          Spacing.sm + depth * Spacing.md,
+          context.layout.dense(Spacing.xs + 2),
+          Spacing.sm,
+          context.layout.dense(Spacing.xs + 2),
+        ),
         decoration: BoxDecoration(
-          color: selected ? context.colors.surfaceSunken : null,
+          color: selected || state.hovered || state.pressed
+              ? colors.surfaceSunken
+              : null,
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
-        child: ListRow(
-          title: title.trim().isEmpty ? l10n.browseUntitled : title.trim(),
-          subtitle: subtitle,
-          onTap: onTap,
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 16, color: colors.textMuted),
+              const SizedBox(width: Spacing.sm),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: selected ? context.type.bodyStrong : context.type.body,
+              ),
+            ),
+          ],
         ),
       ),
     );

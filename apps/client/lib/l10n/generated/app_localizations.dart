@@ -1618,12 +1618,6 @@ abstract class AppLocalizations {
   /// **'Nothing matches. Try other words or filters.'**
   String get browseNoMatches;
 
-  /// Browser: shown beside the list on wide windows when no note is selected.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a note to edit it.'**
-  String get browseSelect;
-
   /// Browser: a note whose first field is empty.
   ///
   /// In en, this message translates to:
@@ -1636,17 +1630,59 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 result} other{{count} results}}'**
   String browseCount(int count);
 
-  /// Browser: how many cards a note has.
+  /// Browser sidebar: shows everything, clearing the filters.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{no cards} =1{1 card} other{{count} cards}}'**
-  String browseNoteCards(int count);
+  /// **'Whole collection'**
+  String get browseWholeCollection;
 
-  /// Browser: when a card is next due.
+  /// Browser sidebar: heading of the tag tree.
   ///
   /// In en, this message translates to:
-  /// **'due {date}'**
-  String browseDue(String date);
+  /// **'Tags'**
+  String get browseSectionTags;
+
+  /// Browser sidebar: heading of the card state filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Card states'**
+  String get browseSectionStates;
+
+  /// Browser table: column with each note's first field.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort field'**
+  String get browseColumnSortField;
+
+  /// Browser table: column with each note's note type.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get browseColumnNoteType;
+
+  /// Browser table: column with how many cards each note has.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get browseColumnCards;
+
+  /// Browser table: column with each card's template.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get browseColumnCard;
+
+  /// Browser table: column with each card's deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get browseColumnDeck;
+
+  /// Browser table: column with when each card is due, or its state when it has no due date.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get browseColumnDue;
 }
 
 class _AppLocalizationsDelegate

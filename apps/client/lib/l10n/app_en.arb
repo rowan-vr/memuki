@@ -1200,10 +1200,6 @@
   "@browseNoMatches": {
     "description": "Browser: shown when no notes or cards match the search and filters."
   },
-  "browseSelect": "Select a note to edit it.",
-  "@browseSelect": {
-    "description": "Browser: shown beside the list on wide windows when no note is selected."
-  },
   "browseUntitled": "(empty)",
   "@browseUntitled": {
     "description": "Browser: a note whose first field is empty."
@@ -1217,22 +1213,40 @@
       }
     }
   },
-  "browseNoteCards": "{count, plural, =0{no cards} =1{1 card} other{{count} cards}}",
-  "@browseNoteCards": {
-    "description": "Browser: how many cards a note has.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+  "browseWholeCollection": "Whole collection",
+  "@browseWholeCollection": {
+    "description": "Browser sidebar: shows everything, clearing the filters."
   },
-  "browseDue": "due {date}",
-  "@browseDue": {
-    "description": "Browser: when a card is next due.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
+  "browseSectionTags": "Tags",
+  "@browseSectionTags": {
+    "description": "Browser sidebar: heading of the tag tree."
+  },
+  "browseSectionStates": "Card states",
+  "@browseSectionStates": {
+    "description": "Browser sidebar: heading of the card state filters."
+  },
+  "browseColumnSortField": "Sort field",
+  "@browseColumnSortField": {
+    "description": "Browser table: column with each note's first field."
+  },
+  "browseColumnNoteType": "Note type",
+  "@browseColumnNoteType": {
+    "description": "Browser table: column with each note's note type."
+  },
+  "browseColumnCards": "Cards",
+  "@browseColumnCards": {
+    "description": "Browser table: column with how many cards each note has."
+  },
+  "browseColumnCard": "Card",
+  "@browseColumnCard": {
+    "description": "Browser table: column with each card's template."
+  },
+  "browseColumnDeck": "Deck",
+  "@browseColumnDeck": {
+    "description": "Browser table: column with each card's deck."
+  },
+  "browseColumnDue": "Due",
+  "@browseColumnDue": {
+    "description": "Browser table: column with when each card is due, or its state when it has no due date."
   }
 }

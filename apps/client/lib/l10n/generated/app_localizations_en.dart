@@ -913,9 +913,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseNoMatches => 'Nothing matches. Try other words or filters.';
 
   @override
-  String get browseSelect => 'Select a note to edit it.';
-
-  @override
   String get browseUntitled => '(empty)';
 
   @override
@@ -930,19 +927,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String browseNoteCards(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cards',
-      one: '1 card',
-      zero: 'no cards',
-    );
-    return '$_temp0';
-  }
+  String get browseWholeCollection => 'Whole collection';
 
   @override
-  String browseDue(String date) {
-    return 'due $date';
-  }
+  String get browseSectionTags => 'Tags';
+
+  @override
+  String get browseSectionStates => 'Card states';
+
+  @override
+  String get browseColumnSortField => 'Sort field';
+
+  @override
+  String get browseColumnNoteType => 'Note type';
+
+  @override
+  String get browseColumnCards => 'Cards';
+
+  @override
+  String get browseColumnCard => 'Card';
+
+  @override
+  String get browseColumnDeck => 'Deck';
+
+  @override
+  String get browseColumnDue => 'Due';
 }
