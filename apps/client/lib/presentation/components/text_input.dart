@@ -19,6 +19,7 @@ class TextInput extends StatelessWidget {
     this.icon,
     this.onClear,
     this.clearLabel,
+    this.shortcut,
   });
 
   final TextEditingController controller;
@@ -38,6 +39,10 @@ class TextInput extends StatelessWidget {
   final VoidCallback? onClear;
   final String? clearLabel;
 
+  /// The keys that focus the field, such as "Ctrl+F", shown at its end
+  /// while there is no clear button.
+  final String? shortcut;
+
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
@@ -51,6 +56,10 @@ class TextInput extends StatelessWidget {
       prefixIcon: icon == null
           ? null
           : Icon(icon, size: 18, color: context.colors.textMuted),
+      suffixText: onClear == null ? shortcut : null,
+      suffixStyle: context.type.caption.copyWith(
+        color: context.colors.textFaint,
+      ),
       suffixIcon: onClear == null
           ? null
           : IconAction(

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/memuki_colors.dart';
 import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -32,11 +33,16 @@ class SegmentedChoice<T> extends StatelessWidget {
     required this.choices,
     required this.selected,
     required this.onSelected,
+    this.tone,
   });
 
   final List<Choice<T>> choices;
   final T selected;
   final ValueChanged<T> onSelected;
+
+  /// Tints the selected option with this tone, where the choice is a mode
+  /// that should read at a glance.
+  final ToneColors? tone;
 
   @override
   Widget build(BuildContext context) {
@@ -52,9 +58,9 @@ class SegmentedChoice<T> extends StatelessWidget {
         selected: choices.indexWhere((c) => c.value == selected),
         indicator: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.surfaceRaised,
+            color: tone?.soft ?? colors.surfaceRaised,
             borderRadius: BorderRadius.circular(Radii.sm - 3),
-            boxShadow: paperShadow(colors),
+            boxShadow: tone == null ? paperShadow(colors) : null,
           ),
         ),
         builder: (context, anchor) => Wrap(
@@ -65,6 +71,7 @@ class SegmentedChoice<T> extends StatelessWidget {
                 _Segment(
                   choice: choice,
                   selected: choice.value == selected,
+                  tone: tone,
                   onTap: () => onSelected(choice.value),
                 ),
               ),
@@ -80,17 +87,19 @@ class _Segment<T> extends StatelessWidget {
     required this.choice,
     required this.selected,
     required this.onTap,
+    this.tone,
   });
 
   final Choice<T> choice;
   final bool selected;
   final VoidCallback onTap;
+  final ToneColors? tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final radius = BorderRadius.circular(Radii.sm - 3);
-    final fg = selected ? colors.text : colors.textMuted;
+    final fg = selected ? tone?.onSoft ?? colors.text : colors.textMuted;
     return Pressable(
       onPressed: onTap,
       selected: selected,

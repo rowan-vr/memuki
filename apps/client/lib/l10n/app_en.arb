@@ -1256,5 +1256,79 @@
   "browseClearSearch": "Clear search",
   "@browseClearSearch": {
     "description": "Browser: screen reader label of the button that empties the search box."
+  },
+  "browseExpand": "Show items under {name}",
+  "@browseExpand": {
+    "description": "Browser sidebar: screen reader label of the chevron that expands a deck or tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseCollapse": "Hide items under {name}",
+  "@browseCollapse": {
+    "description": "Browser sidebar: screen reader label of the chevron that collapses a deck or tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseResizeSidebar": "Resize sidebar",
+  "@browseResizeSidebar": {
+    "description": "Browser: screen reader label of the handle between the sidebar and the table."
+  },
+  "browseResizeColumn": "Resize {column}",
+  "@browseResizeColumn": {
+    "description": "Browser: screen reader label of the handle that resizes a table column.",
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "browseSortBy": "Sort by {column}",
+  "@browseSortBy": {
+    "description": "Browser: screen reader label of a column header, which sorts by it.",
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "browseColumns": "Columns",
+  "@browseColumns": {
+    "description": "Browser: button and menu for choosing which table columns are shown."
+  },
+  "browseClearAll": "Clear",
+  "@browseClearAll": {
+    "description": "Browser toolbar: clears the search and every filter; shown while any is active."
+  },
+  "browseSelectedNotes": "{count, plural, =1{1 note selected} other{{count} notes selected}}",
+  "@browseSelectedNotes": {
+    "description": "Browser: shown beside the table when several notes are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseSelectedCards": "{count, plural, =1{1 card selected} other{{count} cards selected}}",
+  "@browseSelectedCards": {
+    "description": "Browser: shown beside the table when several cards are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseSelectionHint": "Ctrl-click or Shift-click rows to change the selection. Select a single row to edit it.",
+  "@browseSelectionHint": {
+    "description": "Browser: hint under the count of selected notes or cards."
+  },
+  "browseClearSelection": "Clear selection",
+  "@browseClearSelection": {
+    "description": "Browser: deselects every selected row."
   }
 }
