@@ -49,7 +49,7 @@ class CardStateMark extends StatelessWidget {
 
   final CardFilter state;
 
-  static const size = 14.0;
+  static const size = 16.0;
 
   @override
   Widget build(BuildContext context) {

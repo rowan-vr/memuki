@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
+import '../theme/spacing.dart';
 import 'icons.dart';
 import 'screen.dart';
 
@@ -31,7 +32,8 @@ class TextInput extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   /// Shown at the start. With an icon, [label] is shown inside the empty
-  /// field instead of above it, for a compact field such as a search box.
+  /// field instead of above it and the field is shorter, for a compact field
+  /// such as a search box in a toolbar.
   final IconData? icon;
 
   /// Shows a button at the end that clears the field, named [clearLabel]
@@ -39,8 +41,8 @@ class TextInput extends StatelessWidget {
   final VoidCallback? onClear;
   final String? clearLabel;
 
-  /// The keys that focus the field, such as "Ctrl+F", shown at its end
-  /// while there is no clear button.
+  /// The keys that focus the field, such as "Ctrl+F", shown at its end as a
+  /// key cap while there is no clear button.
   final String? shortcut;
 
   @override
@@ -56,17 +58,24 @@ class TextInput extends StatelessWidget {
       prefixIcon: icon == null
           ? null
           : Icon(icon, size: 18, color: context.colors.textMuted),
-      suffixText: onClear == null ? shortcut : null,
-      suffixStyle: context.type.caption.copyWith(
-        color: context.colors.textFaint,
-      ),
-      suffixIcon: onClear == null
+      prefixIconConstraints: icon == null
           ? null
-          : IconAction(
+          : const BoxConstraints(minWidth: 38, minHeight: 36),
+      suffixIconConstraints: icon == null
+          ? null
+          : const BoxConstraints(minHeight: 36, maxHeight: 40),
+      contentPadding: icon == null
+          ? null
+          : const EdgeInsets.symmetric(vertical: Spacing.sm),
+      suffixIcon: onClear != null
+          ? IconAction(
               icon: MemukiIcons.close,
               semanticLabel: clearLabel ?? '',
               onPressed: onClear,
-            ),
+            )
+          : shortcut == null
+          ? null
+          : _KeyCap(shortcut!),
       errorText: error,
       isDense: true,
       filled: true,
@@ -77,4 +86,36 @@ class TextInput extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A shortcut shown as a small key, for screen readers left out: the field's
+/// action is reachable without it.
+class _KeyCap extends StatelessWidget {
+  const _KeyCap(this.keys);
+
+  final String keys;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: Spacing.sm),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(Radii.xs),
+            ),
+            child: Text(
+              keys,
+              style: context.type.caption.copyWith(color: colors.textMuted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

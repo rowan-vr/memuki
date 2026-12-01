@@ -12,6 +12,7 @@ class MemukiType extends ThemeExtension<MemukiType> {
     required this.body,
     required this.bodyStrong,
     required this.label,
+    required this.row,
     required this.caption,
   });
 
@@ -49,6 +50,7 @@ class MemukiType extends ThemeExtension<MemukiType> {
       body: bodyStyle(16, 24, FontWeight.w400),
       bodyStrong: bodyStyle(16, 24, FontWeight.w600),
       label: bodyStyle(14, 20, FontWeight.w600),
+      row: bodyStyle(15, 20, FontWeight.w400),
       caption: bodyStyle(12.5, 18, FontWeight.w500),
     );
   }
@@ -68,6 +70,9 @@ class MemukiType extends ThemeExtension<MemukiType> {
   /// Buttons, tabs, and form labels.
   final TextStyle label;
 
+  /// Rows of tables and lists that show many at once, such as the browser.
+  final TextStyle row;
+
   /// Secondary details and metadata.
   final TextStyle caption;
 
@@ -85,7 +90,17 @@ class MemukiType extends ThemeExtension<MemukiType> {
       body: s(body, other.body),
       bodyStrong: s(bodyStrong, other.bodyStrong),
       label: s(label, other.label),
+      row: s(row, other.row),
       caption: s(caption, other.caption),
     );
   }
+}
+
+extension TextStyleWeight on TextStyle {
+  /// This style in [weight]. The body face is a variable font whose weight
+  /// follows [fontVariations], so changing [fontWeight] alone does nothing.
+  TextStyle weight(FontWeight weight) => copyWith(
+    fontWeight: weight,
+    fontVariations: [FontVariation.weight(weight.value.toDouble())],
+  );
 }

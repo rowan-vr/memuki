@@ -9,6 +9,7 @@ import '../../storage/repositories/browse_repository.dart';
 import '../components/icons.dart';
 import '../components/pressable.dart';
 import '../theme/app_theme.dart';
+import '../theme/memuki_type.dart';
 import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -138,9 +139,11 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
     return ColoredBox(
       color: context.colors.surface,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.sm,
-          vertical: Spacing.sm,
+        padding: const EdgeInsets.fromLTRB(
+          Spacing.sm,
+          Spacing.sm + 2,
+          Spacing.sm,
+          Spacing.lg,
         ),
         itemCount: items.length,
         itemBuilder: (context, i) => items[i],
@@ -159,7 +162,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: Spacing.sm),
+      padding: const EdgeInsets.only(top: Spacing.sm + 2),
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: colors.border)),
@@ -167,19 +170,17 @@ class _Section extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Spacing.sm,
-            Spacing.sm + 2,
+            Spacing.md - 2,
             Spacing.sm,
-            Spacing.xs,
+            Spacing.xs + 2,
           ),
           child: Semantics(
             header: true,
             child: Text(
               title,
-              style: context.type.caption.copyWith(
-                color: colors.textMuted,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-              ),
+              style: context.type.caption
+                  .weight(FontWeight.w600)
+                  .copyWith(color: colors.textMuted, letterSpacing: 0.2),
             ),
           ),
         ),
@@ -196,7 +197,7 @@ class _Icon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: CardStateMark.size,
-    child: Icon(icon, size: 14, color: context.colors.textMuted),
+    child: Icon(icon, size: 15, color: context.colors.textMuted),
   );
 }
 
@@ -241,9 +242,9 @@ class _Item extends StatelessWidget {
         duration: Motion.quick,
         padding: EdgeInsetsDirectional.fromSTEB(
           (tree ? 0 : Spacing.xs) + depth * _indent,
-          context.layout.dense(Spacing.xs + 1),
+          context.layout.dense(Spacing.xs),
           Spacing.sm,
-          context.layout.dense(Spacing.xs + 1),
+          context.layout.dense(Spacing.xs),
         ),
         decoration: BoxDecoration(
           color: selected
@@ -281,17 +282,17 @@ class _Item extends StatelessWidget {
                       ),
               ),
             leading,
-            const SizedBox(width: Spacing.sm),
+            const SizedBox(width: Spacing.sm + 2),
             Expanded(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                // The label size keeps the list dense; weight marks selection.
-                style: context.type.label.copyWith(
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? colors.accent.onSoft : colors.text,
-                ),
+                style: selected
+                    ? context.type.row
+                          .weight(FontWeight.w600)
+                          .copyWith(color: colors.accent.onSoft)
+                    : context.type.row,
               ),
             ),
           ],

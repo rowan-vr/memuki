@@ -11,22 +11,32 @@ import '../components/pressable.dart';
 import '../components/resize_handle.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
+import '../theme/memuki_type.dart';
 import '../theme/spacing.dart';
 import 'card_state_mark.dart';
 
 enum BrowseColumn {
   /// The first field; takes the width the other columns leave.
-  sortField(width: 0),
-  noteType(width: 150),
-  cards(width: 64, end: true),
-  card(width: 130),
-  deck(width: 170),
-  due(width: 140);
+  sortField(width: 0, share: 0),
+  noteType(width: 150, share: 0.16),
+  cards(width: 72, share: 0.07, end: true),
+  card(width: 130, share: 0.14),
+  deck(width: 160, share: 0.16),
+  due(width: 150, share: 0.15);
 
-  const BrowseColumn({required this.width, this.end = false});
+  const BrowseColumn({
+    required this.width,
+    required this.share,
+    this.end = false,
+  });
 
-  /// The default width.
+  /// The narrowest default width.
   final double width;
+
+  /// The part of the table's width the column takes by default when that is
+  /// more than [width], so wide windows do not give all their room to the
+  /// sort field.
+  final double share;
 
   /// Aligned to the end, as numbers are.
   final bool end;
@@ -173,7 +183,9 @@ class BrowseTable extends StatelessWidget {
   final GlobalKey cursorKey;
   final ValueChanged<int> onTap;
   final ValueChanged<BrowseColumn> onSort;
-  final void Function(BrowseColumn column, double delta) onResize;
+
+  /// Called with the width a column is dragged to.
+  final void Function(BrowseColumn column, double width) onResize;
   final VoidCallback onResized;
   final ValueChanged<BrowseColumn> onToggleColumn;
 
@@ -181,6 +193,9 @@ class BrowseTable extends StatelessWidget {
   final Widget? empty;
 
   static const _bar = 3.0;
+
+  /// Space before the first column, matching the toolbar's.
+  static const _start = Spacing.md;
   static const _menuWidth = 32.0;
 
   @override
@@ -193,16 +208,18 @@ class BrowseTable extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
+        double preferred(BrowseColumn c) =>
+            (widths[c] ??
+                    (c.share * constraints.maxWidth).clamp(c.width, 1000.0))
+                .clamp(BrowseColumn.minWidth, 1000.0);
         final fixed = [
           for (final c in shown)
-            if (c != BrowseColumn.sortField)
-              (widths[c] ?? c.width).clamp(BrowseColumn.minWidth, 1000.0),
+            if (c != BrowseColumn.sortField) preferred(c),
         ];
         final spare =
             constraints.maxWidth -
             BrowseColumn.minSortFieldWidth -
-            _bar -
-            Spacing.sm -
+            _start -
             _menuWidth -
             fixed.length * ResizeHandle.width;
         final total = fixed.fold(0.0, (a, b) => a + b);
@@ -211,10 +228,7 @@ class BrowseTable extends StatelessWidget {
         final scale = total > spare && total > 0
             ? (spare / total).clamp(0.0, 1.0)
             : 1.0;
-        double width(BrowseColumn c) =>
-            ((widths[c] ?? c.width).clamp(BrowseColumn.minWidth, 1000.0) *
-                    scale)
-                .clamp(0.0, double.infinity);
+        double width(BrowseColumn c) => preferred(c) * scale;
         return _build(context, l10n, colors, shown, width);
       },
     );
@@ -233,7 +247,7 @@ class BrowseTable extends StatelessWidget {
       Widget Function(BrowseColumn) cell, {
       bool handles = false,
     }) => [
-      const SizedBox(width: _bar + Spacing.sm - 2),
+      const SizedBox(width: _start),
       for (final c in shown)
         if (c == BrowseColumn.sortField)
           Expanded(child: cell(c))
@@ -244,7 +258,7 @@ class BrowseTable extends StatelessWidget {
               line: false,
               // The handle is on the column's start edge: dragging it
               // towards the start widens the column.
-              onResize: (dx) => onResize(c, -dx),
+              onResize: (dx) => onResize(c, width(c) - dx),
               onResized: onResized,
             )
           else
@@ -338,9 +352,7 @@ class _HeaderCell extends StatelessWidget {
       onPressed: onTap,
       semanticLabel: l10n.browseSortBy(label),
       builder: (context, state) => Padding(
-        padding: EdgeInsets.symmetric(
-          vertical: context.layout.dense(Spacing.xs + 2),
-        ),
+        padding: EdgeInsets.symmetric(vertical: context.layout.dense(7)),
         child: Row(
           mainAxisAlignment: column.end
               ? MainAxisAlignment.end
@@ -351,20 +363,21 @@ class _HeaderCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.type.caption.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: sort != null || state.hovered
-                      ? colors.text
-                      : colors.textMuted,
-                ),
+                style: context.type.caption
+                    .weight(FontWeight.w600)
+                    .copyWith(
+                      color: sort != null || state.hovered
+                          ? colors.text
+                          : colors.textMuted,
+                    ),
               ),
             ),
             if (sort != null) ...[
               const SizedBox(width: 2),
               Icon(
                 sort.ascending ? MemukiIcons.moveUp : MemukiIcons.moveDown,
-                size: 12,
-                color: colors.text,
+                size: 13,
+                color: colors.accent.base,
               ),
             ],
           ],
@@ -442,9 +455,7 @@ class _Row extends StatelessWidget {
         child: Stack(
           children: [
             Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: context.layout.dense(Spacing.xs + 1),
-              ),
+              padding: EdgeInsets.symmetric(vertical: context.layout.dense(6)),
               child: Row(children: children),
             ),
             if (selected)
@@ -477,8 +488,7 @@ class _Cell extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: column.end ? TextAlign.end : TextAlign.start,
-      style: context.type.label.copyWith(
-        fontWeight: FontWeight.w400,
+      style: context.type.row.copyWith(
         color: column == BrowseColumn.sortField
             ? colors.text
             : colors.textMuted,
@@ -490,7 +500,7 @@ class _Cell extends StatelessWidget {
     return Row(
       children: [
         CardStateMark(state),
-        const SizedBox(width: Spacing.xs),
+        const SizedBox(width: Spacing.xs + 2),
         Expanded(child: text),
       ],
     );

@@ -544,12 +544,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                         cursorKey: _cursorRowKey,
                         onTap: (i) => _tap(i, beside: beside),
                         onSort: _sortBy,
-                        onResize: (column, delta) => setState(
-                          () => _widths[column] =
-                              ((_widths[column] ?? column.width) + delta).clamp(
-                                BrowseColumn.minWidth,
-                                600,
-                              ),
+                        onResize: (column, width) => setState(
+                          () => _widths[column] = width.clamp(
+                            BrowseColumn.minWidth,
+                            600,
+                          ),
                         ),
                         onResized: _saveLayout,
                         onToggleColumn: (column) {
@@ -589,9 +588,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Spacing.md,
-        Spacing.sm,
+        Spacing.md - 4,
         Spacing.md,
-        Spacing.sm,
+        Spacing.md - 4,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -610,7 +609,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   shortcut: _apple ? '⌘F' : 'Ctrl+F',
                 ),
               ),
-              const SizedBox(width: Spacing.sm),
+              const SizedBox(width: Spacing.md - 4),
               Semantics(
                 label: l10n.browseShow,
                 child: SegmentedChoice<bool>(
@@ -634,13 +633,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               ),
             ],
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: Spacing.sm + 2),
           Row(
             children: [
               Expanded(
                 child: Wrap(
-                  spacing: Spacing.xs + 2,
-                  runSpacing: Spacing.xs + 2,
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     MenuChip<DeckId?>(
