@@ -240,7 +240,7 @@ These shape the schema and the sync design in Phases 7–8, so they are settled 
 
 ## Phase 3 — Notes, Fields, and Templates
 
-**Status:** In progress
+**Status:** Done
 
 **Goal:** Users define what information is stored and how it is studied.
 
@@ -315,7 +315,7 @@ Initial templates:
 
 ## Phase 4 — Study Experience
 
-**Status:** Not started
+**Status:** In progress
 
 **Goal:** A comfortable daily study workflow on Linux.
 
@@ -371,7 +371,7 @@ Quality:
 
 | Decision | Direction | Status |
 |---|---|---|
-| Reference collection | Size and composition defined in this phase for performance measurement | Open |
+| Reference collection | Two synthetic tiers built by a seeded generator script, so the same seed gives the same collection; the generated database is not committed. **Heavy** (budgets are set against it): 30,000 notes, about 40,000 cards, about 1,000,000 review events. **Stress** (measured, no budgets): five times heavy, 150,000 notes and about 5,000,000 review events. Notes: Vocabulary 60%, Basic 20%, Basic + Reverse 10%, Cloze 10%. Cards: 15% new, 5% learning, 70% review, 5% suspended, 5% burned; about 300 due on the measurement day (scaled for stress). 20 decks nested up to three levels. 2% of notes deleted with their review events kept. Audio references on 30% of Vocabulary notes, backed by small placeholder files. Installed dictionaries are added in Phase 5a | Decided |
 
 ### Acceptance Criteria — Milestone A
 
@@ -1143,7 +1143,7 @@ The personal application remains fully functional without a school subscription.
 
 Numeric targets are not fixed yet. Phase 4 establishes a reference collection and a measurement harness; budgets are set from those baselines and enforced from then on.
 
-Reference collection (to be defined in Phase 4): a synthetic collection with a realistic number of notes, cards, and review events, plus installed dictionaries.
+Reference collection: a heavy tier (30,000 notes, about 1,000,000 review events) that budgets are set against, and a five-times stress tier that is measured without budgets. Installed dictionaries are added in Phase 5a. See the [Phase 4 decisions](#decisions-4) for the full composition.
 
 Tracked metrics:
 
