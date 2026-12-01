@@ -49,8 +49,9 @@ const _editorBesideWidth = 1200.0;
 
 /// Searches the notes or cards of the active collection by the text of their
 /// fields, filtered by deck, note type, tag, and card state. Covers the whole
-/// window: on wide windows the filters are a sidebar, on narrow ones chips
-/// above the table.
+/// window. The filters are chips above the table, which always show what is
+/// filtered; on wide windows a sidebar of decks, note types, tags, and card
+/// states sets them too.
 class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({super.key});
 
@@ -126,15 +127,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             SizedBox(width: _sidebarWidth, child: _sidebar(context, filters)),
             VerticalDivider(width: 1, color: context.colors.border),
           ],
-          Expanded(
-            child: _table(
-              context,
-              collection,
-              filters,
-              chips: !sidebar,
-              beside: beside,
-            ),
-          ),
+          Expanded(child: _table(context, collection, filters, beside: beside)),
           if (beside && selected != null) ...[
             VerticalDivider(width: 1, color: context.colors.border),
             SizedBox(
@@ -228,7 +221,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     );
   }
 
-  /// Filter chips, for windows too narrow for the sidebar.
+  /// The filter chips, set by the sidebar too.
   List<Widget> _chips(BuildContext context, _Filters filters) {
     final l10n = AppLocalizations.of(context);
     return [
@@ -279,7 +272,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     BuildContext context,
     CollectionId collection,
     _Filters filters, {
-    required bool chips,
     required bool beside,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -366,22 +358,19 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 ],
               ),
               const SizedBox(height: Spacing.sm),
-              if (chips)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: Spacing.sm,
-                        runSpacing: Spacing.sm,
-                        children: _chips(context, filters),
-                      ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: Spacing.sm,
+                      runSpacing: Spacing.sm,
+                      children: _chips(context, filters),
                     ),
-                    const SizedBox(width: Spacing.sm),
-                    count,
-                  ],
-                )
-              else
-                Align(alignment: AlignmentDirectional.centerEnd, child: count),
+                  ),
+                  const SizedBox(width: Spacing.sm),
+                  count,
+                ],
+              ),
             ],
           ),
         ),

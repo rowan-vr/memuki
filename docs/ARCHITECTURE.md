@@ -244,7 +244,7 @@ A template is content in the same format, whose marks place fields:
 ### Browsing
 
 - Browse opens over the whole window, outside the navigation shell, with a back button to leave. Its table lists the active collection's notes (sort field, note type, card count), or its cards (sort field, card, deck, due date or state), newest note first, one line per row.
-- A search box matches the plain text of any field, ignoring case for ASCII. Filters narrow by deck, note type, and tag (each including those below it) and by card state (new, learning, review, burned, suspended, buried); a note matches a card filter when one of its cards does. On expanded windows the filters are a sidebar with the deck and tag trees, where selecting an item again clears it; on narrower windows they are chips above the table.
+- A search box matches the plain text of any field, ignoring case for ASCII. Filters narrow by deck, note type, and tag (each including those below it) and by card state (new, learning, review, burned, suspended, buried); a note matches a card filter when one of its cards does. The filters are chips above the table, which always show what is filtered. On expanded windows a sidebar with the deck tree, note types, tag tree, and card states sets them too; selecting an item again clears it.
 - From 1200 px wide, the selected note opens in the note editor beside the table, and switching to another note with unsaved changes asks first. On narrower windows the editor opens as its own page.
 
 ## Storage

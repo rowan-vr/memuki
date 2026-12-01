@@ -98,18 +98,20 @@ void main() {
     expect(find.byType(BrowseScreen), findsOneWidget);
   });
 
-  browseTest('filters from the sidebar, and clears on a second tap', (
-    tester,
-  ) async {
+  browseTest('filters from the sidebar through the chips', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Grammar'));
     await settle(tester);
     expect(inList('文法'), findsOneWidget);
     expect(inList('猫'), findsNothing);
+    // The deck chip shows the filter the sidebar set.
+    expect(find.text('All decks'), findsNothing);
+    expect(find.text('Grammar'), findsNWidgets(2));
 
-    await tester.tap(find.text('Grammar'));
+    await tester.tap(find.text('Whole collection'));
     await settle(tester);
     expect(inList('猫'), findsOneWidget);
+    expect(find.text('All decks'), findsOneWidget);
   });
 
   browseTest('opens over the whole window from the navigation', (tester) async {
