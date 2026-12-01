@@ -15,6 +15,8 @@ import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'card_state_mark.dart';
 
+enum BrowseSection { decks, noteTypes, tags, states }
+
 /// The browser's filters as a list: the whole collection, the deck tree,
 /// note types, the tag tree, and card states. Selecting an item sets its
 /// filter, and selecting it again clears it. Trees collapse.
@@ -33,7 +35,13 @@ class BrowseSidebar extends StatefulWidget {
     required this.onTag,
     required this.onCardFilter,
     required this.onClear,
+    required this.collapsed,
+    required this.onToggleSection,
   });
+
+  /// The sections whose items are hidden, by [BrowseSection.name].
+  final Set<String> collapsed;
+  final ValueChanged<BrowseSection> onToggleSection;
 
   /// The deck and tag trees in order, each item with its depth.
   final List<(Deck, int)> decks;
@@ -86,6 +94,12 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
         w.noteTypeId == null &&
         w.tagId == null &&
         w.cardFilter == null;
+    bool open(BrowseSection section) => !w.collapsed.contains(section.name);
+    Widget section(BrowseSection section, String title) => _Section(
+      title,
+      expanded: open(section),
+      onToggle: () => w.onToggleSection(section),
+    );
     final items = <Widget>[
       _Item(
         label: l10n.browseWholeCollection,
@@ -93,48 +107,52 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
         selected: none,
         onTap: w.onClear,
       ),
-      _Section(l10n.navDecks),
-      for (final (deck, depth, parent) in _visible(w.decks, (d) => d.id))
-        _Item(
-          label: deck.name,
-          depth: depth,
-          tree: true,
-          expanded: parent ? !_collapsed.contains(deck.id) : null,
-          onToggle: () => _toggle(deck.id),
-          leading: const _Icon(MemukiIcons.decks),
-          selected: w.deckId == deck.id,
-          onTap: () => w.onDeck(w.deckId == deck.id ? null : deck.id),
-        ),
-      _Section(l10n.settingsNoteTypes),
-      for (final type in w.noteTypes)
-        _Item(
-          label: type.name,
-          leading: const _Icon(MemukiIcons.noteType),
-          selected: w.noteTypeId == type.id,
-          onTap: () => w.onNoteType(w.noteTypeId == type.id ? null : type.id),
-        ),
-      if (w.tags.isNotEmpty) ...[
-        _Section(l10n.browseSectionTags),
-        for (final (tag, depth, parent) in _visible(w.tags, (t) => t.id))
+      section(BrowseSection.decks, l10n.navDecks),
+      if (open(BrowseSection.decks))
+        for (final (deck, depth, parent) in _visible(w.decks, (d) => d.id))
           _Item(
-            label: tag.name,
+            label: deck.name,
             depth: depth,
             tree: true,
-            expanded: parent ? !_collapsed.contains(tag.id) : null,
-            onToggle: () => _toggle(tag.id),
-            leading: const _Icon(MemukiIcons.tag),
-            selected: w.tagId == tag.id,
-            onTap: () => w.onTag(w.tagId == tag.id ? null : tag.id),
+            expanded: parent ? !_collapsed.contains(deck.id) : null,
+            onToggle: () => _toggle(deck.id),
+            leading: const _Icon(MemukiIcons.decks),
+            selected: w.deckId == deck.id,
+            onTap: () => w.onDeck(w.deckId == deck.id ? null : deck.id),
           ),
+      section(BrowseSection.noteTypes, l10n.settingsNoteTypes),
+      if (open(BrowseSection.noteTypes))
+        for (final type in w.noteTypes)
+          _Item(
+            label: type.name,
+            leading: const _Icon(MemukiIcons.noteType),
+            selected: w.noteTypeId == type.id,
+            onTap: () => w.onNoteType(w.noteTypeId == type.id ? null : type.id),
+          ),
+      if (w.tags.isNotEmpty) ...[
+        section(BrowseSection.tags, l10n.browseSectionTags),
+        if (open(BrowseSection.tags))
+          for (final (tag, depth, parent) in _visible(w.tags, (t) => t.id))
+            _Item(
+              label: tag.name,
+              depth: depth,
+              tree: true,
+              expanded: parent ? !_collapsed.contains(tag.id) : null,
+              onToggle: () => _toggle(tag.id),
+              leading: const _Icon(MemukiIcons.tag),
+              selected: w.tagId == tag.id,
+              onTap: () => w.onTag(w.tagId == tag.id ? null : tag.id),
+            ),
       ],
-      _Section(l10n.browseSectionStates),
-      for (final state in CardFilter.values)
-        _Item(
-          label: cardStateLabel(l10n, state),
-          leading: CardStateMark(state),
-          selected: w.cardFilter == state,
-          onTap: () => w.onCardFilter(w.cardFilter == state ? null : state),
-        ),
+      section(BrowseSection.states, l10n.browseSectionStates),
+      if (open(BrowseSection.states))
+        for (final state in CardFilter.values)
+          _Item(
+            label: cardStateLabel(l10n, state),
+            leading: CardStateMark(state),
+            selected: w.cardFilter == state,
+            onTap: () => w.onCardFilter(w.cardFilter == state ? null : state),
+          ),
     ];
     return ColoredBox(
       color: context.colors.surface,
@@ -152,11 +170,14 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
   }
 }
 
-/// A section heading, set off from the section above by a line.
+/// A section heading, set off from the section above by a line. Clicking it
+/// shows or hides the section's items.
 class _Section extends StatelessWidget {
-  const _Section(this.title);
+  const _Section(this.title, {required this.expanded, required this.onToggle});
 
   final String title;
+  final bool expanded;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -168,19 +189,51 @@ class _Section extends StatelessWidget {
           border: Border(top: BorderSide(color: colors.border)),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Spacing.sm,
-            Spacing.md - 2,
-            Spacing.sm,
-            Spacing.xs + 2,
-          ),
+          padding: const EdgeInsets.only(top: Spacing.xs + 2),
           child: Semantics(
             header: true,
-            child: Text(
-              title,
-              style: context.type.caption
-                  .weight(FontWeight.w600)
-                  .copyWith(color: colors.textMuted, letterSpacing: 0.2),
+            expanded: expanded,
+            child: Pressable(
+              onPressed: onToggle,
+              borderRadius: BorderRadius.circular(Radii.xs),
+              builder: (context, state) => Container(
+                padding: const EdgeInsets.fromLTRB(
+                  Spacing.sm,
+                  Spacing.xs + 2,
+                  Spacing.xs,
+                  Spacing.xs + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: state.hovered ? colors.surfaceSunken : null,
+                  borderRadius: BorderRadius.circular(Radii.xs),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: context.type.caption
+                            .weight(FontWeight.w600)
+                            .copyWith(
+                              color: state.hovered
+                                  ? colors.text
+                                  : colors.textMuted,
+                              letterSpacing: 0.2,
+                            ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: expanded ? 0 : -0.25,
+                      duration: Motion.quick,
+                      child: Icon(
+                        MemukiIcons.expand,
+                        size: 14,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

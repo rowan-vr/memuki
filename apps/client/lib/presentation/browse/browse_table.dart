@@ -28,6 +28,10 @@ abstract interface class TableColumn {
   /// Aligned to the end, as numbers are.
   bool get end;
 
+  /// Holds text to read, such as a field, rather than metadata: shares the
+  /// table's spare room instead of staying at its content's width.
+  bool get flexible;
+
   String label(AppLocalizations l10n);
 }
 
@@ -42,13 +46,16 @@ class FieldColumn implements TableColumn {
   String get id => 'field:${field.id.value}';
 
   @override
-  double get minWidth => 100;
+  double get minWidth => 120;
 
   @override
-  double get maxWidth => 320;
+  double get maxWidth => 480;
 
   @override
   bool get end => false;
+
+  @override
+  bool get flexible => true;
 
   @override
   String label(AppLocalizations l10n) => field.name;
@@ -62,7 +69,7 @@ class FieldColumn implements TableColumn {
 
 enum BrowseColumn implements TableColumn {
   /// The first field; takes the width the other columns leave.
-  sortField(minWidth: 180, maxWidth: 560),
+  sortField(minWidth: 160, maxWidth: 480, flexible: true),
   noteType(minWidth: 90, maxWidth: 240),
   cards(minWidth: 64, maxWidth: 96, end: true),
   card(minWidth: 80, maxWidth: 220),
@@ -73,6 +80,7 @@ enum BrowseColumn implements TableColumn {
     required this.minWidth,
     required this.maxWidth,
     this.end = false,
+    this.flexible = false,
   });
 
   @override
@@ -85,13 +93,13 @@ enum BrowseColumn implements TableColumn {
   final bool end;
 
   @override
+  final bool flexible;
+
+  @override
   String get id => name;
 
   /// The narrowest a column can be resized to.
   static const resizeMin = 48.0;
-
-  /// The sort field takes the room the others leave, but never less.
-  static const minSortFieldWidth = 160.0;
 
   /// The columns of note rows and of card rows, in order.
   static const forNotes = [sortField, noteType, cards];
@@ -265,17 +273,33 @@ class BrowseTable extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final content = _contentWidths(context, l10n, shown);
+        final chrome = _start + _end + (shown.length - 1) * ResizeHandle.width;
         final widths = fitColumns(
           shown,
-          available:
-              constraints.maxWidth -
-              _start -
-              _end -
-              (shown.length - 1) * ResizeHandle.width,
+          available: constraints.maxWidth - chrome,
           content: content,
           chosen: this.widths,
         );
-        return _build(context, l10n, colors, shown, (c) => widths[c.id]!);
+        final table = _build(
+          context,
+          l10n,
+          colors,
+          shown,
+          (c) => widths[c.id]!,
+        );
+        final total = widths.values.fold(chrome, (a, b) => a + b);
+        if (total <= constraints.maxWidth + 0.5) return table;
+        // Wider than the room, as when the editor opens beside columns the
+        // user widened: scroll sideways rather than squeeze their widths.
+        // Desktop scroll behaviour gives it a scrollbar.
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: total,
+            height: constraints.maxHeight,
+            child: table,
+          ),
+        );
       },
     );
   }
@@ -335,12 +359,13 @@ class BrowseTable extends StatelessWidget {
     }) => [
       const SizedBox(width: _start),
       for (final c in shown)
-        if (c == BrowseColumn.sortField)
-          Expanded(child: cell(c))
+        if (c == shown.first)
+          SizedBox(width: width(c), child: cell(c))
         else ...[
           if (handles)
             ResizeHandle(
               semanticLabel: l10n.browseResizeColumn(c.label(l10n)),
+              color: Color.lerp(colors.border, colors.textFaint, 0.5),
               // The handle is on the column's start edge: dragging it
               // towards the start widens the column.
               onResize: (dx) => onResize(c, width(c) - dx),
@@ -366,7 +391,7 @@ class BrowseTable extends StatelessWidget {
         border: Border.symmetric(horizontal: BorderSide(color: colors.border)),
       ),
       child: SizedBox(
-        height: context.layout.dense(36),
+        height: context.layout.dense(40),
         child: Row(
           // Stretched, so the resize handles draw their lines full height.
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,7 +471,7 @@ class _HeaderCell extends StatelessWidget {
                 style: BrowseTable._headerStyle(context.type).copyWith(
                   color: sort != null || state.hovered
                       ? colors.text
-                      : colors.textMuted,
+                      : Color.lerp(colors.textMuted, colors.text, 0.5),
                 ),
               ),
             ),
@@ -496,8 +521,8 @@ class BrowseColumnsMenu extends StatelessWidget {
         semanticLabel: l10n.browseColumns,
         borderRadius: BorderRadius.circular(Radii.sm),
         builder: (context, state) => Container(
-          width: 32,
-          height: 32,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             color: state.pressed
                 ? colors.border
@@ -603,54 +628,40 @@ class _Cell extends StatelessWidget {
   }
 }
 
-/// Widths for [shown] columns sharing [available] room. Each starts at the
-/// width it was given, or its [content] width kept between its minimum and
-/// maximum. Spare room widens the other columns sized to content, up to
-/// their maximum, in proportion; the sort field gets what is left. When there is too
-/// little, the other columns shrink in proportion so a row never overflows.
+/// Widths for [shown] columns in [available] room. A width the user
+/// [chosen] is kept as it is. Metadata columns are as wide as their
+/// [content], within their range. Flexible text columns share what is left
+/// in proportion to their content, never narrower than their minimum; when
+/// that does not fit, the widths add up to more than [available] and the
+/// table scrolls sideways.
+const _shareBase = 160.0;
+
 Map<String, double> fitColumns(
   List<TableColumn> shown, {
   required double available,
   required Map<String, double> content,
   required Map<String, double> chosen,
 }) {
-  double start(TableColumn c) =>
-      chosen[c.id] ??
+  double fitted(TableColumn c) =>
       (content[c.id] ?? c.minWidth).clamp(c.minWidth, c.maxWidth);
-  final out = {for (final c in shown) c.id: start(c)};
-  final others = [
+  final out = <String, double>{
     for (final c in shown)
-      if (c != BrowseColumn.sortField) c,
+      if (chosen[c.id] case final w?)
+        c.id: w
+      else if (!c.flexible)
+        c.id: fitted(c),
+  };
+  final open = [
+    for (final c in shown)
+      if (!out.containsKey(c.id)) c,
   ];
-  final sortField = shown.contains(BrowseColumn.sortField)
-      ? out[BrowseColumn.sortField.id]!
-      : 0.0;
-  var spare = available - out.values.fold(0.0, (a, b) => a + b);
-  if (spare > 0) {
-    final growing = [
-      for (final c in others)
-        if (!chosen.containsKey(c.id)) c,
-    ];
-    final total = growing.fold(0.0, (a, c) => a + out[c.id]!);
-    for (final c in growing) {
-      final grown = (out[c.id]! + spare * out[c.id]! / total).clamp(
-        0.0,
-        c.maxWidth,
-      );
-      out[c.id] = grown;
-    }
-  } else {
-    final room = available - BrowseColumn.minSortFieldWidth;
-    final total = others.fold(0.0, (a, c) => a + out[c.id]!);
-    if (total > room && total > 0) {
-      for (final c in others) {
-        out[c.id] = out[c.id]! * (room / total).clamp(0.0, 1.0);
-      }
-    }
-  }
-  if (sortField > 0) {
-    spare = available - others.fold(0.0, (a, c) => a + out[c.id]!);
-    out[BrowseColumn.sortField.id] = spare;
+  final room = available - out.values.fold(0.0, (a, b) => a + b);
+  // A base added to each share keeps short and long text columns within
+  // about a factor of two of each other.
+  double share(TableColumn c) => fitted(c) + _shareBase;
+  final weight = open.fold(0.0, (a, c) => a + share(c));
+  for (final c in open) {
+    out[c.id] = (room * share(c) / weight).clamp(c.minWidth, double.infinity);
   }
   return out;
 }

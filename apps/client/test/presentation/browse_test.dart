@@ -367,4 +367,20 @@ void main() {
     await settle(tester);
     expect(find.text('Back'), findsNothing);
   });
+
+  browseTest('collapses sidebar sections and remembers them', (tester) async {
+    final preferences = MemoryDevicePreferences();
+    await pump(tester, preferences: preferences);
+    expect(find.text('godan'), findsWidgets);
+    await tester.tap(find.text('Tags'));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text('godan'),
+      ),
+      findsNothing,
+    );
+    expect(preferences.getString(browseLayoutKey), contains('"tags"'));
+  });
 }

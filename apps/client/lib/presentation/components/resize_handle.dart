@@ -16,7 +16,11 @@ class ResizeHandle extends StatefulWidget {
     required this.onResize,
     this.onResized,
     this.line = true,
+    this.color,
   });
+
+  /// The line's colour at rest; the border colour by default.
+  final Color? color;
 
   final String semanticLabel;
   final ValueChanged<double> onResize;
@@ -30,7 +34,7 @@ class ResizeHandle extends StatefulWidget {
   static const step = 16.0;
 
   /// The width the handle takes, wider than its line to be easy to hit.
-  static const width = 7.0;
+  static const width = 9.0;
 
   @override
   State<ResizeHandle> createState() => _ResizeHandleState();
@@ -83,7 +87,7 @@ class _ResizeHandleState extends State<ResizeHandle> {
                 color: active
                     ? colors.accent.base
                     : widget.line
-                    ? colors.border
+                    ? widget.color ?? colors.border
                     : null,
               ),
             ),

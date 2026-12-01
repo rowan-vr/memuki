@@ -34,7 +34,11 @@ class SegmentedChoice<T> extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.tone,
+    this.height,
   });
+
+  /// A fixed height, to match the controls beside it in a toolbar.
+  final double? height;
 
   final List<Choice<T>> choices;
   final T selected;
@@ -72,6 +76,7 @@ class SegmentedChoice<T> extends StatelessWidget {
                   choice: choice,
                   selected: choice.value == selected,
                   tone: tone,
+                  height: height == null ? null : height! - 6,
                   onTap: () => onSelected(choice.value),
                 ),
               ),
@@ -88,8 +93,10 @@ class _Segment<T> extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.tone,
+    this.height,
   });
 
+  final double? height;
   final Choice<T> choice;
   final bool selected;
   final VoidCallback onTap;
@@ -107,9 +114,10 @@ class _Segment<T> extends StatelessWidget {
       builder: (context, state) => AnimatedContainer(
         duration: Motion.quick,
         curve: Motion.settle,
+        height: height,
         padding: EdgeInsets.symmetric(
           horizontal: Spacing.md - 4,
-          vertical: context.layout.dense(Spacing.xs + 2),
+          vertical: height == null ? context.layout.dense(Spacing.xs + 2) : 0,
         ),
         decoration: BoxDecoration(
           color: state.hovered && !selected

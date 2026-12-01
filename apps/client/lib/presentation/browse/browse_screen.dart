@@ -125,6 +125,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     true: {for (final c in BrowseColumn.hiddenForCards) c.id},
   };
 
+  /// Sidebar sections collapsed, by [BrowseSection.name].
+  final _collapsedSections = <String>{};
+
   /// Field columns shown or hidden from the columns menu; the others follow
   /// [_fieldShownByDefault].
   final _fieldShown = <String, bool>{};
@@ -175,6 +178,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           in (json['fields'] as Map<String, dynamic>? ?? {}).entries) {
         _fieldShown[key] = value as bool;
       }
+      _collapsedSections.addAll([
+        for (final name in json['collapsed'] as List<dynamic>? ?? const [])
+          name as String,
+      ]);
       final hidden = json['hidden'] as Map<String, dynamic>? ?? {};
       final sorts = json['sort'] as Map<String, dynamic>? ?? {};
       for (final (cards, name) in [(false, 'notes'), (true, 'cards')]) {
@@ -209,6 +216,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               'sidebar': _sidebarWidth,
               'widths': _widths,
               'fields': _fieldShown,
+              'collapsed': [..._collapsedSections],
               'hidden': {
                 'notes': [..._hidden[false]!],
                 'cards': [..._hidden[true]!],
@@ -578,6 +586,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                               onTag: (id) => setState(() => _tagId = id),
                               onCardFilter: (f) =>
                                   setState(() => _cardFilter = f),
+                              collapsed: _collapsedSections,
+                              onToggleSection: (section) {
+                                setState(() {
+                                  if (!_collapsedSections.remove(
+                                    section.name,
+                                  )) {
+                                    _collapsedSections.add(section.name);
+                                  }
+                                });
+                                _saveLayout();
+                              },
                               onClear: () => setState(() {
                                 _deckId = null;
                                 _noteTypeId = null;
@@ -677,7 +696,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         Spacing.md,
         _barTop,
         Spacing.md,
-        Spacing.sm + 2,
+        Spacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -710,6 +729,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               Semantics(
                 label: l10n.browseShow,
                 child: SegmentedChoice<bool>(
+                  height: _controlHeight,
                   tone: colors.accent,
                   choices: [
                     Choice(false, l10n.browseNotes),
@@ -730,7 +750,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               ),
             ],
           ),
-          const SizedBox(height: Spacing.sm + 2),
+          const SizedBox(height: Spacing.md - 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -741,6 +761,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     MenuChip<DeckId?>(
+                      height: _chipHeight,
                       semanticLabel: l10n.browseDeck,
                       tone: active(_deckId),
                       choices: [
@@ -756,6 +777,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       onSelected: (id) => setState(() => _deckId = id),
                     ),
                     MenuChip<NoteTypeId?>(
+                      height: _chipHeight,
                       semanticLabel: l10n.browseNoteType,
                       tone: active(_noteTypeId),
                       choices: [
@@ -767,6 +789,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     ),
                     if (tags.isNotEmpty)
                       MenuChip<TagId?>(
+                        height: _chipHeight,
                         semanticLabel: l10n.browseTag,
                         tone: active(_tagId),
                         choices: [
@@ -782,6 +805,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                         onSelected: (id) => setState(() => _tagId = id),
                       ),
                     MenuChip<CardFilter?>(
+                      height: _chipHeight,
                       semanticLabel: l10n.browseCardState,
                       tone: active(_cardFilter),
                       choices: [
@@ -807,7 +831,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               ),
               const SizedBox(width: Spacing.md),
               SizedBox(
-                height: 32,
+                height: _chipHeight,
                 child: Row(
                   children: [
                     // Announced when it changes, so a search is heard to have done
@@ -871,6 +895,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 /// Where the first line of the sidebar and toolbar starts, so it lines up
 /// with the header of the editor beside them.
 const _barTop = Spacing.sm;
+
+/// Heights of the toolbar's controls: the search line, and the filter line.
+const _controlHeight = 40.0;
+const _chipHeight = 34.0;
 
 /// The browser's title, after a back button when there is somewhere to go
 /// back to. Compact, as a desktop window's header is.
