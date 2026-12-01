@@ -44,6 +44,22 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
     StatefulShellBranchData.$branch(
       routes: [
         GoRouteData.$route(
+          path: '/browse',
+          hasOverriddenOnExit: false,
+          factory: $BrowseRoute._fromState,
+          routes: [
+            GoRouteData.$route(
+              path: 'notes/:id',
+              hasOverriddenOnExit: false,
+              factory: $BrowseNoteRoute._fromState,
+            ),
+          ],
+        ),
+      ],
+    ),
+    StatefulShellBranchData.$branch(
+      routes: [
+        GoRouteData.$route(
           path: '/settings',
           hasOverriddenOnExit: false,
           factory: $SettingsRoute._fromState,
@@ -172,6 +188,50 @@ mixin $DecksRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/decks');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $BrowseRoute on GoRouteData {
+  static BrowseRoute _fromState(GoRouterState state) => const BrowseRoute();
+
+  @override
+  String get location => GoRouteData.$location('/browse');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $BrowseNoteRoute on GoRouteData {
+  static BrowseNoteRoute _fromState(GoRouterState state) =>
+      BrowseNoteRoute(id: state.pathParameters['id']!);
+
+  BrowseNoteRoute get _self => this as BrowseNoteRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/browse/notes/${Uri.encodeComponent(_self.id)}');
 
   @override
   void go(BuildContext context) => context.go(location);

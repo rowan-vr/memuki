@@ -267,7 +267,9 @@ class NoteRepository {
     return {for (final f in rows) f.fieldId: f.value};
   }
 
-  /// Inserts or updates [fields], reviving tombstoned values.
+  /// Inserts or updates [fields], reviving tombstoned values, and indexes
+  /// them for search. Tombstoned values keep their index rows, which search
+  /// skips through `note_fields`.
   Future<void> _writeFields(
     NoteId noteId,
     Map<FieldDefinitionId, String> fields,
@@ -283,6 +285,19 @@ class NoteRepository {
           deleted: const Value(false),
         ),
     ]);
+    const row =
+        '(SELECT rowid FROM note_fields WHERE note_id = ?1 AND field_id = ?2)';
+    for (final MapEntry(:key, :value) in fields.entries) {
+      final ids = [
+        noteIdConverter.toSql(noteId),
+        fieldDefinitionIdConverter.toSql(key),
+      ];
+      b.customStatement('DELETE FROM note_search WHERE rowid = $row', ids);
+      b.customStatement(
+        'INSERT INTO note_search (rowid, plain_text) SELECT $row, ?3',
+        [...ids, plainTextOf(value)],
+      );
+    }
   });
 
   /// Loads the notes matching [filter] with their field values.

@@ -1,0 +1,10 @@
+-- The plain text of note field values, for search. Derived and local: never
+-- synced, and rebuilt from note_fields when needed. Each row's rowid is the
+-- rowid of its note_fields row, so visibility comes from that row.
+--
+-- The trigram tokenizer matches substrings in any script, and LIKE uses the
+-- index for patterns of three or more characters and scans for shorter ones.
+CREATE VIRTUAL TABLE note_search USING fts5(
+  plain_text,
+  tokenize = 'trigram'
+);

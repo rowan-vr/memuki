@@ -50,9 +50,16 @@ const lastDeckKey = 'notes.lastDeck';
 /// waits until every required field is filled and the note makes a card.
 /// A duplicate, and marks a field does not allow, only warn.
 class NoteEditorScreen extends ConsumerStatefulWidget {
-  const NoteEditorScreen({super.key, this.id});
+  const NoteEditorScreen({super.key, this.id, this.dirty, this.onDeleted});
 
   final NoteId? id;
+
+  /// Set to whether there are unsaved changes, for an editor shown beside
+  /// other content, where leaving does not go through a pop.
+  final ValueNotifier<bool>? dirty;
+
+  /// Called after the note is deleted; goes Home when null.
+  final VoidCallback? onDeleted;
 
   @override
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -254,7 +261,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
     if (!ok || !mounted) return;
     await ref.read(noteRepositoryProvider).deleteNote(_saved!.id);
-    if (mounted) const HomeRoute().go(context);
+    widget.dirty?.value = false;
+    if (!mounted) return;
+    if (widget.onDeleted case final onDeleted?) {
+      onDeleted();
+    } else {
+      const HomeRoute().go(context);
+    }
   }
 
   Future<void> _leave() async {
@@ -322,6 +335,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         if (field.isMissing(_controller(field.id).nodes)) field.id,
     ];
     final dirty = _dirty(type);
+    widget.dirty?.value = dirty;
     final canSave =
         dirty &&
         !_busy &&

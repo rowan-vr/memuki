@@ -1115,5 +1115,124 @@
   "builtInClozeExtra": "Extra",
   "@builtInClozeExtra": {
     "description": "Built-in Cloze: the field holding more to show on the back."
+  },
+  "navBrowse": "Browse",
+  "@navBrowse": {
+    "description": "Navigation destination for the note and card browser."
+  },
+  "browseSearch": "Search",
+  "@browseSearch": {
+    "description": "Browser: label of the box that searches the text of all fields."
+  },
+  "browseNotes": "Notes",
+  "@browseNotes": {
+    "description": "Browser: shows one row per note."
+  },
+  "browseCards": "Cards",
+  "@browseCards": {
+    "description": "Browser: shows one row per card."
+  },
+  "browseShow": "Show",
+  "@browseShow": {
+    "description": "Browser: screen reader label of the notes/cards switch."
+  },
+  "browseDeck": "Deck",
+  "@browseDeck": {
+    "description": "Browser: screen reader label of the deck filter."
+  },
+  "browseAllDecks": "All decks",
+  "@browseAllDecks": {
+    "description": "Browser: the deck filter when it does not filter."
+  },
+  "browseNoteType": "Note type",
+  "@browseNoteType": {
+    "description": "Browser: screen reader label of the note type filter."
+  },
+  "browseAllNoteTypes": "All note types",
+  "@browseAllNoteTypes": {
+    "description": "Browser: the note type filter when it does not filter."
+  },
+  "browseTag": "Tag",
+  "@browseTag": {
+    "description": "Browser: screen reader label of the tag filter."
+  },
+  "browseAllTags": "All tags",
+  "@browseAllTags": {
+    "description": "Browser: the tag filter when it does not filter."
+  },
+  "browseCardState": "Card state",
+  "@browseCardState": {
+    "description": "Browser: screen reader label of the card state filter."
+  },
+  "browseAnyState": "Any state",
+  "@browseAnyState": {
+    "description": "Browser: the card state filter when it does not filter."
+  },
+  "cardStateNew": "New",
+  "@cardStateNew": {
+    "description": "A card that has not been studied yet."
+  },
+  "cardStateLearning": "Learning",
+  "@cardStateLearning": {
+    "description": "A card in learning or relearning steps."
+  },
+  "cardStateReview": "Review",
+  "@cardStateReview": {
+    "description": "A card in regular review."
+  },
+  "cardStateBurned": "Burned",
+  "@cardStateBurned": {
+    "description": "A burned card: retired from reviews."
+  },
+  "cardStateSuspended": "Suspended",
+  "@cardStateSuspended": {
+    "description": "A suspended card: left out of studying until unsuspended."
+  },
+  "cardStateBuried": "Buried",
+  "@cardStateBuried": {
+    "description": "A buried card: left out of studying until a later day."
+  },
+  "browseEmpty": "No notes yet. Add one from Home.",
+  "@browseEmpty": {
+    "description": "Browser: shown when the collection has no notes."
+  },
+  "browseNoMatches": "Nothing matches. Try other words or filters.",
+  "@browseNoMatches": {
+    "description": "Browser: shown when no notes or cards match the search and filters."
+  },
+  "browseSelect": "Select a note to edit it.",
+  "@browseSelect": {
+    "description": "Browser: shown beside the list on wide windows when no note is selected."
+  },
+  "browseUntitled": "(empty)",
+  "@browseUntitled": {
+    "description": "Browser: a note whose first field is empty."
+  },
+  "browseCount": "{count, plural, =1{1 result} other{{count} results}}",
+  "@browseCount": {
+    "description": "Browser: how many notes or cards match.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseNoteCards": "{count, plural, =0{no cards} =1{1 card} other{{count} cards}}",
+  "@browseNoteCards": {
+    "description": "Browser: how many cards a note has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseDue": "due {date}",
+  "@browseDue": {
+    "description": "Browser: when a card is next due.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

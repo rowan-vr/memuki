@@ -3,6 +3,179 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class NoteSearch extends Table
+    with
+        TableInfo<NoteSearch, NoteSearchData>,
+        VirtualTableInfo<NoteSearch, NoteSearchData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  NoteSearch(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _plainTextMeta = const VerificationMeta(
+    'plainText',
+  );
+  late final GeneratedColumn<String> plainText = GeneratedColumn<String>(
+    'plain_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [plainText];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'note_search';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NoteSearchData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plain_text')) {
+      context.handle(
+        _plainTextMeta,
+        plainText.isAcceptableOrUnknown(data['plain_text']!, _plainTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_plainTextMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => const {};
+  @override
+  NoteSearchData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NoteSearchData(
+      plainText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plain_text'],
+      )!,
+    );
+  }
+
+  @override
+  NoteSearch createAlias(String alias) {
+    return NoteSearch(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+  @override
+  String get moduleAndArgs => 'fts5(plain_text, tokenize = \'trigram\')';
+}
+
+class NoteSearchData extends DataClass implements Insertable<NoteSearchData> {
+  final String plainText;
+  const NoteSearchData({required this.plainText});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plain_text'] = Variable<String>(plainText);
+    return map;
+  }
+
+  NoteSearchCompanion toCompanion(bool nullToAbsent) {
+    return NoteSearchCompanion(plainText: Value(plainText));
+  }
+
+  factory NoteSearchData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NoteSearchData(
+      plainText: serializer.fromJson<String>(json['plain_text']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'plain_text': serializer.toJson<String>(plainText),
+    };
+  }
+
+  NoteSearchData copyWith({String? plainText}) =>
+      NoteSearchData(plainText: plainText ?? this.plainText);
+  NoteSearchData copyWithCompanion(NoteSearchCompanion data) {
+    return NoteSearchData(
+      plainText: data.plainText.present ? data.plainText.value : this.plainText,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NoteSearchData(')
+          ..write('plainText: $plainText')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => plainText.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NoteSearchData && other.plainText == this.plainText);
+}
+
+class NoteSearchCompanion extends UpdateCompanion<NoteSearchData> {
+  final Value<String> plainText;
+  final Value<int> rowid;
+  const NoteSearchCompanion({
+    this.plainText = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NoteSearchCompanion.insert({
+    required String plainText,
+    this.rowid = const Value.absent(),
+  }) : plainText = Value(plainText);
+  static Insertable<NoteSearchData> custom({
+    Expression<String>? plainText,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (plainText != null) 'plain_text': plainText,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NoteSearchCompanion copyWith({Value<String>? plainText, Value<int>? rowid}) {
+    return NoteSearchCompanion(
+      plainText: plainText ?? this.plainText,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (plainText.present) {
+      map['plain_text'] = Variable<String>(plainText.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NoteSearchCompanion(')
+          ..write('plainText: $plainText, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CollectionsTable extends Collections
     with TableInfo<$CollectionsTable, CollectionRow> {
   @override
@@ -9799,6 +9972,7 @@ class SchedulingStatesCompanion extends UpdateCompanion<SchedulingStateRow> {
 abstract class _$MemukiDatabase extends GeneratedDatabase {
   _$MemukiDatabase(QueryExecutor e) : super(e);
   $MemukiDatabaseManager get managers => $MemukiDatabaseManager(this);
+  late final NoteSearch noteSearch = NoteSearch(this);
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final VisibleCollections visibleCollections = VisibleCollections(this);
   late final $DecksTable decks = $DecksTable(this);
@@ -10044,6 +10218,7 @@ abstract class _$MemukiDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    noteSearch,
     collections,
     visibleCollections,
     decks,
@@ -10319,6 +10494,128 @@ abstract class _$MemukiDatabase extends GeneratedDatabase {
   ]);
 }
 
+typedef $NoteSearchCreateCompanionBuilder = NoteSearchCompanion Function({
+  required String plainText,
+  Value<int> rowid,
+});
+typedef $NoteSearchUpdateCompanionBuilder = NoteSearchCompanion Function({
+  Value<String> plainText,
+  Value<int> rowid,
+});
+
+class $NoteSearchFilterComposer extends Composer<_$MemukiDatabase, NoteSearch> {
+  $NoteSearchFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get plainText => $composableBuilder(
+    column: $table.plainText,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $NoteSearchOrderingComposer
+    extends Composer<_$MemukiDatabase, NoteSearch> {
+  $NoteSearchOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get plainText => $composableBuilder(
+    column: $table.plainText,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $NoteSearchAnnotationComposer
+    extends Composer<_$MemukiDatabase, NoteSearch> {
+  $NoteSearchAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get plainText =>
+      $composableBuilder(column: $table.plainText, builder: (column) => column);
+}
+
+class $NoteSearchTableManager
+    extends
+        RootTableManager<
+          _$MemukiDatabase,
+          NoteSearch,
+          NoteSearchData,
+          $NoteSearchFilterComposer,
+          $NoteSearchOrderingComposer,
+          $NoteSearchAnnotationComposer,
+          $NoteSearchCreateCompanionBuilder,
+          $NoteSearchUpdateCompanionBuilder,
+          (
+            NoteSearchData,
+            BaseReferences<_$MemukiDatabase, NoteSearch, NoteSearchData>,
+          ),
+          NoteSearchData,
+          PrefetchHooks Function()
+        > {
+  $NoteSearchTableManager(_$MemukiDatabase db, NoteSearch table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $NoteSearchFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $NoteSearchOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $NoteSearchAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> plainText = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => NoteSearchCompanion(plainText: plainText, rowid: rowid),
+          createCompanionCallback: ({
+            required String plainText,
+            Value<int> rowid = const Value.absent(),
+          }) => NoteSearchCompanion.insert(plainText: plainText, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<NoteSearch, NoteSearchData>(table),
+                  BaseReferences<_$MemukiDatabase, NoteSearch, NoteSearchData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $NoteSearchProcessedTableManager =
+    ProcessedTableManager<
+      _$MemukiDatabase,
+      NoteSearch,
+      NoteSearchData,
+      $NoteSearchFilterComposer,
+      $NoteSearchOrderingComposer,
+      $NoteSearchAnnotationComposer,
+      $NoteSearchCreateCompanionBuilder,
+      $NoteSearchUpdateCompanionBuilder,
+      (
+        NoteSearchData,
+        BaseReferences<_$MemukiDatabase, NoteSearch, NoteSearchData>,
+      ),
+      NoteSearchData,
+      PrefetchHooks Function()
+    >;
 typedef $$CollectionsTableCreateCompanionBuilder =
     CollectionsCompanion Function({
       required Hlc hlc,
@@ -18263,6 +18560,8 @@ typedef $$SchedulingStatesTableProcessedTableManager =
 class $MemukiDatabaseManager {
   final _$MemukiDatabase _db;
   $MemukiDatabaseManager(this._db);
+  $NoteSearchTableManager get noteSearch =>
+      $NoteSearchTableManager(_db, _db.noteSearch);
   $$CollectionsTableTableManager get collections =>
       $$CollectionsTableTableManager(_db, _db.collections);
   $$DecksTableTableManager get decks =>

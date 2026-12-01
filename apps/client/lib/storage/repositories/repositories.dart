@@ -1,4 +1,5 @@
 import '../database.dart';
+import 'browse_repository.dart';
 import 'collection_repository.dart';
 import 'note_repository.dart';
 import 'note_type_repository.dart';
@@ -17,7 +18,8 @@ class Repositories {
       notes = NoteRepository(db),
       presets = PresetRepository(db),
       cards = StudyCardRepository(db),
-      reviews = ReviewRepository(db);
+      reviews = ReviewRepository(db),
+      browse = BrowseRepository(db);
 
   final MemukiDatabase db;
   final CollectionRepository collections;
@@ -27,4 +29,5 @@ class Repositories {
   final PresetRepository presets;
   final StudyCardRepository cards;
   final ReviewRepository reviews;
+  final BrowseRepository browse;
 }

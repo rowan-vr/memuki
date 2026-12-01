@@ -20,6 +20,7 @@ import '../components/icons.dart';
 import '../components/panel.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
+import '../components/text_input.dart';
 import '../content/block_editing.dart';
 import '../content/card_view.dart';
 import '../content/inline_editor.dart' show markLabel;
@@ -221,7 +222,7 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
                       _Problems(problems: shown),
                       const SizedBox(height: Spacing.lg),
                     ],
-                    _TextInput(controller: _name, label: l10n.noteTypeName),
+                    TextInput(controller: _name, label: l10n.noteTypeName),
                     const SizedBox(height: Spacing.xl),
                     SectionHeader(title: l10n.noteTypeFields),
                     _Fields(draft: draft, onChanged: _change),
@@ -267,48 +268,6 @@ class _Problems extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A one-line text field in the look of the app's inputs.
-class _TextInput extends StatelessWidget {
-  const _TextInput({
-    required this.controller,
-    required this.label,
-    this.hint,
-    this.error,
-    this.focusNode,
-    this.onChanged,
-    this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final String? hint;
-  final String? error;
-  final FocusNode? focusNode;
-  final ValueChanged<String>? onChanged;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    focusNode: focusNode,
-    onChanged: onChanged,
-    onSubmitted: onSubmitted,
-    style: context.type.body,
-    decoration: InputDecoration(
-      labelText: label,
-      hintText: hint,
-      errorText: error,
-      isDense: true,
-      filled: true,
-      fillColor: context.colors.surfaceSunken,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.sm),
-        borderSide: BorderSide.none,
-      ),
-    ),
-  );
 }
 
 /// A name that is put into the draft only when it is done: on enter or when
@@ -371,7 +330,7 @@ class _NameInputState extends State<_NameInput> {
   }
 
   @override
-  Widget build(BuildContext context) => _TextInput(
+  Widget build(BuildContext context) => TextInput(
     controller: _controller,
     focusNode: _focus,
     label: widget.label,
@@ -628,7 +587,7 @@ class _FieldSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TextInput(
+        TextInput(
           controller: language,
           label: l10n.noteTypeFieldLanguage,
           hint: l10n.noteTypeFieldLanguageHint,

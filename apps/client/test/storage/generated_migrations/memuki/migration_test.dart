@@ -679,6 +679,42 @@ void main() {
       expect(row.read<String>('hlc'), hlc);
     });
 
+    test('v10 to v11 indexes the plain text of live field values', () async {
+      final schema = await seeded(10);
+      addCard(schema);
+      final note = schema.rawDatabase
+          .select('SELECT note_id FROM study_cards')
+          .single['note_id'];
+      for (final (position, value, deleted) in [
+        (0, '{ruby てんき | 天気}', 0),
+        (1, 'removed', 1),
+      ]) {
+        final field = fieldDefinitionIdConverter.toSql(
+          FieldDefinitionId.generate(),
+        );
+        schema.rawDatabase
+          ..execute(
+            'INSERT INTO field_definitions (id, note_type_id, position, '
+            "name, type, hlc) VALUES (?, ?, ?, 'Field $position', 'text', ?)",
+            [field, noteTypeIdConverter.toSql(noteType), position, hlc],
+          )
+          ..execute(
+            'INSERT INTO note_fields (note_id, field_id, value, hlc, deleted) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [note, field, value, hlc, deleted],
+          );
+      }
+
+      final db = MemukiDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 11);
+
+      final rows = await db
+          .customSelect('SELECT plain_text FROM note_search')
+          .get();
+      expect(rows.map((r) => r.read<String>('plain_text')), ['天気']);
+    });
+
     test(
       'v8 to v9 leaves templates of a note type without fields blank',
       () async {

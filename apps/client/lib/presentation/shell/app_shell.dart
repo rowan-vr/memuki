@@ -28,6 +28,7 @@ class AppShell extends ConsumerWidget {
     final destinations = [
       NavDestination(icon: MemukiIcons.home, label: l10n.navHome),
       NavDestination(icon: MemukiIcons.decks, label: l10n.navDecks),
+      NavDestination(icon: MemukiIcons.search, label: l10n.navBrowse),
       NavDestination(icon: MemukiIcons.settings, label: l10n.navSettings),
       if (ref.watch(developerToolsProvider))
         const NavDestination(icon: MemukiIcons.developer, label: 'Developer'),
