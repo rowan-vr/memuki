@@ -109,6 +109,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
   bool _burn = true;
   bool _leech = true;
   bool _fuzz = true;
+  Lateness _lateness = Lateness.added;
 
   /// Whether advanced settings are shown. Hidden ones keep their values.
   bool _advanced = false;
@@ -195,6 +196,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
       set('hardMultiplierPercent', c.hardMultiplierPercent);
       set('easyBonusPercent', c.easyBonusPercent);
       _fuzz = c.fuzz;
+      _lateness = c.lateness;
     }
     _baseline = _snapshot();
   }
@@ -211,6 +213,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
     _burn,
     _leech,
     _fuzz,
+    _lateness,
   ].join('\u0000');
 
   bool get _dirty => _preset != null && _snapshot() != _baseline;
@@ -307,6 +310,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
               ])
                 key: _int(key)!,
               'fuzz': _fuzz,
+              'lateness': _lateness.name,
             },
     );
   }
@@ -699,6 +703,19 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
                   onPressed: () => setState(() => _fuzz = !_fuzz),
                 ),
               ),
+              _Setting(
+                label: l10n.presetLateness,
+                child: SegmentedChoice(
+                  choices: [
+                    Choice(Lateness.added, l10n.presetLatenessAdded),
+                    Choice(Lateness.multiplied, l10n.presetLatenessMultiplied),
+                    Choice(Lateness.ignored, l10n.presetLatenessIgnored),
+                  ],
+                  selected: _lateness,
+                  onSelected: (v) => setState(() => _lateness = v),
+                ),
+              ),
+              _help(l10n.presetLatenessHelp),
             ],
           ),
           (

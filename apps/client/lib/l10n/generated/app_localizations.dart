@@ -2656,6 +2656,36 @@ abstract class AppLocalizations {
   /// **'Vary intervals slightly'**
   String get presetFuzzEnabled;
 
+  /// Preset editor: setting for how days past due count toward the next interval.
+  ///
+  /// In en, this message translates to:
+  /// **'Late reviews'**
+  String get presetLateness;
+
+  /// Preset editor: choice. Late days lengthen the interval but are not multiplied by the ease.
+  ///
+  /// In en, this message translates to:
+  /// **'Add late days'**
+  String get presetLatenessAdded;
+
+  /// Preset editor: choice. Late days are multiplied by the ease, as in Anki.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiply (Anki)'**
+  String get presetLatenessMultiplied;
+
+  /// Preset editor: choice. Late days do not count.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get presetLatenessIgnored;
+
+  /// Preset editor: help under the late reviews setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembering a card you reviewed late lengthens its next Good or Easy interval. Adding counts the extra days once. Multiplying grows them by the ease, so a very overdue card can jump straight to burned.'**
+  String get presetLatenessHelp;
+
   /// Preset editor: section.
   ///
   /// In en, this message translates to:

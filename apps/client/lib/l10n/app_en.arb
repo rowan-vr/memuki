@@ -1871,6 +1871,26 @@
   "@presetFuzzEnabled": {
     "description": "Preset editor: chip, so cards learned together don't fall due together."
   },
+  "presetLateness": "Late reviews",
+  "@presetLateness": {
+    "description": "Preset editor: setting for how days past due count toward the next interval."
+  },
+  "presetLatenessAdded": "Add late days",
+  "@presetLatenessAdded": {
+    "description": "Preset editor: choice. Late days lengthen the interval but are not multiplied by the ease."
+  },
+  "presetLatenessMultiplied": "Multiply (Anki)",
+  "@presetLatenessMultiplied": {
+    "description": "Preset editor: choice. Late days are multiplied by the ease, as in Anki."
+  },
+  "presetLatenessIgnored": "Ignore",
+  "@presetLatenessIgnored": {
+    "description": "Preset editor: choice. Late days do not count."
+  },
+  "presetLatenessHelp": "Remembering a card you reviewed late lengthens its next Good or Easy interval. Adding counts the extra days once. Multiplying grows them by the ease, so a very overdue card can jump straight to burned.",
+  "@presetLatenessHelp": {
+    "description": "Preset editor: help under the late reviews setting."
+  },
   "presetEase": "Ease",
   "@presetEase": {
     "description": "Preset editor: section."

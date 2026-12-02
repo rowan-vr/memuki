@@ -1777,6 +1777,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presetFuzzEnabled => 'Vary intervals slightly';
 
   @override
+  String get presetLateness => 'Late reviews';
+
+  @override
+  String get presetLatenessAdded => 'Add late days';
+
+  @override
+  String get presetLatenessMultiplied => 'Multiply (Anki)';
+
+  @override
+  String get presetLatenessIgnored => 'Ignore';
+
+  @override
+  String get presetLatenessHelp =>
+      'Remembering a card you reviewed late lengthens its next Good or Easy interval. Adding counts the extra days once. Multiplying grows them by the ease, so a very overdue card can jump straight to burned.';
+
+  @override
   String get presetEase => 'Ease';
 
   @override
