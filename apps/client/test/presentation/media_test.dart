@@ -70,6 +70,18 @@ void main() {
     }
   }
 
+  /// Pumps until [finder] matches, for widgets that wait on real file I/O,
+  /// which can outlast [settle] on a busy machine. Gives up after 5 s.
+  Future<Finder> waitFor(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 250 && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    return finder;
+  }
+
   /// A test that ends by taking the widgets down, so nothing is left
   /// loading or playing when it ends, even when it fails.
   void mediaTest(String description, WidgetTesterCallback body) =>
@@ -112,7 +124,7 @@ void main() {
       find.byWidgetPredicate((w) => w is Pressable && w.semanticLabel == label);
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.tap(labelled(label));
+    await tester.tap(await waitFor(tester, labelled(label)));
     await settle(tester);
   }
 
@@ -173,7 +185,10 @@ void main() {
       await tap(tester, 'Play chime.mp3');
       audio.fail();
       await settle(tester);
-      expect(find.text("chime.mp3 · can't play"), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text("chime.mp3 · can't play")),
+        findsOneWidget,
+      );
     });
 
     mediaTest('does not play a file that is not a sound', (tester) async {
@@ -182,12 +197,18 @@ void main() {
 
       await tap(tester, 'Play kanji.png');
       expect(audio.sources, isEmpty);
-      expect(find.text("kanji.png · can't play"), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text("kanji.png · can't play")),
+        findsOneWidget,
+      );
     });
 
     mediaTest('says when the file is missing', (tester) async {
       await show(tester, '{audio gone.mp3}');
-      expect(find.text('gone.mp3 · missing'), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text('gone.mp3 · missing')),
+        findsOneWidget,
+      );
     });
 
     mediaTest('plays nothing for an empty list', (tester) async {
@@ -206,7 +227,10 @@ void main() {
 
     mediaTest('say when the file is missing', (tester) async {
       await show(tester, '{image gone.png}');
-      expect(find.text('gone.png · missing'), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text('gone.png · missing')),
+        findsOneWidget,
+      );
     });
 
     mediaTest('say when the file is not a picture', (tester) async {
@@ -216,7 +240,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pump();
-      expect(find.text("broken.png · can't show"), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text("broken.png · can't show")),
+        findsOneWidget,
+      );
     });
   });
 
@@ -238,6 +265,7 @@ void main() {
           child: ContentView(parseContent('{video clip.mp4}').nodes),
         ),
       );
+      await waitFor(tester, labelled('Unmute'));
       expect(video.calls, contains('play'));
       expect(video.volumes.last, 0);
       expect(
@@ -266,13 +294,19 @@ void main() {
       useVideo(fails: true);
       await add(tester, 'clip.mp4', [0, 1, 2]);
       await show(tester, '{video clip.mp4}');
-      expect(find.text("clip.mp4 · can't play"), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text("clip.mp4 · can't play")),
+        findsOneWidget,
+      );
     });
 
     mediaTest('say when the file is missing', (tester) async {
       useVideo();
       await show(tester, '{video gone.mp4}');
-      expect(find.text('gone.mp4 · missing'), findsOneWidget);
+      expect(
+        await waitFor(tester, find.text('gone.mp4 · missing')),
+        findsOneWidget,
+      );
     });
   });
 
