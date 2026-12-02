@@ -1497,4 +1497,23 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get noteEditorTags => 'Tags';
+
+  @override
+  String get noteEditorAddTags => 'Add tags';
+
+  @override
+  String get noteEditorAddTag => 'Add tag';
+
+  @override
+  String noteEditorRemoveTag(String name) {
+    return 'Remove tag $name';
+  }
+
+  @override
+  String noteEditorNewTag(String name) {
+    return 'Create “$name”';
+  }
 }

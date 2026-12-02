@@ -2199,6 +2199,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{From 1 note} other{From {count} notes}}'**
   String browseFromNotes(int count);
+
+  /// Note editor: label over the note's tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get noteEditorTags;
+
+  /// Note editor: hint in the tag input while the note has no tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tags'**
+  String get noteEditorAddTags;
+
+  /// Note editor: hint in the tag input after the note's tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tag'**
+  String get noteEditorAddTag;
+
+  /// Note editor: accessible label of a tag chip's remove button.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tag {name}'**
+  String noteEditorRemoveTag(String name);
+
+  /// Note editor: suggestion that makes a new tag of the name typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Create “{name}”'**
+  String noteEditorNewTag(String name);
 }
 
 class _AppLocalizationsDelegate

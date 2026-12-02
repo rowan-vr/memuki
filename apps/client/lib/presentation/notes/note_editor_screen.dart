@@ -29,6 +29,7 @@ import '../note_types/note_types_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
+import 'tag_editor.dart';
 
 /// The decks of a collection, by name, as they change.
 final decksProvider = StreamProvider.family<List<Deck>, CollectionId>(
@@ -93,6 +94,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   NoteType? _loadedType;
 
   final _controllers = <FieldDefinitionId, FieldController>{};
+
+  /// The note's tags as edited, and as last saved. Tags made here, and the
+  /// tags above them made with them, are [_newTags] until saving makes
+  /// them, parents first. A new note's tags stay for the next one after it
+  /// is added.
+  List<Tag> _tags = [];
+  Set<TagId> _savedTags = {};
+  final _newTags = <TagId, Tag>{};
   bool _started = false;
   bool _loaded = false;
   bool _busy = false;
@@ -129,7 +138,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 .read(noteTypeRepositoryProvider)
                 .noteType(note.noteTypeId);
       if (!mounted || note == null || type == null) return;
+      final tagIds = await ref.read(noteRepositoryProvider).tagIds(note.id);
+      final all = await ref.read(tagRepositoryProvider).tags(collection);
+      if (!mounted) return;
       setState(() {
+        _tags = [
+          for (final t in all)
+            if (tagIds.contains(t.id)) t,
+        ];
+        _savedTags = tagIds;
         _collection = collection;
         _saved = note;
         _loadedType = type;
@@ -224,7 +241,72 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _dirty(NoteType type) {
     final values = _values(type);
     final saved = _saved;
-    return saved == null ? values.isNotEmpty : !mapEquals(values, saved.fields);
+    if (saved == null) return values.isNotEmpty;
+    return !mapEquals(values, saved.fields) ||
+        !setEquals({for (final t in _tags) t.id}, _savedTags);
+  }
+
+  void _addTag(Tag tag) => setState(() {
+    if (!_tags.any((t) => t.id == tag.id)) _tags = [..._tags, tag];
+  });
+
+  /// Adds the tag at [path] from the root, making the tags along it that
+  /// do not exist yet on save.
+  void _addNewTag(List<String> path, List<Tag> all) {
+    final known = [...all, ..._newTags.values];
+    TagId? parent;
+    Tag? tag;
+    for (final name in path) {
+      final lower = name.toLowerCase();
+      tag = known
+          .where((t) => t.parentId == parent && t.name.toLowerCase() == lower)
+          .firstOrNull;
+      if (tag == null) {
+        tag = Tag(
+          id: TagId.generate(),
+          collectionId: _collection!,
+          parentId: parent,
+          name: name,
+        );
+        _newTags[tag.id] = tag;
+        known.add(tag);
+      }
+      parent = tag.id;
+    }
+    if (tag != null) _addTag(tag);
+  }
+
+  void _removeTag(Tag tag) => setState(() {
+    _tags = [
+      for (final t in _tags)
+        if (t.id != tag.id) t,
+    ];
+  });
+
+  /// Makes the tags new here, then attaches and detaches the note's tags
+  /// to match [_tags].
+  Future<void> _saveTags(NoteId noteId) async {
+    final tagRepo = ref.read(tagRepositoryProvider);
+    final notes = ref.read(noteRepositoryProvider);
+    // Only the new tags still on the note, and those above them.
+    final needed = <TagId>{};
+    for (final tag in _tags) {
+      for (TagId? id = tag.id; id != null && _newTags.containsKey(id);) {
+        needed.add(id);
+        id = _newTags[id]!.parentId;
+      }
+    }
+    for (final tag in _newTags.values) {
+      if (needed.contains(tag.id)) await tagRepo.createTag(tag);
+    }
+    _newTags.clear();
+    final ids = {for (final t in _tags) t.id};
+    for (final id in ids.difference(_savedTags)) {
+      await notes.addTag(noteId, id);
+    }
+    for (final id in _savedTags.difference(ids)) {
+      await notes.removeTag(noteId, id);
+    }
   }
 
   Future<void> _checkDuplicate() async {
@@ -247,6 +329,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     try {
       if (_saved == null) {
         await service.createNote(note, _deckId!);
+        await _saveTags(note.id);
         final prefs = ref.read(devicePreferencesProvider);
         await prefs.setString(lastNoteTypeKey, type.id.value);
         await prefs.setString(lastDeckKey, _deckId!.value);
@@ -259,7 +342,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         });
       } else {
         await service.updateNote(note);
-        if (mounted) setState(() => _saved = note);
+        await _saveTags(note.id);
+        if (mounted) {
+          setState(() {
+            _saved = note;
+            _savedTags = {for (final t in _tags) t.id};
+          });
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -354,6 +443,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       for (final field in type.fields)
         if (field.isMissing(_controller(field.id).nodes)) field.id,
     ];
+    final allTags =
+        ref.watch(tagsProvider(_collection!)).value ?? const <Tag>[];
     final dirty = _dirty(type);
     widget.dirty?.value = dirty;
     final canSave =
@@ -414,6 +505,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   duplicate: _duplicate && type.duplicateCheck == field.id,
                 ),
               ],
+              const SizedBox(height: Spacing.lg),
+              Text(l10n.noteEditorTags, style: context.type.label),
+              const SizedBox(height: Spacing.xs),
+              TagEditor(
+                tags: _tags,
+                all: [...allTags, ..._newTags.values],
+                onAdd: _addTag,
+                onAddNew: (name) => _addNewTag(name, allTags),
+                onRemove: _removeTag,
+              ),
             ];
             final preview = [
               SectionHeader(title: l10n.noteEditorCards),

@@ -28,6 +28,7 @@ import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
 import '../note_types/note_types_screen.dart';
 import '../notes/note_editor_screen.dart';
+import '../notes/tag_editor.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
@@ -51,10 +52,6 @@ final browseCardsProvider = StreamProvider.autoDispose
     .family<List<BrowsedCard>, BrowseQuery>(
       (ref, query) => ref.watch(browseRepositoryProvider).watchCards(query),
     );
-
-final tagsProvider = StreamProvider.family<List<Tag>, CollectionId>(
-  (ref, collection) => ref.watch(tagRepositoryProvider).watchTags(collection),
-);
 
 /// Where the browser's layout is kept on this device: sidebar width,
 /// column widths, hidden columns, and sorting.

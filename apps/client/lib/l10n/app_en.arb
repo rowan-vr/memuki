@@ -1547,5 +1547,15 @@
   "browseBurnConfirm": "Burn",
   "@browseBurnConfirm": {"description": "Browser: button that burns the cards asked about."},
   "browseFromNotes": "{count, plural, =1{From 1 note} other{From {count} notes}}",
-  "@browseFromNotes": {"description": "Browser: how many notes the selected cards belong to.", "placeholders": {"count": {"type": "int"}}}
+  "@browseFromNotes": {"description": "Browser: how many notes the selected cards belong to.", "placeholders": {"count": {"type": "int"}}},
+  "noteEditorTags": "Tags",
+  "@noteEditorTags": {"description": "Note editor: label over the note's tags."},
+  "noteEditorAddTags": "Add tags",
+  "@noteEditorAddTags": {"description": "Note editor: hint in the tag input while the note has no tags."},
+  "noteEditorAddTag": "Add tag",
+  "@noteEditorAddTag": {"description": "Note editor: hint in the tag input after the note's tags."},
+  "noteEditorRemoveTag": "Remove tag {name}",
+  "@noteEditorRemoveTag": {"description": "Note editor: accessible label of a tag chip's remove button.", "placeholders": {"name": {"type": "String"}}},
+  "noteEditorNewTag": "Create “{name}”",
+  "@noteEditorNewTag": {"description": "Note editor: suggestion that makes a new tag of the name typed.", "placeholders": {"name": {"type": "String"}}}
 }
