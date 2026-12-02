@@ -89,8 +89,11 @@ abstract class PresetVersion with _$PresetVersion {
     required PresetVersionId id,
     @Default('memuki.steps-sm2') String schedulerId,
 
-    /// The scheduler's own settings, decoded by the scheduler.
-    @Default(<String, Object?>{}) Map<String, Object?> schedulerConfig,
+    /// The scheduler's own settings, decoded by the scheduler. New presets
+    /// add late days without growing them by the ease; presets without the
+    /// key keep the Anki behaviour they were reviewed with.
+    @Default(<String, Object?>{'lateness': 'added'})
+    Map<String, Object?> schedulerConfig,
 
     /// Graduated cards whose next interval reaches this are burned. Null
     /// disables burning.

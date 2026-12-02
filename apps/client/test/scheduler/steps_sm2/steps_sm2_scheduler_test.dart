@@ -243,6 +243,26 @@ void main() {
       expectReview(grade(late, Grade.easy), 46, 265);
     });
 
+    test('late, added: lateness only counts once it beats the ease', () {
+      final added = StepsSm2Config(fuzz: false, lateness: Lateness.added);
+      // 10 + 4/2 < 10 × 2.5, so lateness changes nothing.
+      final late = reviewCard(due: dayStart(-4));
+      expectReview(grade(late, Grade.good, config: added), 25, 250);
+      expectReview(grade(late, Grade.easy, config: added), 33, 265);
+      // 325 days late: 6 + 162.5 and 6 + 325, not grown by the ease.
+      final overdue = reviewCard(interval: 6, due: dayStart(-325));
+      expectReview(grade(overdue, Grade.hard, config: added), 7, 235);
+      expectReview(grade(overdue, Grade.good, config: added), 169, 250);
+      expectReview(grade(overdue, Grade.easy, config: added), 331, 265);
+    });
+
+    test('late, ignored: intervals are as if on time', () {
+      final ignored = StepsSm2Config(fuzz: false, lateness: Lateness.ignored);
+      final overdue = reviewCard(due: dayStart(-325));
+      expectReview(grade(overdue, Grade.good, config: ignored), 25, 250);
+      expectReview(grade(overdue, Grade.easy, config: ignored), 33, 265);
+    });
+
     test('early reviews are treated as on time', () {
       final early = reviewCard(due: dayStart(5));
       expectReview(grade(early, Grade.good), 25, 250);

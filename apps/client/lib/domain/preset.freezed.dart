@@ -306,7 +306,9 @@ $PresetVersionCopyWith<$Res> get version {
 /// @nodoc
 mixin _$PresetVersion {
 
- PresetVersionId get id; String get schedulerId;/// The scheduler's own settings, decoded by the scheduler.
+ PresetVersionId get id; String get schedulerId;/// The scheduler's own settings, decoded by the scheduler. New presets
+/// add late days without growing them by the ease; presets without the
+/// key keep the Anki behaviour they were reviewed with.
  Map<String, Object?> get schedulerConfig;/// Graduated cards whose next interval reaches this are burned. Null
 /// disables burning.
  Duration? get burnThreshold;/// Lapses at which a card becomes a leech. Null disables leeches.
@@ -525,14 +527,18 @@ return $default(_that.id,_that.schedulerId,_that.schedulerConfig,_that.burnThres
 
 
 class _PresetVersion extends PresetVersion {
-   _PresetVersion({required this.id, this.schedulerId = 'memuki.steps-sm2',  Map<String, Object?> schedulerConfig = const <String, Object?>{}, this.burnThreshold = const Duration(days: 365), this.leechThreshold = 8, this.newCardsPerDay = 50, this.reviewsPerDay = 500, this.newCardMix = NewCardMix.mixed, this.newCardOrder = NewCardOrder.created, this.buryNewSiblings = true, this.buryReviewSiblings = true, this.buryLearningSiblings = LearningSiblingBury.session}): _schedulerConfig = schedulerConfig,super._();
+   _PresetVersion({required this.id, this.schedulerId = 'memuki.steps-sm2',  Map<String, Object?> schedulerConfig = const <String, Object?>{'lateness' : 'added'}, this.burnThreshold = const Duration(days: 365), this.leechThreshold = 8, this.newCardsPerDay = 50, this.reviewsPerDay = 500, this.newCardMix = NewCardMix.mixed, this.newCardOrder = NewCardOrder.created, this.buryNewSiblings = true, this.buryReviewSiblings = true, this.buryLearningSiblings = LearningSiblingBury.session}): _schedulerConfig = schedulerConfig,super._();
   
 
 @override final  PresetVersionId id;
 @override@JsonKey() final  String schedulerId;
-/// The scheduler's own settings, decoded by the scheduler.
+/// The scheduler's own settings, decoded by the scheduler. New presets
+/// add late days without growing them by the ease; presets without the
+/// key keep the Anki behaviour they were reviewed with.
  final  Map<String, Object?> _schedulerConfig;
-/// The scheduler's own settings, decoded by the scheduler.
+/// The scheduler's own settings, decoded by the scheduler. New presets
+/// add late days without growing them by the ease; presets without the
+/// key keep the Anki behaviour they were reviewed with.
 @override@JsonKey() Map<String, Object?> get schedulerConfig {
   if (_schedulerConfig is EqualUnmodifiableMapView) return _schedulerConfig;
   // ignore: implicit_dynamic_type

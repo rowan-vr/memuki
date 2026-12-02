@@ -19,6 +19,7 @@ void main() {
     expect(config.startingEase, 250);
     expect(config.goodEaseRecovery, 5);
     expect(config.fuzz, isTrue);
+    expect(config.lateness, Lateness.multiplied);
   });
 
   test('decodes steps in minutes and other settings', () {
@@ -28,6 +29,7 @@ void main() {
       'graduatingInterval': 4,
       'lapseIntervalPercent': 20,
       'fuzz': false,
+      'lateness': 'added',
     });
     expect(config.learningSteps, [
       const Duration(minutes: 10),
@@ -37,6 +39,7 @@ void main() {
     expect(config.graduatingInterval, 4);
     expect(config.lapseIntervalPercent, 20);
     expect(config.fuzz, isFalse);
+    expect(config.lateness, Lateness.added);
   });
 
   test('rejects values of the wrong type', () {
@@ -48,6 +51,10 @@ void main() {
       () => StepsSm2Config.fromJson({
         'learningSteps': ['1m'],
       }),
+      throwsFormatException,
+    );
+    expect(
+      () => StepsSm2Config.fromJson({'lateness': 'doubled'}),
       throwsFormatException,
     );
   });
