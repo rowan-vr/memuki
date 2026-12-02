@@ -848,4 +848,114 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get builtInClozeExtra => 'Extra';
+
+  @override
+  String get navBrowse => 'Browse';
+
+  @override
+  String get browseSearch => 'Search';
+
+  @override
+  String get browseNotes => 'Notes';
+
+  @override
+  String get browseCards => 'Cards';
+
+  @override
+  String get browseShow => 'Show';
+
+  @override
+  String get browseDeck => 'Deck';
+
+  @override
+  String get browseAllDecks => 'All decks';
+
+  @override
+  String get browseNoteType => 'Note type';
+
+  @override
+  String get browseAllNoteTypes => 'All note types';
+
+  @override
+  String get browseTag => 'Tag';
+
+  @override
+  String get browseAllTags => 'All tags';
+
+  @override
+  String get browseCardState => 'Card state';
+
+  @override
+  String get browseAnyState => 'Any state';
+
+  @override
+  String get cardStateNew => 'New';
+
+  @override
+  String get cardStateLearning => 'Learning';
+
+  @override
+  String get cardStateReview => 'Review';
+
+  @override
+  String get cardStateBurned => 'Burned';
+
+  @override
+  String get cardStateSuspended => 'Suspended';
+
+  @override
+  String get cardStateBuried => 'Buried';
+
+  @override
+  String get browseEmpty => 'No notes yet. Add one from Home.';
+
+  @override
+  String get browseNoMatches => 'Nothing matches. Try other words or filters.';
+
+  @override
+  String get browseUntitled => '(empty)';
+
+  @override
+  String browseCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseWholeCollection => 'Whole collection';
+
+  @override
+  String get browseSectionTags => 'Tags';
+
+  @override
+  String get browseSectionStates => 'Card states';
+
+  @override
+  String get browseColumnSortField => 'Sort field';
+
+  @override
+  String get browseColumnNoteType => 'Note type';
+
+  @override
+  String get browseColumnCards => 'Cards';
+
+  @override
+  String get browseColumnCard => 'Card';
+
+  @override
+  String get browseColumnDeck => 'Deck';
+
+  @override
+  String get browseColumnDue => 'Due';
+
+  @override
+  String get browseClearFilters => 'Clear search and filters';
+
+  @override
+  String get browseClearSearch => 'Clear search';
 }

@@ -1491,6 +1491,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extra'**
   String get builtInClozeExtra;
+
+  /// Navigation destination for the note and card browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get navBrowse;
+
+  /// Browser: label of the box that searches the text of all fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get browseSearch;
+
+  /// Browser: shows one row per note.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get browseNotes;
+
+  /// Browser: shows one row per card.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get browseCards;
+
+  /// Browser: screen reader label of the notes/cards switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get browseShow;
+
+  /// Browser: screen reader label of the deck filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get browseDeck;
+
+  /// Browser: the deck filter when it does not filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All decks'**
+  String get browseAllDecks;
+
+  /// Browser: screen reader label of the note type filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get browseNoteType;
+
+  /// Browser: the note type filter when it does not filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All note types'**
+  String get browseAllNoteTypes;
+
+  /// Browser: screen reader label of the tag filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get browseTag;
+
+  /// Browser: the tag filter when it does not filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All tags'**
+  String get browseAllTags;
+
+  /// Browser: screen reader label of the card state filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Card state'**
+  String get browseCardState;
+
+  /// Browser: the card state filter when it does not filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Any state'**
+  String get browseAnyState;
+
+  /// A card that has not been studied yet.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get cardStateNew;
+
+  /// A card in learning or relearning steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get cardStateLearning;
+
+  /// A card in regular review.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get cardStateReview;
+
+  /// A burned card: retired from reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Burned'**
+  String get cardStateBurned;
+
+  /// A suspended card: left out of studying until unsuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get cardStateSuspended;
+
+  /// A buried card: left out of studying until a later day.
+  ///
+  /// In en, this message translates to:
+  /// **'Buried'**
+  String get cardStateBuried;
+
+  /// Browser: shown when the collection has no notes.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet. Add one from Home.'**
+  String get browseEmpty;
+
+  /// Browser: shown when no notes or cards match the search and filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches. Try other words or filters.'**
+  String get browseNoMatches;
+
+  /// Browser: a note whose first field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get browseUntitled;
+
+  /// Browser: how many notes or cards match.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{count} results}}'**
+  String browseCount(int count);
+
+  /// Browser sidebar: shows everything, clearing the filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole collection'**
+  String get browseWholeCollection;
+
+  /// Browser sidebar: heading of the tag tree.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get browseSectionTags;
+
+  /// Browser sidebar: heading of the card state filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Card states'**
+  String get browseSectionStates;
+
+  /// Browser table: column with each note's first field.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort field'**
+  String get browseColumnSortField;
+
+  /// Browser table: column with each note's note type.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get browseColumnNoteType;
+
+  /// Browser table: column with how many cards each note has.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get browseColumnCards;
+
+  /// Browser table: column with each card's template.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get browseColumnCard;
+
+  /// Browser table: column with each card's deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get browseColumnDeck;
+
+  /// Browser table: column with when each card is due, or its state when it has no due date.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get browseColumnDue;
+
+  /// Browser: button shown when nothing matches; clears the search and every filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and filters'**
+  String get browseClearFilters;
+
+  /// Browser: screen reader label of the button that empties the search box.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get browseClearSearch;
 }
 
 class _AppLocalizationsDelegate

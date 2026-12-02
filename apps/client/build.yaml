@@ -10,3 +10,9 @@ targets:
             memuki: lib/storage/database.dart
           schema_dir: drift_schemas/
           test_dir: test/storage/generated_migrations/
+          sql:
+            dialect: sqlite
+            options:
+              version: "3.45"
+              modules:
+                - fts5

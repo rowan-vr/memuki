@@ -5,7 +5,9 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../domain/content/content_parser.dart';
 import '../domain/content/field_references.dart' show basicTemplateSource;
+import '../domain/content/mark_kinds.dart';
 import '../domain/ids.dart';
 import '../domain/note.dart' show SourceKind;
 import '../domain/note_type.dart' show FieldType, StudyCardTemplate;
@@ -50,7 +52,7 @@ final _log = Logger('memuki.storage');
     Device,
     Outbox,
   ],
-  include: {'triggers.drift', 'views.drift'},
+  include: {'triggers.drift', 'views.drift', 'search.drift'},
 )
 class MemukiDatabase extends _$MemukiDatabase {
   MemukiDatabase(
@@ -82,7 +84,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -162,6 +164,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from7To8: _from7To8,
           from8To9: _from8To9,
           from9To10: _from9To10,
+          from10To11: _from10To11,
         ),
       );
 
@@ -528,6 +531,30 @@ class MemukiDatabase extends _$MemukiDatabase {
     );
   }
 
+  /// Adds the search index of field values, filled from the values there
+  /// are. It is local and derived, so nothing is stamped or synced.
+  Future<void> _from10To11(Migrator m, Schema11 schema) async {
+    await m.create(schema.noteSearch);
+    await indexAllFieldValues();
+  }
+
+  /// Rebuilds the search index from every live field value. An upgrade that
+  /// rebuilds `note_fields`, which can change its rowids, calls this after.
+  Future<void> indexAllFieldValues() async {
+    await customStatement('DELETE FROM note_search');
+    final rows = await customSelect(
+      'SELECT rowid AS id, value FROM note_fields WHERE deleted = 0',
+    ).get();
+    await batch((b) {
+      for (final row in rows) {
+        b.customStatement(
+          'INSERT INTO note_search (rowid, plain_text) VALUES (?, ?)',
+          [row.read<int>('id'), plainTextOf(row.read<String>('value'))],
+        );
+      }
+    });
+  }
+
   /// The state before each review event, by replaying each card's history.
   /// Read as SQL against the v6 schema, so later changes to the tables do
   /// not change this step.
@@ -638,3 +665,7 @@ class MemukiDatabase extends _$MemukiDatabase {
     return states;
   }
 }
+
+/// The text of a stored field value that search matches: its plain text.
+String plainTextOf(String value) =>
+    MarkKinds.builtIn.plainText(parseContent(value).nodes);

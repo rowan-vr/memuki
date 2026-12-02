@@ -50,9 +50,26 @@ const lastDeckKey = 'notes.lastDeck';
 /// waits until every required field is filled and the note makes a card.
 /// A duplicate, and marks a field does not allow, only warn.
 class NoteEditorScreen extends ConsumerStatefulWidget {
-  const NoteEditorScreen({super.key, this.id});
+  const NoteEditorScreen({
+    super.key,
+    this.id,
+    this.dirty,
+    this.onDeleted,
+    this.onClose,
+  });
 
   final NoteId? id;
+
+  /// Set to whether there are unsaved changes, for an editor shown beside
+  /// other content, where leaving does not go through a pop.
+  final ValueNotifier<bool>? dirty;
+
+  /// Called after the note is deleted; goes Home when null.
+  final VoidCallback? onDeleted;
+
+  /// Shows a close button that calls this in place of the back button, for
+  /// an editor shown beside other content.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -254,7 +271,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
     if (!ok || !mounted) return;
     await ref.read(noteRepositoryProvider).deleteNote(_saved!.id);
-    if (mounted) const HomeRoute().go(context);
+    widget.dirty?.value = false;
+    if (!mounted) return;
+    if (widget.onDeleted case final onDeleted?) {
+      onDeleted();
+    } else {
+      const HomeRoute().go(context);
+    }
   }
 
   Future<void> _leave() async {
@@ -294,11 +317,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         : l10n.noteEditorEditTitle;
     final type = _currentType(watch: true);
     if (!_loaded) {
-      return Screen(title: title, body: const SizedBox.shrink());
+      return Screen(
+        title: title,
+        onClose: widget.onClose,
+        body: const SizedBox.shrink(),
+      );
     }
     if (type == null) {
       return Screen(
         title: title,
+        onClose: widget.onClose,
         body: ListView(
           padding: const EdgeInsets.all(Spacing.lg),
           children: [
@@ -322,6 +350,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         if (field.isMissing(_controller(field.id).nodes)) field.id,
     ];
     final dirty = _dirty(type);
+    widget.dirty?.value = dirty;
     final canSave =
         dirty &&
         !_busy &&
@@ -335,6 +364,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       },
       child: Screen(
         title: title,
+        onClose: widget.onClose,
         actions: [
           if (_saved != null)
             IconAction(

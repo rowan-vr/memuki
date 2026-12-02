@@ -14,10 +14,15 @@ class Screen extends StatelessWidget {
     required this.title,
     required this.body,
     this.actions = const [],
+    this.onClose,
   });
 
   final String title;
   final Widget body;
+
+  /// Shows a close button in place of the back button, for a page shown
+  /// beside other content rather than over it.
+  final VoidCallback? onClose;
 
   /// Shown at the end of the header, such as [IconAction]s.
   final List<Widget> actions;
@@ -29,7 +34,7 @@ class Screen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(title: title, actions: actions),
+          PageHeader(title: title, actions: actions, onClose: onClose),
           Expanded(child: body),
         ],
       ),
@@ -40,31 +45,46 @@ class Screen extends StatelessWidget {
 /// The top of a page: its title, a back button when there is a page to go
 /// back to, and [actions].
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.title, this.actions = const []});
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.actions = const [],
+    this.onClose,
+  });
 
   final String title;
   final List<Widget> actions;
 
+  /// Shows a close button in place of the back button when given.
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) {
-    final canGoBack = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final onClose = this.onClose;
+    final canGoBack =
+        onClose == null &&
+        (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final leading = onClose != null || canGoBack;
     return SafeArea(
       bottom: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          canGoBack ? Spacing.sm : Spacing.lg,
-          Spacing.md,
+          leading ? Spacing.sm : Spacing.lg,
+          // Beside other content, the header lines up with that content's
+          // toolbar rather than starting a page of its own.
+          onClose == null ? Spacing.md : Spacing.sm,
           Spacing.md,
           Spacing.xs,
         ),
         child: Row(
           children: [
-            if (canGoBack) ...[
+            if (leading) ...[
               IconAction(
-                icon: MemukiIcons.back,
-                semanticLabel: MaterialLocalizations.of(context)
-                    .backButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
+                icon: onClose == null ? MemukiIcons.back : MemukiIcons.close,
+                semanticLabel: onClose == null
+                    ? MaterialLocalizations.of(context).backButtonTooltip
+                    : MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: onClose ?? () => Navigator.of(context).maybePop(),
               ),
               const SizedBox(width: Spacing.xs),
             ],

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/ids.dart';
+import '../browse/browse_screen.dart';
 import '../catalogue/catalogue_screen.dart';
 import '../catalogue/concepts/concepts_screen.dart';
 import '../decks/decks_screen.dart';
@@ -117,6 +118,34 @@ class DecksRoute extends GoRouteData with $DecksRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const DecksScreen();
+}
+
+/// The note and card browser. Outside the shell, so the whole window is
+/// left for its sidebar, table, and editor.
+@TypedGoRoute<BrowseRoute>(
+  path: '/browse',
+  routes: [TypedGoRoute<BrowseNoteRoute>(path: 'notes/:id')],
+)
+class BrowseRoute extends GoRouteData with $BrowseRoute {
+  const BrowseRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BrowseScreen();
+}
+
+/// The note editor opened from the browser when there is no room beside the
+/// table.
+class BrowseNoteRoute extends GoRouteData with $BrowseNoteRoute {
+  const BrowseNoteRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => NoteEditorScreen(
+    id: NoteId.parse(id),
+    onDeleted: () => const BrowseRoute().go(context),
+  );
 }
 
 /// The review screen, studying the deck with [id] and the decks below it.

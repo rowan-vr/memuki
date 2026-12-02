@@ -241,6 +241,14 @@ A template is content in the same format, whose marks place fields:
 - Keys: Space or Enter reveals, then grades Good; 1 to 4 grade; Z undoes. They are fixed until shortcuts become configurable. While the typed answer box has focus, keys type into it, and Enter reveals.
 - When nothing is left, the screen says so. If a learning card falls due later today, it shows when, and the next card appears once it is due.
 
+### Browsing
+
+- Browse opens over the whole window, outside the navigation shell, with a back button to leave. Its table lists the active collection's notes (sort field, note type, card count), or its cards (sort field, card, deck, due date or state), newest note first, one line per row.
+- A search box matches the plain text of any field, ignoring case for ASCII. Filters narrow by deck, note type, and tag (each including those below it) and by card state (new, learning, review, burned, suspended, buried); a note matches a card filter when one of its cards does. The filters are chips above the table, which always show what is filtered. On expanded windows a sidebar with the deck tree, note types, tag tree, and card states sets them too; selecting an item again clears it.
+- The search runs once typing pauses for 250 ms. When nothing matches, a button clears the search and filters; an empty collection offers to add a note.
+- Keys: ↑ and ↓ move through the rows while the editor is beside the table, Ctrl+F (⌘F) goes to the search box, and Escape clears the search when it has focus and otherwise closes the editor. The selected row and sidebar item are tinted with the accent, and the row also gets an accent bar.
+- From 1200 px wide, the selected note opens in the note editor beside the table, and switching to another note with unsaved changes asks first. On narrower windows the editor opens as its own page.
+
 ## Storage
 
 - **Library:** Drift on all platforms, for typed queries and migrations. The schema and queries are shared between native and web.
@@ -253,6 +261,7 @@ A template is content in the same format, whose marks place fields:
 - **Migrations:** the schema is versioned, with a snapshot of each version and generated migration tests. An upgrade runs in one transaction and is rejected if it leaves foreign key violations; native builds copy the database before upgrading. A database from a newer schema version is not opened.
 - Measurements and limits are in the [browser storage spike](spikes/browser-storage.md).
 - **Media:** stored outside the main database, content-addressed by SHA-256 hash, so sync can verify integrity. Each collection has its own folder (`media/<collection ID>/<hash>`), so identical media is stored once per collection and a collection's media can be synced, shared, or exported on its own. A file is written to a temporary file while it is hashed, flushed, and renamed into place before its `media_assets` row is written, so a row never points to a missing or partial file. Deleting media tombstones the row and keeps the file until tombstones are purged (Phase 8). The MIME type is detected from the file's first bytes and name, falling back to the type the caller gives. Storage goes through a `MediaStore` interface; native builds use the file system, and the web store is part of Milestone E.
+- **Search index:** `note_search` is an FTS5 table with the trigram tokenizer holding the plain text of each field value, its rowid that of the `note_fields` row. It is derived and local: never synced, written with the value, and rebuilt by an upgrade that rebuilds `note_fields`. Tombstoned values keep their rows, and search skips them through `note_fields`. Searches use `LIKE`, which the trigram index serves for three or more characters and scans for shorter ones, so one- and two-character Japanese words are found; a pattern with an `ESCAPE` clause is not served by the index, so it is added only when the text has wildcard characters.
 - **Dictionaries:** each installed package is stored and indexed separately from the user's collections, and can be removed without touching study data. **Proposed:** packages ship as prebuilt SQLite databases, so installing one is a file copy rather than a row-by-row import.
 
 ## Dictionaries and mining
@@ -376,6 +385,7 @@ memuki/
 | D47 | Content has comments, written `{# …}` | Decided | 3 |
 | D48 | A template has one `front` and one `back` at its top level, with nothing but whitespace and comments outside them | Decided | 3 |
 | D49 | Fields are edited with Flutter's own text field and marks as ranges over its text, not with an editor package | Decided | 3 |
+| D50 | Search matches field plain text through a local FTS5 trigram index that is derived from field values and never synced | Decided | 4 |
 
 ## Open questions
 

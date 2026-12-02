@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'database.dart';
 import 'device_preferences.dart';
 import 'media/media_store.dart';
+import 'repositories/browse_repository.dart';
 import 'repositories/collection_repository.dart';
 import 'repositories/media_repository.dart';
 import 'repositories/note_repository.dart';
@@ -53,6 +54,10 @@ final presetRepositoryProvider = Provider(
 
 final studyCardRepositoryProvider = Provider(
   (ref) => StudyCardRepository(ref.watch(databaseProvider)),
+);
+
+final browseRepositoryProvider = Provider(
+  (ref) => BrowseRepository(ref.watch(databaseProvider)),
 );
 
 final reviewRepositoryProvider = Provider(

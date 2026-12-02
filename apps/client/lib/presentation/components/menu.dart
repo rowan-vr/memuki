@@ -227,7 +227,8 @@ class MenuChip<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final current = choices.where((c) => c.value == selected).firstOrNull;
-    final label = current?.label ?? placeholder ?? '$selected';
+    final label =
+        current?.shortLabel ?? current?.label ?? placeholder ?? '$selected';
     final radius = BorderRadius.circular(Radii.sm);
     final fg =
         tone?.onSoft ?? (current == null ? colors.textMuted : colors.text);
