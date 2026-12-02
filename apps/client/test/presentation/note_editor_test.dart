@@ -100,9 +100,14 @@ void main() {
   /// close before the test does.
   void editorTest(String description, WidgetTesterCallback body) =>
       testWidgets(description, (tester) async {
-        await body(tester);
-        await tester.pumpWidget(const SizedBox());
-        await settle(tester);
+        // Even when the test fails, or the open database watches keep the
+        // run from finishing.
+        try {
+          await body(tester);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await settle(tester);
+        }
       });
 
   Finder editorOf(int index) => find.descendant(

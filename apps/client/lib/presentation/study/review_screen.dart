@@ -50,10 +50,15 @@ typedef _Shown = ({
 /// The study queue picks each card. Undo takes back this session's grades,
 /// latest first, and shows that card again. Space or Enter reveals, then
 /// grades Good; 1 to 4 grade; Z undoes.
+///
+/// When [burned], the session goes through the deck's burned cards instead,
+/// those reviewed longest ago first, each once. Passing one keeps it
+/// burned; Again returns it to relearning, and so to the normal queue.
 class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key, required this.deckId});
+  const ReviewScreen({super.key, required this.deckId, this.burned = false});
 
   final DeckId deckId;
+  final bool burned;
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -69,7 +74,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final _shownFor = Stopwatch();
 
   String? _deckName;
+  bool _loaded = false;
+
+  /// What is left today; null in a session of burned cards.
   StudyQueue? _queue;
+
+  /// The deck's burned cards not yet graded this session.
+  List<StudyCardId> _burned = const [];
   _Shown? _shown;
   bool _revealed = false;
   bool _busy = true;
@@ -106,16 +117,24 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final deck = await ref
         .read(collectionRepositoryProvider)
         .deck(widget.deckId);
-    final queue = await ref
-        .read(studyQueueServiceProvider)
-        .queue(widget.deckId, sessionStart: _sessionStart);
-    final id = card ?? queue.next;
+    final service = ref.read(studyQueueServiceProvider);
+    final queue = widget.burned
+        ? null
+        : await service.queue(widget.deckId, sessionStart: _sessionStart);
+    final graded = _graded.toSet();
+    final burned = [
+      for (final id in await service.burned(widget.deckId))
+        if (!graded.contains(id)) id,
+    ];
+    final id = card ?? (widget.burned ? burned.firstOrNull : queue!.next);
     final shown = id == null ? null : await _render(id);
     if (!mounted) return;
     _typed.clear();
     setState(() {
       _deckName = deck?.name;
+      _loaded = true;
       _queue = queue;
+      _burned = burned;
       _shown = shown;
       _revealed = false;
       _busy = false;
@@ -125,7 +144,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       ..start();
     (shown != null && _asksToType(shown.card) ? _typedFocus : _focus)
         .requestFocus();
-    final due = queue.nextDue;
+    final due = queue?.nextDue;
     if (shown == null && due != null) {
       _wake = Timer(due.difference(DateTime.now().toUtc()), _load);
     }
@@ -198,8 +217,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final l10n = AppLocalizations.of(context);
     final queue = _queue;
     final shown = _shown;
+    final deckName = _deckName ?? '';
     return Screen(
-      title: _deckName ?? '',
+      title: widget.burned ? l10n.studyBurnedTitle(deckName) : deckName,
       actions: [
         IconAction(
           icon: MemukiIcons.undo,
@@ -224,12 +244,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         child: Focus(
           focusNode: _focus,
           autofocus: true,
-          child: queue == null
+          child: !_loaded
               ? const SizedBox.expand()
               : shown == null
-              ? _Done(nextDue: queue.nextDue)
+              ? _Done(
+                  nextDue: queue?.nextDue,
+                  burnedSession: widget.burned,
+                  burned: _burned.length,
+                  onReviewBurned: () => StudyRoute(
+                    id: widget.deckId.value,
+                    burned: true,
+                  ).pushReplacement(context),
+                )
               : _Studying(
                   queue: queue,
+                  // The card shown is one of those left.
+                  burnedLeft: widget.burned ? _burned.length : null,
                   shown: shown,
                   revealed: _revealed,
                   typed: _typed,
@@ -248,6 +278,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 class _Studying extends StatelessWidget {
   const _Studying({
     required this.queue,
+    required this.burnedLeft,
     required this.shown,
     required this.revealed,
     required this.typed,
@@ -256,7 +287,9 @@ class _Studying extends StatelessWidget {
     required this.onGrade,
   });
 
-  final StudyQueue queue;
+  /// Null in a session of burned cards, which counts [burnedLeft] instead.
+  final StudyQueue? queue;
+  final int? burnedLeft;
   final _Shown shown;
   final bool revealed;
   final TextEditingController typed;
@@ -271,8 +304,9 @@ class _Studying extends StatelessWidget {
     final now = DateTime.now().toUtc();
     String interval(Grade grade) => switch (shown.due[grade]) {
       final due? => formatInterval(l10n, due.difference(now)),
-      null => l10n.studyBurns,
+      null => burnedLeft != null ? l10n.studyStaysBurned : l10n.studyBurns,
     };
+    final queue = this.queue;
     final grades = [
       (Grade.again, l10n.gradeAgain, colors.again),
       (Grade.hard, l10n.gradeHard, colors.hard),
@@ -291,41 +325,63 @@ class _Studying extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Semantics(
-                        label: l10n.decksCounts(
-                          queue.newCount,
-                          queue.learningCount,
-                          queue.reviewCount,
-                        ),
-                        child: ExcludeSemantics(
+                      if (queue == null)
+                        Semantics(
+                          liveRegion: true,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              for (final (count, color) in [
-                                (queue.newCount, colors.accent.base),
-                                (queue.learningCount, colors.again.base),
-                                (queue.reviewCount, colors.good.base),
-                              ])
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: Spacing.sm,
-                                  ),
-                                  child: Text(
-                                    '$count',
-                                    style: context.type.label.copyWith(
-                                      color: count == 0
-                                          ? colors.textFaint
-                                          : color,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+                              Icon(
+                                MemukiIcons.burned,
+                                size: 16,
+                                color: colors.burned.base,
+                              ),
+                              const SizedBox(width: Spacing.xs),
+                              Text(
+                                l10n.studyBurnedLeft(burnedLeft ?? 0),
+                                style: context.type.label.copyWith(
+                                  color: colors.burned.base,
                                 ),
+                              ),
                             ],
                           ),
+                        )
+                      else
+                        Semantics(
+                          label: l10n.decksCounts(
+                            queue.newCount,
+                            queue.learningCount,
+                            queue.reviewCount,
+                          ),
+                          child: ExcludeSemantics(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (final (count, color) in [
+                                  (queue.newCount, colors.accent.base),
+                                  (queue.learningCount, colors.again.base),
+                                  (queue.reviewCount, colors.good.base),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Spacing.sm,
+                                    ),
+                                    child: Text(
+                                      '$count',
+                                      style: context.type.label.copyWith(
+                                        color: count == 0
+                                            ? colors.textFaint
+                                            : color,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
                       const SizedBox(height: Spacing.md),
                       CardView(
                         card: shown.card,
@@ -395,10 +451,21 @@ class _Studying extends StatelessWidget {
 
 /// Nothing is left for now; when a learning card falls due later today,
 /// when.
+///
+/// After a session of burned cards, that they have all been reviewed;
+/// otherwise, while the deck has [burned] cards, a way to review them.
 class _Done extends StatelessWidget {
-  const _Done({required this.nextDue});
+  const _Done({
+    required this.nextDue,
+    required this.burnedSession,
+    required this.burned,
+    required this.onReviewBurned,
+  });
 
   final DateTime? nextDue;
+  final bool burnedSession;
+  final int burned;
+  final VoidCallback onReviewBurned;
 
   @override
   Widget build(BuildContext context) {
@@ -410,10 +477,15 @@ class _Done extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l10n.studyDoneTitle, style: context.type.title),
+            Text(
+              burnedSession ? l10n.studyBurnedDoneTitle : l10n.studyDoneTitle,
+              style: context.type.title,
+            ),
             const SizedBox(height: Spacing.sm),
             Text(
-              nextDue == null
+              burnedSession
+                  ? l10n.studyBurnedDoneBody
+                  : nextDue == null
                   ? l10n.studyDoneBody
                   : l10n.studyNextDue(
                       TimeOfDay.fromDateTime(nextDue.toLocal()).format(context),
@@ -430,6 +502,14 @@ class _Done extends StatelessWidget {
                   ? Navigator.of(context).pop()
                   : const DecksRoute().go(context),
             ),
+            if (!burnedSession && burned > 0) ...[
+              const SizedBox(height: Spacing.sm),
+              QuietButton(
+                label: l10n.studyReviewBurned(burned),
+                icon: MemukiIcons.burned,
+                onPressed: onReviewBurned,
+              ),
+            ],
           ],
         ),
       ),

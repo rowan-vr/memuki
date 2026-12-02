@@ -130,6 +130,12 @@ class StudyQueueService {
     );
   });
 
+  /// The burned cards of [deckId] and the decks below it for a session of
+  /// burned cards, the ones reviewed longest ago first. Daily limits and
+  /// sibling burying do not apply to them.
+  Future<List<StudyCardId>> burned(DeckId deckId) =>
+      _cards.burnedCards(deckId, now: _now().at);
+
   /// The new cards and reviews studied since [since] in [deckIds], by deck
   /// of the card, and the cards of the whole collection whose reviews since
   /// then bury their siblings, by [buriesSiblings], with their notes.

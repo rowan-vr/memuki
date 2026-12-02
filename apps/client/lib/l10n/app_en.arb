@@ -1557,5 +1557,17 @@
   "noteEditorRemoveTag": "Remove tag {name}",
   "@noteEditorRemoveTag": {"description": "Note editor: accessible label of a tag chip's remove button.", "placeholders": {"name": {"type": "String"}}},
   "noteEditorNewTag": "Create “{name}”",
-  "@noteEditorNewTag": {"description": "Note editor: suggestion that makes a new tag of the name typed.", "placeholders": {"name": {"type": "String"}}}
+  "@noteEditorNewTag": {"description": "Note editor: suggestion that makes a new tag of the name typed.", "placeholders": {"name": {"type": "String"}}},
+  "studyBurnedTitle": "Burned · {deck}",
+  "@studyBurnedTitle": {"description": "Review screen: title of a session of a deck's burned cards.", "placeholders": {"deck": {"type": "String"}}},
+  "studyBurnedLeft": "{count, plural, =1{1 burned card left} other{{count} burned cards left}}",
+  "@studyBurnedLeft": {"description": "Review screen: how many burned cards are left in the session.", "placeholders": {"count": {"type": "int"}}},
+  "studyStaysBurned": "Stays burned",
+  "@studyStaysBurned": {"description": "Review screen: under a grade that keeps a burned card burned."},
+  "studyBurnedDoneTitle": "Burned cards reviewed",
+  "@studyBurnedDoneTitle": {"description": "Review screen: shown when a session of burned cards has none left."},
+  "studyBurnedDoneBody": "Every burned card in this deck has been reviewed this session.",
+  "@studyBurnedDoneBody": {"description": "Review screen: explains the end of a session of burned cards."},
+  "studyReviewBurned": "{count, plural, =1{Review 1 burned card} other{Review {count} burned cards}}",
+  "@studyReviewBurned": {"description": "Review screen and deck menu: starts a session of the deck's burned cards.", "placeholders": {"count": {"type": "int"}}}
 }

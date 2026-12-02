@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memuki/domain/review.dart';
 import 'package:memuki/l10n/generated/app_localizations_en.dart';
 import 'package:memuki/presentation/decks/decks_screen.dart';
 import 'package:memuki/presentation/shell/app_shell.dart';
 import 'package:memuki/presentation/study/review_screen.dart';
+import 'package:memuki/scheduler/schedulers.dart';
+import 'package:memuki/services/review_service.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
@@ -59,9 +62,14 @@ void main() {
   /// close before the test does.
   void reviewTest(String description, WidgetTesterCallback body) =>
       testWidgets(description, (tester) async {
-        await body(tester);
-        await tester.pumpWidget(const SizedBox());
-        await settle(tester);
+        // Even when the test fails, or the open database watches keep the
+        // run from finishing.
+        try {
+          await body(tester);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await settle(tester);
+        }
       });
 
   Future<void> study(WidgetTester tester) async {
@@ -84,6 +92,115 @@ void main() {
 
   Future<int> reviews(WidgetTester tester) async =>
       (await tester.runAsync(() => db.select(db.reviewEvents).get()))!.length;
+
+  group('burned cards', () {
+    /// Burns the cards of the notes with [fronts], in that order.
+    Future<void> burn(WidgetTester tester, List<String> fronts) =>
+        tester.runAsync(() async {
+          final service = ReviewService(
+            db: repos.db,
+            collections: repos.collections,
+            presets: repos.presets,
+            cards: repos.cards,
+            notes: repos.notes,
+            tags: repos.tags,
+            reviews: repos.reviews,
+            schedulers: allSchedulers,
+          );
+          final collection = (await repos.collections.collections()).single;
+          final notes = await repos.notes.notes(collection.id);
+          for (final front in fronts) {
+            final note = notes.firstWhere(
+              (n) => n.fields.values.first == front,
+            );
+            final card = (await repos.cards.cardsOfNote(note.id)).single;
+            await service.burn(card.id);
+          }
+        });
+
+    Future<StudyCardState> stateOf(WidgetTester tester, String front) async =>
+        (await tester.runAsync(() async {
+          final collection = (await repos.collections.collections()).single;
+          final note = (await repos.notes.notes(collection.id))
+              .firstWhere((n) => n.fields.values.first == front);
+          final card = (await repos.cards.cardsOfNote(note.id)).single;
+          return (await repos.cards.schedulingState(card.id))!.state;
+        }))!;
+
+    Future<void> openDecks(WidgetTester tester) async {
+      await tester.pumpApp(
+        size: const Size(1280, 1000),
+        database: db,
+        preferences: MemoryDevicePreferences(),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Decks'));
+      await settle(tester);
+    }
+
+    reviewTest('are reviewed from the deck menu, each once, oldest first', (
+      tester,
+    ) async {
+      await seed(tester, ['猫', '犬', '鳥']);
+      await burn(tester, ['猫', '犬']);
+      await openDecks(tester);
+      await tester.tap(find.bySemanticsLabel('Actions for Vocab'));
+      await settle(tester);
+      await tester.tap(find.text('Review 2 burned cards'));
+      await settle(tester);
+
+      expect(find.text('Burned · Vocab'), findsOneWidget);
+      expect(find.text('2 burned cards left'), findsOneWidget);
+      expect(find.text('猫'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.space);
+      expect(find.text('Stays burned'), findsNWidgets(3));
+
+      await key(tester, LogicalKeyboardKey.digit3);
+      expect(await stateOf(tester, '猫'), StudyCardState.burned);
+      expect(find.text('犬'), findsOneWidget, reason: 'each card once');
+      expect(find.text('1 burned card left'), findsOneWidget);
+
+      await key(tester, LogicalKeyboardKey.keyZ);
+      expect(find.text('猫'), findsOneWidget, reason: 'undone, shown again');
+      await key(tester, LogicalKeyboardKey.space);
+      await key(tester, LogicalKeyboardKey.digit3);
+
+      await key(tester, LogicalKeyboardKey.space);
+      await key(tester, LogicalKeyboardKey.digit1);
+      expect(await stateOf(tester, '犬'), StudyCardState.relearning);
+      expect(find.text('Burned cards reviewed'), findsOneWidget);
+      expect(find.textContaining('left'), findsNothing);
+    });
+
+    reviewTest('are offered once the normal queue is done', (tester) async {
+      await seed(tester, ['猫', '犬']);
+      await burn(tester, ['犬']);
+      await study(tester);
+      await key(tester, LogicalKeyboardKey.space);
+      await key(tester, LogicalKeyboardKey.digit4);
+      expect(find.text('Done for now'), findsOneWidget);
+
+      await tester.tap(find.text('Review 1 burned card'));
+      await settle(tester);
+      expect(find.text('Burned · Vocab'), findsOneWidget);
+      expect(find.text('犬'), findsOneWidget);
+    });
+
+    reviewTest('are not offered by a deck without any', (tester) async {
+      await seed(tester, ['猫']);
+      await openDecks(tester);
+      await tester.tap(find.bySemanticsLabel('Actions for Vocab'));
+      await settle(tester);
+      expect(find.textContaining('burned'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      await tester.tap(find.text('Vocab'));
+      await settle(tester);
+      await key(tester, LogicalKeyboardKey.space);
+      await key(tester, LogicalKeyboardKey.digit4);
+      expect(find.textContaining('burned'), findsNothing);
+    });
+  });
 
   reviewTest('a deck is studied with the mouse, then done', (tester) async {
     await seed(tester, ['猫']);

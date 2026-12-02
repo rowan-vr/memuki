@@ -80,6 +80,47 @@ void main() {
     );
   });
 
+  test('burnedCards lists burned cards below a deck, reviewed longest ago '
+      'first, but not suspended or buried ones', () async {
+    final child = await japanese.addDeck('Child', parentId: japanese.deck.id);
+    final (_, older) = await japanese.addNote('older', deckId: child.id);
+    final (_, newer) = await japanese.addNote('newer');
+    final (_, suspended) = await japanese.addNote('suspended');
+    final (_, buried) = await japanese.addNote('buried');
+    await japanese.addNote('not burned');
+    var event = 0;
+    for (final card in [older, newer, suspended, buried]) {
+      final state = (await repos.cards.schedulingState(card.id))!;
+      final id = ReviewEventId.generate();
+      await repos.reviews.append(
+        ReviewEvent(
+          id: id,
+          studyCardId: card.id,
+          kind: ReviewEventKind.burn,
+          at: now.add(Duration(minutes: event++)),
+          utcOffset: Duration.zero,
+          stateBefore: StudyCardState.newCard,
+          schedulerId: 'sm2',
+          schedulerVersion: 1,
+          presetVersionId: japanese.preset.version.id,
+        ),
+      );
+      await repos.cards.saveSchedulingState(
+        state.copyWith(state: StudyCardState.burned, lastEventId: id),
+      );
+    }
+    await repos.cards.setSuspended([suspended.id], true);
+    await repos.cards.setBuriedUntil([
+      buried.id,
+    ], now.add(const Duration(days: 1)));
+
+    expect(await repos.cards.burnedCards(japanese.deck.id, now: now), [
+      older.id,
+      newer.id,
+    ]);
+    expect(await repos.cards.burnedCards(child.id, now: now), [older.id]);
+  });
+
   test('cardsInDeck can include subdecks', () async {
     final child = await japanese.addDeck('Child', parentId: japanese.deck.id);
     final (_, top) = await japanese.addNote('top');

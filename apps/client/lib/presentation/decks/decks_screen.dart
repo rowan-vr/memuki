@@ -24,17 +24,25 @@ import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
-/// What each deck of a collection has to study today, counting the decks
-/// below it, as cards and reviews change.
+/// What a deck has to study today, and how many burned cards it has to
+/// review in a session of their own, counting the decks below it.
+typedef DeckStudy = ({StudyQueue queue, int burned});
+
+/// What each deck of a collection has to study, as cards and reviews
+/// change (see [DeckStudy]).
 // shortcut: builds a queue per deck and does not tick over at the day's
 // start; share one pass over the cards when collections get large.
 final deckQueuesProvider = StreamProvider.autoDispose
-    .family<Map<DeckId, StudyQueue>, CollectionId>((ref, collection) async* {
+    .family<Map<DeckId, DeckStudy>, CollectionId>((ref, collection) async* {
       final db = ref.watch(databaseProvider);
       final service = ref.watch(studyQueueServiceProvider);
       final decks = await ref.watch(decksProvider(collection).future);
-      Future<Map<DeckId, StudyQueue>> queues() async => {
-        for (final deck in decks) deck.id: await service.queue(deck.id),
+      Future<Map<DeckId, DeckStudy>> queues() async => {
+        for (final deck in decks)
+          deck.id: (
+            queue: await service.queue(deck.id),
+            burned: (await service.burned(deck.id)).length,
+          ),
       };
       yield await queues();
       await for (final _ in db.tableUpdates(
@@ -196,7 +204,7 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
         ? null
         : ref.watch(decksProvider(active)).value;
     final queues = active == null
-        ? const <DeckId, StudyQueue>{}
+        ? const <DeckId, DeckStudy>{}
         : ref.watch(deckQueuesProvider(active)).value ?? const {};
     final tree = _DeckTree(decks ?? const []);
     return Screen(
@@ -241,7 +249,8 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
                             key: ValueKey(deck.id),
                             deck: deck,
                             depth: depth,
-                            queue: queues[deck.id],
+                            queue: queues[deck.id]?.queue,
+                            burned: queues[deck.id]?.burned ?? 0,
                             collapsed: tree.hasChildren(deck.id)
                                 ? _collapsed.contains(deck.id)
                                 : null,
@@ -397,6 +406,7 @@ class _DeckRow extends StatelessWidget {
     required this.deck,
     required this.depth,
     required this.queue,
+    required this.burned,
     required this.collapsed,
     required this.onToggle,
     required this.onBrowse,
@@ -409,6 +419,9 @@ class _DeckRow extends StatelessWidget {
   final Deck deck;
   final int depth;
   final StudyQueue? queue;
+
+  /// Burned cards to review, offered in the menu when there are any.
+  final int burned;
   final bool? collapsed;
   final VoidCallback onToggle;
   final VoidCallback onBrowse;
@@ -477,6 +490,17 @@ class _DeckRow extends StatelessWidget {
           const SizedBox(width: Spacing.xs),
           Menu(
             items: [
+              if (burned > 0) ...[
+                MenuItem(
+                  label: l10n.studyReviewBurned(burned),
+                  icon: MemukiIcons.burned,
+                  onPressed: () => StudyRoute(
+                    id: deck.id.value,
+                    burned: true,
+                  ).push<void>(context),
+                ),
+                const MenuItem.separator(),
+              ],
               MenuItem(
                 label: l10n.decksBrowse,
                 icon: MemukiIcons.search,
