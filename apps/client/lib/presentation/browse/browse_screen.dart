@@ -86,6 +86,19 @@ const _editorBesideWidth = 1200.0;
 /// not run again for every key.
 const _searchDelay = Duration(milliseconds: 250);
 
+/// A deck for Basic to filter to when it next shows, set from the Decks
+/// screen's deck menu.
+final browseDeckProvider = NotifierProvider<BrowseDeck, DeckId?>(
+  BrowseDeck.new,
+);
+
+class BrowseDeck extends Notifier<DeckId?> {
+  @override
+  DeckId? build() => null;
+
+  void set(DeckId? deck) => state = deck;
+}
+
 /// What Basic and Advanced hand each other when switching: the search, the
 /// shared filters, what the rows are, and the selection.
 typedef BrowseSession = ({
@@ -205,12 +218,21 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     super.initState();
     final prefs = ref.read(devicePreferencesProvider);
     if (widget.session case final session?) _restore(session);
+    if (_basic) _takeDeck(ref.read(browseDeckProvider));
     _basicSort =
         BasicSort.values
             .where((s) => s.name == prefs.getString(browseBasicSortKey))
             .firstOrNull ??
         BasicSort.newest;
     _loadLayout();
+  }
+
+  /// Filters to the deck asked for from elsewhere, once.
+  void _takeDeck(DeckId? deck) {
+    if (deck == null) return;
+    _deckId = deck;
+    // Cleared after this frame, as providers cannot change while building.
+    Future.microtask(() => ref.read(browseDeckProvider.notifier).set(null));
   }
 
   BrowseSession get _session => (
@@ -587,6 +609,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_basic) {
+      ref.listen(
+        browseDeckProvider,
+        (_, deck) => setState(() => _takeDeck(deck)),
+      );
+    }
     final l10n = AppLocalizations.of(context);
     final collection = ref.watch(activeCollectionProvider(l10n)).value;
     if (collection == null) {
