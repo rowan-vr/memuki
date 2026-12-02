@@ -1146,4 +1146,374 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String browseMoveTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count cards to',
+      one: 'Move 1 card to',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseAddTagTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add a tag to $count notes',
+      one: 'Add a tag to 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseNewTag => 'New tag…';
+
+  @override
+  String get browseNewTagTitle => 'New tag';
+
+  @override
+  String get browseNewTagLabel => 'Tag name';
+
+  @override
+  String get browseAddTagConfirm => 'Add';
+
+  @override
+  String browseRemoveTagTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove a tag from $count notes',
+      one: 'Remove a tag from 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDeleteNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count notes…',
+      one: 'Delete note…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDeleteNotesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count notes?',
+      one: 'Delete 1 note?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDeleteNotesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Their cards are removed with them.',
+      one: 'Its cards are removed with it.',
+    );
+    return '$_temp0 Review history is kept.';
+  }
+
+  @override
+  String get browseDelete => 'Delete';
+
+  @override
+  String get commonUndo => 'Undo';
+
+  @override
+  String get browseGroupStudy => 'Study';
+
+  @override
+  String get browseGroupStudyAll => 'Study · every card of these notes';
+
+  @override
+  String get browseGroupOrganise => 'Organise';
+
+  @override
+  String browseSuspendCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Suspend $count cards',
+      one: 'Suspend 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnsuspendCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unsuspend $count cards',
+      one: 'Unsuspend 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseBuryCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bury $count cards',
+      one: 'Bury 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnburyCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unbury $count cards',
+      one: 'Unbury 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseBurnCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Burn $count cards',
+      one: 'Burn 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnburnCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unburn $count cards',
+      one: 'Unburn 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseSuspendHint => 'Left out of study until you unsuspend them.';
+
+  @override
+  String get browseUnsuspendHint => 'Back into study as they were.';
+
+  @override
+  String get browseBuryHint => 'Left out of study until tomorrow.';
+
+  @override
+  String get browseUnburyHint => 'Back into study today.';
+
+  @override
+  String get browseBurnHint =>
+      'Retired from reviews as known. History is kept.';
+
+  @override
+  String get browseUnburnHint => 'Back into reviews, due today.';
+
+  @override
+  String get browseDeleteHint =>
+      'With all their cards. Review history is kept.';
+
+  @override
+  String browseMoveCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count cards to deck…',
+      one: 'Move 1 card to deck…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseAddTagNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add tag to $count notes…',
+      one: 'Add tag to 1 note…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseRemoveTagNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove tag from $count notes…',
+      one: 'Remove tag from 1 note…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseSuspendedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Suspended $count cards',
+      one: 'Suspended 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnsuspendedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unsuspended $count cards',
+      one: 'Unsuspended 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseBuriedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Buried $count cards until tomorrow',
+      one: 'Buried 1 card until tomorrow',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnburiedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unburied $count cards',
+      one: 'Unburied 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseBurnedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Burned $count cards',
+      one: 'Burned 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseUnburnedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Unburned $count cards',
+      one: 'Unburned 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseMovedCards(int count, String deck) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moved $count cards to $deck',
+      one: 'Moved 1 card to $deck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseTagAdded(int count, String tag) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added “$tag” to $count notes',
+      one: 'Added “$tag” to 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseTagRemoved(int count, String tag) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed “$tag” from $count notes',
+      one: 'Removed “$tag” from 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDeletedNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count notes',
+      one: 'Deleted 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseUndone => 'Undone';
+
+  @override
+  String browseBurnTitle(int count) {
+    return 'Burn $count cards?';
+  }
+
+  @override
+  String get browseBurnBody =>
+      'They leave reviews as known. Their history is kept, and you can unburn them later.';
+
+  @override
+  String get browseBurnConfirm => 'Burn';
+
+  @override
+  String browseFromNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'From $count notes',
+      one: 'From 1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noteEditorTags => 'Tags';
+
+  @override
+  String get noteEditorAddTags => 'Add tags';
+
+  @override
+  String get noteEditorAddTag => 'Add tag';
+
+  @override
+  String noteEditorRemoveTag(String name) {
+    return 'Remove tag $name';
+  }
+
+  @override
+  String noteEditorNewTag(String name) {
+    return 'Create “$name”';
+  }
 }

@@ -28,6 +28,7 @@ import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
 import '../note_types/note_types_screen.dart';
 import '../notes/note_editor_screen.dart';
+import '../notes/tag_editor.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
@@ -40,6 +41,7 @@ import 'basic_browse_view.dart';
 import 'browse_sidebar.dart';
 import 'browse_table.dart';
 import 'card_state_mark.dart';
+import 'selection_actions.dart';
 
 final browseNotesProvider = StreamProvider.autoDispose
     .family<List<BrowsedNote>, BrowseQuery>(
@@ -50,10 +52,6 @@ final browseCardsProvider = StreamProvider.autoDispose
     .family<List<BrowsedCard>, BrowseQuery>(
       (ref, query) => ref.watch(browseRepositoryProvider).watchCards(query),
     );
-
-final tagsProvider = StreamProvider.family<List<Tag>, CollectionId>(
-  (ref, collection) => ref.watch(tagRepositoryProvider).watchTags(collection),
-);
 
 /// Where the browser's layout is kept on this device: sidebar width,
 /// column widths, hidden columns, and sorting.
@@ -199,6 +197,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   List<Object> _rows = const [];
   Object? _rowsSortedBy;
   Map<Object, Object> _rowsByKey = const {};
+
+  /// The active collection and its decks and tags, as last built, for the
+  /// actions on a selection.
+  CollectionId? _collection;
+  List<(Deck, int)> _deckTree = const [];
+  List<(Tag, int)> _tagTree = const [];
+
+  /// What the selection acts on, once loaded, and the load for the
+  /// selection and rows [_targetOf].
+  SelectionTarget? _target;
+  Future<SelectionTarget>? _targetLoad;
+  (Set<Object>, List<Object>)? _targetOf;
 
   bool get _apple =>
       defaultTargetPlatform == TargetPlatform.macOS ||
@@ -607,6 +617,85 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (!beside && _selection.length == 1) _openPage(_selection.single);
   }
 
+  /// The selected rows that are still shown: an action can take rows out
+  /// of the filter.
+  List<Object> get _selectedRows => [
+    for (final key in _selection) ?_rowsByKey[key],
+  ];
+
+  /// Loads what the selection acts on, again when the selection or the
+  /// rows change. A changed selection drops what was loaded for the last
+  /// one at once; changed rows keep it until the new load is in.
+  Future<SelectionTarget>? _loadTarget() {
+    final of = _targetOf;
+    if (of != null &&
+        identical(of.$1, _selection) &&
+        identical(of.$2, _loaded)) {
+      return _targetLoad;
+    }
+    if (of == null || !identical(of.$1, _selection)) _target = null;
+    _targetOf = (_selection, _loaded);
+    final rows = _selectedRows;
+    if (rows.isEmpty) return _targetLoad = null;
+    final load = _targetLoad = SelectionTarget.load(ref, rows);
+    load.then((target) {
+      if (mounted && identical(_targetLoad, load)) {
+        setState(() => _target = target);
+      }
+    });
+    return load;
+  }
+
+  SelectionActions? _actions(SelectionTarget? target) {
+    final collection = _collection;
+    if (collection == null || target == null) return null;
+    return SelectionActions(
+      context: context,
+      ref: ref,
+      collectionId: collection,
+      target: target,
+      decks: _deckTree,
+      tags: _tagTree,
+      onDeleted: () {
+        if (!mounted) return;
+        _editorDirty.value = false;
+        setState(() {
+          _editing = null;
+          _selection = {};
+        });
+      },
+    );
+  }
+
+  /// Opens the actions on the selection at [position]. A row right-clicked
+  /// outside the selection is selected alone first.
+  Future<void> _contextMenu(int index, Offset position) async {
+    final key = _keyOf(_rows[index]);
+    if (!_selection.contains(key)) {
+      await _setSelection({key}, cursor: key);
+      if (!_selection.contains(key) || !mounted) return;
+    }
+    final selection = _selection;
+    final actions = _actions(await _loadTarget());
+    if (actions == null || !mounted || !identical(selection, _selection)) {
+      return;
+    }
+    showMenuAt(
+      context,
+      position,
+      actions.menuItems(several: _selection.length > 1),
+    );
+  }
+
+  /// Opens the actions on the selection from the keyboard, at the row the
+  /// keyboard is on.
+  void _keyboardMenu() {
+    final index = _rows.indexWhere((r) => _keyOf(r) == _cursor);
+    final box = _cursorRowKey.currentContext?.findRenderObject() as RenderBox?;
+    if (index < 0 || box == null || !_selection.contains(_cursor)) return;
+    _contextMenu(index, box.localToGlobal(Offset(Spacing.lg, box.size.height)));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_basic) {
@@ -630,6 +719,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       (d) => d.name,
     );
     final tagTree = _tree(tags, (t) => t.id, (t) => t.parentId, (t) => t.name);
+    _collection = collection;
+    _deckTree = deckTree;
+    _tagTree = tagTree;
     final width = MediaQuery.sizeOf(context).width;
     final wide = WindowSize.fromWidth(width) == WindowSize.expanded;
     final beside = width >= _editorBesideWidth;
@@ -692,6 +784,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       _rowsByKey = {for (final r in _rows) _keyOf(r): r};
     }
 
+    _loadTarget();
     final card = switch (_selection.length == 1
         ? _rowsByKey[_selection.single]
         : null) {
@@ -701,9 +794,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final panel = !beside
         ? null
         : _selection.length > 1
-        ? _SelectionSummary(
-            count: _selection.length,
+        ? SelectionPanel(
+            count: _selectedRows.length,
             cards: _showCards,
+            actions: _actions(_target),
             onClear: () => _setSelection({}, cursor: null),
           )
         : switch (_editing) {
@@ -745,6 +839,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               meta: _apple,
             ): _selectAll,
             const SingleActivator(LogicalKeyboardKey.escape): _escape,
+            const SingleActivator(LogicalKeyboardKey.contextMenu):
+                _keyboardMenu,
+            const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+                _keyboardMenu,
             const SingleActivator(LogicalKeyboardKey.enter): () =>
                 _enter(beside: beside),
             // Text fields handle these keys themselves, so they only arrive
@@ -869,6 +967,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                             ),
                             cursorKey: _cursorRowKey,
                             onTap: (i) => _tap(i, beside: beside),
+                            onContextMenu: _contextMenu,
                             empty: loaded == null ? null : _empty(context),
                           ),
                         )
@@ -888,6 +987,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                             ),
                             cursorKey: _cursorRowKey,
                             onTap: (i) => _tap(i, beside: beside),
+                            onContextMenu: _contextMenu,
                             onSort: _sortBy,
                             onResize: (column, width) => setState(
                               () => _widths[column.id] = width.clamp(
@@ -1339,52 +1439,6 @@ class _TitleBar extends StatelessWidget {
             child: Text(l10n.navBrowse, style: context.type.bodyStrong),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Takes the editor's place while several rows are selected.
-class _SelectionSummary extends StatelessWidget {
-  const _SelectionSummary({
-    required this.count,
-    required this.cards,
-    required this.onClear,
-  });
-
-  final int count;
-  final bool cards;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.colors;
-    return ColoredBox(
-      color: colors.background,
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                cards
-                    ? l10n.browseSelectedCards(count)
-                    : l10n.browseSelectedNotes(count),
-                style: context.type.heading,
-              ),
-            ),
-            const SizedBox(height: Spacing.xs),
-            Text(
-              l10n.browseSelectionHint,
-              style: context.type.caption.copyWith(color: colors.textMuted),
-            ),
-            const SizedBox(height: Spacing.md),
-            QuietButton(label: l10n.browseClearSelection, onPressed: onClear),
-          ],
-        ),
       ),
     );
   }

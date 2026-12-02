@@ -50,4 +50,12 @@ abstract final class MemukiIcons {
   static const noteType = LucideIcons.shapes;
   static const columns = LucideIcons.columns3;
   static const sort = LucideIcons.arrowDownUp;
+  static const suspend = LucideIcons.pause;
+  static const unsuspend = LucideIcons.play;
+  static const bury = LucideIcons.archive;
+  static const unbury = LucideIcons.archiveRestore;
+  static const unburn = LucideIcons.flameKindling;
+  static const moveToDeck = LucideIcons.folderInput;
+  static const addTag = LucideIcons.tagPlus;
+  static const removeTag = LucideIcons.tagX;
 }

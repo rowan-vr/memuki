@@ -1762,13 +1762,13 @@ abstract class AppLocalizations {
   /// **'Clear selection'**
   String get browseClearSelection;
 
-  /// Browser toolbar: how many notes match, in notes mode.
+  /// Browser: how many notes a selection covers.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 note} other{{count} notes}}'**
   String browseNoteCount(int count);
 
-  /// Browser toolbar: how many cards match, in cards mode.
+  /// Browser: how many cards a selection covers.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 card} other{{count} cards}}'**
@@ -1923,6 +1923,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Forgotten once} =2{Forgotten twice} other{Forgotten {count} times}}'**
   String browseForgotten(int count);
+
+  /// Browser: title of the deck picker for moving cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 card to} other{Move {count} cards to}}'**
+  String browseMoveTitle(int count);
+
+  /// Browser: title of the tag picker for adding a tag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add a tag to 1 note} other{Add a tag to {count} notes}}'**
+  String browseAddTagTitle(int count);
+
+  /// Browser: first choice of the add-tag picker, which asks for a new tag's name.
+  ///
+  /// In en, this message translates to:
+  /// **'New tag…'**
+  String get browseNewTag;
+
+  /// Browser: title of the dialog naming a new tag to add.
+  ///
+  /// In en, this message translates to:
+  /// **'New tag'**
+  String get browseNewTagTitle;
+
+  /// Browser: label of the new tag's name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag name'**
+  String get browseNewTagLabel;
+
+  /// Browser: button that adds the newly named tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get browseAddTagConfirm;
+
+  /// Browser: title of the tag picker for removing a tag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove a tag from 1 note} other{Remove a tag from {count} notes}}'**
+  String browseRemoveTagTitle(int count);
+
+  /// Browser: action that deletes the selected notes, or the notes of the selected cards, after asking.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete note…} other{Delete {count} notes…}}'**
+  String browseDeleteNotes(int count);
+
+  /// Browser: asks before deleting notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 note?} other{Delete {count} notes?}}'**
+  String browseDeleteNotesTitle(int count);
+
+  /// Browser: explains deleting notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Its cards are removed with it.} other{Their cards are removed with them.}} Review history is kept.'**
+  String browseDeleteNotesBody(int count);
+
+  /// Browser: button that deletes the notes asked about.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get browseDelete;
+
+  /// A button on a notice that reverses what was just done.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get commonUndo;
+
+  /// Browser: heading of the actions on the selected cards' study.
+  ///
+  /// In en, this message translates to:
+  /// **'Study'**
+  String get browseGroupStudy;
+
+  /// Browser: heading of the study actions on selected notes, which act on all their cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Study · every card of these notes'**
+  String get browseGroupStudyAll;
+
+  /// Browser: heading of the actions moving and tagging the selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Organise'**
+  String get browseGroupOrganise;
+
+  /// Browser: action suspending cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Suspend 1 card} other{Suspend {count} cards}}'**
+  String browseSuspendCards(int count);
+
+  /// Browser: action unsuspending cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unsuspend 1 card} other{Unsuspend {count} cards}}'**
+  String browseUnsuspendCards(int count);
+
+  /// Browser: action burying cards until tomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Bury 1 card} other{Bury {count} cards}}'**
+  String browseBuryCards(int count);
+
+  /// Browser: action unburying cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unbury 1 card} other{Unbury {count} cards}}'**
+  String browseUnburyCards(int count);
+
+  /// Browser: action burning cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Burn 1 card} other{Burn {count} cards}}'**
+  String browseBurnCards(int count);
+
+  /// Browser: action unburning cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unburn 1 card} other{Unburn {count} cards}}'**
+  String browseUnburnCards(int count);
+
+  /// Browser: what suspending does.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out of study until you unsuspend them.'**
+  String get browseSuspendHint;
+
+  /// Browser: what unsuspending does.
+  ///
+  /// In en, this message translates to:
+  /// **'Back into study as they were.'**
+  String get browseUnsuspendHint;
+
+  /// Browser: what burying does.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out of study until tomorrow.'**
+  String get browseBuryHint;
+
+  /// Browser: what unburying does.
+  ///
+  /// In en, this message translates to:
+  /// **'Back into study today.'**
+  String get browseUnburyHint;
+
+  /// Browser: what burning does.
+  ///
+  /// In en, this message translates to:
+  /// **'Retired from reviews as known. History is kept.'**
+  String get browseBurnHint;
+
+  /// Browser: what unburning does.
+  ///
+  /// In en, this message translates to:
+  /// **'Back into reviews, due today.'**
+  String get browseUnburnHint;
+
+  /// Browser: what deleting notes does.
+  ///
+  /// In en, this message translates to:
+  /// **'With all their cards. Review history is kept.'**
+  String get browseDeleteHint;
+
+  /// Browser: action moving cards to a deck picked next.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 card to deck…} other{Move {count} cards to deck…}}'**
+  String browseMoveCards(int count);
+
+  /// Browser: action adding a tag, picked next, to notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add tag to 1 note…} other{Add tag to {count} notes…}}'**
+  String browseAddTagNotes(int count);
+
+  /// Browser: action removing a tag, picked next, from notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove tag from 1 note…} other{Remove tag from {count} notes…}}'**
+  String browseRemoveTagNotes(int count);
+
+  /// Browser: notice after suspending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Suspended 1 card} other{Suspended {count} cards}}'**
+  String browseSuspendedCards(int count);
+
+  /// Browser: notice after unsuspending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unsuspended 1 card} other{Unsuspended {count} cards}}'**
+  String browseUnsuspendedCards(int count);
+
+  /// Browser: notice after burying.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Buried 1 card until tomorrow} other{Buried {count} cards until tomorrow}}'**
+  String browseBuriedCards(int count);
+
+  /// Browser: notice after unburying.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unburied 1 card} other{Unburied {count} cards}}'**
+  String browseUnburiedCards(int count);
+
+  /// Browser: notice after burning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Burned 1 card} other{Burned {count} cards}}'**
+  String browseBurnedCards(int count);
+
+  /// Browser: notice after unburning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Unburned 1 card} other{Unburned {count} cards}}'**
+  String browseUnburnedCards(int count);
+
+  /// Browser: notice after moving cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Moved 1 card to {deck}} other{Moved {count} cards to {deck}}}'**
+  String browseMovedCards(int count, String deck);
+
+  /// Browser: notice after adding a tag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added “{tag}” to 1 note} other{Added “{tag}” to {count} notes}}'**
+  String browseTagAdded(int count, String tag);
+
+  /// Browser: notice after removing a tag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed “{tag}” from 1 note} other{Removed “{tag}” from {count} notes}}'**
+  String browseTagRemoved(int count, String tag);
+
+  /// Browser: notice after deleting notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 note} other{Deleted {count} notes}}'**
+  String browseDeletedNotes(int count);
+
+  /// Browser: notice after undoing an action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get browseUndone;
+
+  /// Browser: asks before burning several cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn {count} cards?'**
+  String browseBurnTitle(int count);
+
+  /// Browser: explains burning cards.
+  ///
+  /// In en, this message translates to:
+  /// **'They leave reviews as known. Their history is kept, and you can unburn them later.'**
+  String get browseBurnBody;
+
+  /// Browser: button that burns the cards asked about.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn'**
+  String get browseBurnConfirm;
+
+  /// Browser: how many notes the selected cards belong to.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{From 1 note} other{From {count} notes}}'**
+  String browseFromNotes(int count);
+
+  /// Note editor: label over the note's tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get noteEditorTags;
+
+  /// Note editor: hint in the tag input while the note has no tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tags'**
+  String get noteEditorAddTags;
+
+  /// Note editor: hint in the tag input after the note's tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tag'**
+  String get noteEditorAddTag;
+
+  /// Note editor: accessible label of a tag chip's remove button.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tag {name}'**
+  String noteEditorRemoveTag(String name);
+
+  /// Note editor: suggestion that makes a new tag of the name typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Create “{name}”'**
+  String noteEditorNewTag(String name);
 }
 
 class _AppLocalizationsDelegate

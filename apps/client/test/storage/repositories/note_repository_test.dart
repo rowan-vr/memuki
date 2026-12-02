@@ -102,6 +102,20 @@ void main() {
     expect(await repos.reviews.history(card.id), hasLength(1));
   });
 
+  test('deletes several notes, or none if one is missing', () async {
+    final (cat, _) = await japanese.addNote('猫');
+    final (dog, _) = await japanese.addNote('犬');
+    await expectLater(
+      repos.notes.deleteNotes([cat.id, NoteId.generate()]),
+      throwsA(isA<EntityNotFoundException>()),
+    );
+    expect(await repos.notes.note(cat.id), isNotNull);
+
+    await repos.notes.deleteNotes([cat.id, dog.id]);
+    expect(await repos.notes.note(cat.id), isNull);
+    expect(await repos.notes.note(dog.id), isNull);
+  });
+
   group('tags', () {
     test('are attached once and can be removed', () async {
       final (note, _) = await japanese.addNote('猫');
@@ -121,6 +135,35 @@ void main() {
         repos.notes.addTag(note.id, foreign.id),
         throwsA(isA<CrossCollectionException>()),
       );
+    });
+
+    test('are added to and removed from several notes at once', () async {
+      final (cat, _) = await japanese.addNote('猫');
+      final (dog, _) = await japanese.addNote('犬');
+      final (bird, _) = await japanese.addNote('鳥');
+      final tag = await japanese.addTag('animals');
+      await repos.notes.addTag(cat.id, tag.id);
+
+      await repos.notes.addTagToNotes([cat.id, dog.id], tag.id);
+      expect(await repos.notes.tagIds(cat.id), {tag.id});
+      expect(await repos.notes.tagIds(dog.id), {tag.id});
+      expect(await repos.notes.tagsOfNotes([dog.id, bird.id]), {
+        dog.id: {tag.id},
+      });
+      expect(await repos.notes.tagsOfNotes([bird.id]), isEmpty);
+
+      await repos.notes.removeTagFromNotes([cat.id, dog.id, bird.id], tag.id);
+      expect(await repos.notes.tagsOfNotes([cat.id, dog.id]), isEmpty);
+    });
+
+    test('added to several notes changes none if one is missing', () async {
+      final (cat, _) = await japanese.addNote('猫');
+      final tag = await japanese.addTag('animals');
+      await expectLater(
+        repos.notes.addTagToNotes([cat.id, NoteId.generate()], tag.id),
+        throwsA(isA<EntityNotFoundException>()),
+      );
+      expect(await repos.notes.tagIds(cat.id), isEmpty);
     });
 
     test('notesWithTag includes tags below it', () async {

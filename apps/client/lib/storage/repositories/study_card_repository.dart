@@ -33,6 +33,14 @@ class StudyCardRepository {
           .map(_card)
           .get();
 
+  /// The cards of [noteIds].
+  Future<List<StudyCard>> cardsOfNotes(Iterable<NoteId> noteIds) =>
+      (_db.select(_db.studyCards)..where(
+            (c) => c.noteId.isInValues(noteIds) & _db.isVisibleCard(c.id),
+          ))
+          .map(_card)
+          .get();
+
   /// Cards in [deckId], and in the decks below it if [includeSubdecks].
   Future<List<StudyCard>> cardsInDeck(
     DeckId deckId, {
@@ -173,12 +181,22 @@ class StudyCardRepository {
 
   /// Moves a card to another deck of the same collection.
   Future<void> moveCard(StudyCardId id, DeckId deckId) =>
+      moveCards([id], deckId);
+
+  /// Moves cards to another deck of their collection. Throws if any of them
+  /// does not exist, changing none.
+  Future<void> moveCards(Iterable<StudyCardId> ids, DeckId deckId) =>
       _changes.write((hlc) async {
-        final card = await _cardRow(id);
-        if (card == null) throw _notFound(id);
-        await _requireDeck(deckId, card.collectionId);
-        await (_db.update(_db.studyCards)..where((c) => c.id.equalsValue(id)))
-            .write(StudyCardsCompanion(deckId: Value(deckId), hlc: Value(hlc)));
+        for (final id in ids) {
+          final card = await _cardRow(id);
+          if (card == null) throw _notFound(id);
+          await _requireDeck(deckId, card.collectionId);
+          await (_db.update(
+            _db.studyCards,
+          )..where((c) => c.id.equalsValue(id))).write(
+            StudyCardsCompanion(deckId: Value(deckId), hlc: Value(hlc)),
+          );
+        }
       });
 
   /// Suspends or unsuspends cards. Throws if any of them does not exist,
