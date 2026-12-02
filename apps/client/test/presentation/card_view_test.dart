@@ -248,7 +248,7 @@ void main() {
       expect(_span(tester, 'Completely clear.').style!.fontSize, body * 0.8);
     });
 
-    testWidgets('show forms, sources, and audio', (tester) async {
+    testWidgets('show forms and sources', (tester) async {
       await _pump(
         tester,
         ContentView(
@@ -256,7 +256,7 @@ void main() {
             '{forms | {form 景色 reading=けしき status=priority}'
             '{form 景色 reading=けいしょく status=valid}{form 気色 status=rare}'
             '{form 景色}}'
-            '{source JMdict date=2026}{audio a.mp3}',
+            '{source JMdict date=2026}',
           ).nodes,
         ),
       );
@@ -268,7 +268,6 @@ void main() {
         find.textContaining('JMdict · 2026', findRichText: true),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Audio'), findsOneWidget);
     });
 
     testWidgets('text around a block goes on lines of its own', (tester) async {

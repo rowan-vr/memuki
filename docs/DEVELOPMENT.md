@@ -8,24 +8,28 @@ All `flutter` and `dart` commands go through [FVM](https://fvm.app/) so everyone
 
 ### System packages
 
-Linux is the current development target. Install Git, the tools FVM and Flutter need, and the Linux desktop build dependencies:
+Linux is the current development target. Install Git, the tools FVM and Flutter need, and the Linux desktop build dependencies. GStreamer plays sounds, and its plugins decide which formats play (base: Ogg, Vorbis, Opus; good: MP3, FLAC, WAV; libav: AAC). libmpv plays videos.
 
 Arch Linux:
 
 ```sh
-sudo pacman -S --needed git curl unzip xz zip clang cmake ninja pkgconf gtk3
+sudo pacman -S --needed git curl unzip xz zip clang cmake ninja pkgconf gtk3 \
+  gstreamer gst-plugins-base gst-plugins-good gst-libav mpv
 ```
 
 Debian / Ubuntu:
 
 ```sh
-sudo apt-get install git curl unzip xz-utils zip clang cmake ninja-build pkg-config libgtk-3-dev
+sudo apt-get install git curl unzip xz-utils zip clang cmake ninja-build pkg-config libgtk-3-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav libmpv-dev
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install git curl unzip xz zip clang cmake ninja-build pkgconf-pkg-config gtk3-devel
+sudo dnf install git curl unzip xz zip clang cmake ninja-build pkgconf-pkg-config gtk3-devel \
+  gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good mpv-devel
+# AAC sound and mpv-devel come from RPM Fusion.
 ```
 
 ### FVM

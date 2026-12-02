@@ -202,6 +202,7 @@ Future<void> _insertVersion(
         buryNewSiblings: Value(version.buryNewSiblings),
         buryReviewSiblings: Value(version.buryReviewSiblings),
         buryLearningSiblings: Value(version.buryLearningSiblings),
+        autoplayAudio: Value(version.autoplayAudio),
         hlc: hlc,
       ),
     );
@@ -221,6 +222,7 @@ PresetVersion _version(PresetVersionRow row) => PresetVersion(
   buryNewSiblings: row.buryNewSiblings,
   buryReviewSiblings: row.buryReviewSiblings,
   buryLearningSiblings: row.buryLearningSiblings,
+  autoplayAudio: row.autoplayAudio,
 );
 
 EntityNotFoundException _notFound(PresetId id) =>

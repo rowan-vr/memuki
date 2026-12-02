@@ -356,9 +356,61 @@
   "@contentForms": {
     "description": "Card: label before a word's spellings and readings, from a dictionary."
   },
-  "contentAudio": "Audio",
-  "@contentAudio": {
-    "description": "Card: names the button of a sound file, for screen readers."
+  "mediaPlay": "Play {name}",
+  "@mediaPlay": {
+    "description": "Card: button that plays a sound file, for screen readers.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "mediaStop": "Stop {name}",
+  "@mediaStop": {
+    "description": "Card: button that stops a playing sound file, for screen readers.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "mediaPause": "Pause {name}",
+  "@mediaPause": {
+    "description": "Card: button that pauses a playing video, for screen readers.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "mediaMute": "Mute",
+  "@mediaMute": {
+    "description": "Card: button that turns a video's sound off, for screen readers."
+  },
+  "mediaUnmute": "Unmute",
+  "@mediaUnmute": {
+    "description": "Card: button that turns a video's sound on, for screen readers."
+  },
+  "mediaMissing": "missing",
+  "@mediaMissing": {
+    "description": "Card: shown after a media file's name when the collection has no such file."
+  },
+  "mediaUnplayable": "can't play",
+  "@mediaUnplayable": {
+    "description": "Card: shown after a sound file's name when it could not be played."
+  },
+  "mediaUnreadable": "can't show",
+  "@mediaUnreadable": {
+    "description": "Card: shown after a picture's name when it is not an image that can be shown."
+  },
+  "presetAudio": "Audio",
+  "@presetAudio": {
+    "description": "Preset editor: section, and the label of its setting."
+  },
+  "presetAutoplayHelp": "Sounds on the front play when a card is shown, and sounds on the back when it's revealed. Press R to play them again.",
+  "@presetAutoplayHelp": {
+    "description": "Preset editor: help under the autoplay setting."
+  },
+  "presetAutoplayAudio": "Play audio automatically",
+  "@presetAutoplayAudio": {
+    "description": "Preset editor: chip. A card's sounds play when its front, then its back, is shown."
+  },
+  "editorAddMedia": "Add picture, sound, or video",
+  "@editorAddMedia": {
+    "description": "Note editor: button that picks a file and puts it in the field at the cursor."
+  },
+  "editorAddMediaFailed": "Couldn't add {name}",
+  "@editorAddMediaFailed": {
+    "description": "Note editor: message when a picked file could not be added.",
+    "placeholders": {"name": {"type": "String"}}
   },
   "editorSource": "Source",
   "@editorSource": {

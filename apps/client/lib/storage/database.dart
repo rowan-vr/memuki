@@ -84,7 +84,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -165,6 +165,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from8To9: _from8To9,
           from9To10: _from9To10,
           from10To11: _from10To11,
+          from11To12: _from11To12,
         ),
       );
 
@@ -536,6 +537,15 @@ class MemukiDatabase extends _$MemukiDatabase {
   Future<void> _from10To11(Migrator m, Schema11 schema) async {
     await m.create(schema.noteSearch);
     await indexAllFieldValues();
+  }
+
+  /// Adds autoplaying audio to presets. Existing versions play it, as new
+  /// ones do.
+  Future<void> _from11To12(Migrator m, Schema12 schema) async {
+    await m.addColumn(
+      schema.presetVersions,
+      schema.presetVersions.autoplayAudio,
+    );
   }
 
   /// Rebuilds the search index from every live field value. An upgrade that

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../domain/content/content_node.dart';
 import '../../domain/content/mark_kinds.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../components/icons.dart';
@@ -16,6 +17,7 @@ import 'field_controller.dart';
 import 'field_editor_scope.dart';
 import 'inline_editor.dart';
 import 'mark_editing.dart';
+import 'media.dart';
 
 /// Edits a field's content in its rendered form.
 ///
@@ -110,7 +112,6 @@ class _FieldEditorState extends State<FieldEditor> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final field = widget.controller;
-    final tools = !widget.toolsOnFocus || _focused;
     return FieldSessionScope(
       session: _session,
       child: TextFieldTapRegion(
@@ -118,40 +119,43 @@ class _FieldEditorState extends State<FieldEditor> {
           canRequestFocus: false,
           skipTraversal: true,
           onFocusChange: (focused) => setState(() => _focused = focused),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (tools) ...[
-                _Toolbar(session: _session),
-                if (_session.blocks.entries.any(
-                  (e) => _inToolbox(_session, e.key, e.value),
-                )) ...[
+          child: ValueListenableBuilder(
+            valueListenable: _session.picking,
+            builder: (context, picking, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!widget.toolsOnFocus || _focused || picking) ...[
+                  _Toolbar(session: _session),
+                  if (_session.blocks.entries.any(
+                    (e) => _inToolbox(_session, e.key, e.value),
+                  )) ...[
+                    const SizedBox(height: Spacing.xs),
+                    _Toolbox(session: _session),
+                  ],
                   const SizedBox(height: Spacing.xs),
-                  _Toolbox(session: _session),
                 ],
-                const SizedBox(height: Spacing.xs),
-              ],
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.md,
-                  vertical: Spacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceSunken,
-                  borderRadius: BorderRadius.circular(Radii.sm),
-                ),
-                child: ListenableBuilder(
-                  listenable: field,
-                  builder: (context, _) => ContentEditor(
-                    // A new editor for a new session, whose parts start over.
-                    key: ObjectKey(_session),
-                    nodes: field.nodes,
-                    onChanged: field.edit,
-                    accepts: _topLevel,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.md,
+                    vertical: Spacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceSunken,
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                  ),
+                  child: ListenableBuilder(
+                    listenable: field,
+                    builder: (context, _) => ContentEditor(
+                      // A new editor for a new session, whose parts start over.
+                      key: ObjectKey(_session),
+                      nodes: field.nodes,
+                      onChanged: field.edit,
+                      accepts: _topLevel,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -233,6 +237,31 @@ class _ToolbarState extends State<_Toolbar> {
     }
   }
 
+  /// Adds picked pictures and sounds at the cursor, or at the end of the
+  /// field when no text editor has been focused.
+  ///
+  /// The picker takes focus, which can hide this toolbar, so the field and
+  /// cursor are held from before.
+  Future<void> _addMedia(BuildContext context) async {
+    final session = _session;
+    final target = _target;
+    session.picking.value = true;
+    final List<MarkNode> marks;
+    try {
+      marks = await pickMedia(context);
+    } finally {
+      if (!session.isDisposed) session.picking.value = false;
+    }
+    // The field may have closed while files were added.
+    if (marks.isEmpty || session.isDisposed) return;
+    if (target == null || !target.controller.selection.isValid) {
+      final field = session.field;
+      field.edit([...field.nodes, ...marks]);
+    } else {
+      marks.forEach(target.controller.insert);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -251,6 +280,12 @@ class _ToolbarState extends State<_Toolbar> {
               active: target?.controller.isMarked(kind.key) ?? false,
               onPressed: target == null ? null : () => target.apply(kind),
             ),
+        if (_session.allows('audio') || _session.allows('image'))
+          _ToolButton(
+            label: l10n.editorAddMedia,
+            icon: MemukiIcons.addMedia,
+            onPressed: () => _addMedia(context),
+          ),
         const SizedBox(width: Spacing.sm),
         _ToolButton(
           label: l10n.editorUndo,

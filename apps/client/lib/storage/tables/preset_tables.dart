@@ -58,6 +58,7 @@ class PresetVersions extends Table {
       boolean().withDefault(const Constant(true))();
   TextColumn get buryLearningSiblings => textEnum<LearningSiblingBury>()
       .withDefault(Constant(LearningSiblingBury.session.name))();
+  BoolColumn get autoplayAudio => boolean().withDefault(const Constant(true))();
   TextColumn get hlc => text().map(const HlcConverter())();
 
   @override

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/review.dart';
 import 'package:memuki/l10n/generated/app_localizations_en.dart';
+import 'package:memuki/presentation/content/media.dart';
 import 'package:memuki/presentation/decks/decks_screen.dart';
 import 'package:memuki/presentation/shell/app_shell.dart';
 import 'package:memuki/presentation/study/review_screen.dart';
@@ -72,11 +75,15 @@ void main() {
         }
       });
 
-  Future<void> study(WidgetTester tester) async {
+  Future<void> study(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) async {
     await tester.pumpApp(
       size: const Size(1280, 1000),
       database: db,
       preferences: MemoryDevicePreferences(),
+      overrides: overrides,
     );
     await settle(tester);
     await tester.tap(find.text('Decks'));
@@ -247,6 +254,91 @@ void main() {
     expect(find.text('犬'), findsOneWidget, reason: 'Enter grades Good');
   });
 
+  group('audio', () {
+    /// Seeds a card with [front] and [back] fields, under a preset that
+    /// plays audio when [autoplay].
+    Future<void> seedAudio(
+      WidgetTester tester, {
+      required String front,
+      required String back,
+      bool autoplay = true,
+    }) => tester.runAsync(() async {
+      final japanese = await repos.seedCollection();
+      final type = japanese.noteType;
+      await repos.noteTypes.updateNoteType(
+        type.copyWith(
+          templates: [
+            type.templates.single.copyWith(
+              source: '{front | {field Front}}\n{back | {field Back}}',
+            ),
+          ],
+        ),
+      );
+      final (note, _) = await japanese.addNote(front);
+      await repos.notes.updateNote(
+        note.copyWith(
+          fields: {type.fields.first.id: front, type.fields.last.id: back},
+        ),
+      );
+      await repos.presets.updateSettings(
+        japanese.preset.id,
+        japanese.preset.version.copyWith(
+          id: PresetVersionId.generate(),
+          autoplayAudio: autoplay,
+        ),
+      );
+    });
+
+    reviewTest('plays the front, then the back, and again with R', (
+      tester,
+    ) async {
+      final playback = _RecordedPlayback();
+      await seedAudio(
+        tester,
+        front: '猫{audio neko.mp3}{audio neko2.mp3}',
+        back: 'cat{audio cat.mp3}',
+      );
+      await study(
+        tester,
+        overrides: [audioPlaybackProvider.overrideWith(() => playback)],
+      );
+      expect(playback.played, [
+        ['neko.mp3', 'neko2.mp3'],
+      ]);
+
+      await key(tester, LogicalKeyboardKey.space);
+      expect(playback.played.last, ['cat.mp3']);
+      await key(tester, LogicalKeyboardKey.keyR);
+      expect(playback.played.last, ['cat.mp3']);
+
+      await key(tester, LogicalKeyboardKey.digit3);
+      expect(playback.stops, greaterThan(0), reason: 'none left to play');
+    });
+
+    reviewTest('plays nothing on its own when the preset says not to', (
+      tester,
+    ) async {
+      final playback = _RecordedPlayback();
+      await seedAudio(
+        tester,
+        front: '猫{audio neko.mp3}',
+        back: 'cat',
+        autoplay: false,
+      );
+      await study(
+        tester,
+        overrides: [audioPlaybackProvider.overrideWith(() => playback)],
+      );
+      await key(tester, LogicalKeyboardKey.space);
+      expect(playback.played, isEmpty);
+
+      await key(tester, LogicalKeyboardKey.keyR);
+      expect(playback.played.single, [
+        'neko.mp3',
+      ], reason: 'the back has none, so R plays the front');
+    });
+  });
+
   reviewTest('a typed answer is typed, then compared', (tester) async {
     // The answer typed is the card's own front, so it can be right.
     await seed(
@@ -290,4 +382,17 @@ void main() {
       expect(format(const Duration(days: 548)), '1.5 yr');
     });
   });
+}
+
+/// Records what it is asked to play instead of playing it.
+class _RecordedPlayback extends AudioPlayback {
+  final played = <List<String>>[];
+  var stops = 0;
+
+  @override
+  Future<void> play(CollectionId collection, List<String> names) async =>
+      played.add(names);
+
+  @override
+  Future<void> stop() async => stops++;
 }

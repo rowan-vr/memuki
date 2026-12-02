@@ -128,10 +128,14 @@ void main() {
 
     await enter(tester, 'New cards per day', '5');
     expect(find.text('Unsaved changes'), findsOneWidget);
+    await tester.ensureVisible(find.text('Play audio automatically'));
+    await tap(tester, find.text('Play audio automatically'));
     await tap(tester, find.text('Save'));
 
     expect(find.text('Unsaved changes'), findsNothing);
-    expect((await effective(tester, parent)).version.newCardsPerDay, 5);
+    final saved = (await effective(tester, parent)).version;
+    expect(saved.newCardsPerDay, 5);
+    expect(saved.autoplayAudio, isFalse);
   });
 
   presetTest('advanced settings show and hide without losing the draft', (

@@ -125,6 +125,7 @@ void main() {
         buryNewSiblings: false,
         buryReviewSiblings: false,
         buryLearningSiblings: LearningSiblingBury.day,
+        autoplayAudio: false,
       );
       await repos.presets.updateSettings(preset.id, edited);
 

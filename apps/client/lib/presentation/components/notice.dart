@@ -7,10 +7,17 @@ import '../theme/spacing.dart';
 
 /// Shows a short [message] about what was just done along the bottom of
 /// the screen, with an Undo button when [onUndo] is given. A new notice
-/// replaces the one showing.
-void showNotice(BuildContext context, String message, {VoidCallback? onUndo}) {
+/// replaces the one showing. [messenger] shows it, when held from before
+/// [context] could go away; it is found from [context] by default.
+void showNotice(
+  BuildContext context,
+  String message, {
+  VoidCallback? onUndo,
+  ScaffoldMessengerState? messenger,
+}) {
   final colors = context.colors;
-  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  messenger = (messenger ?? ScaffoldMessenger.of(context))
+    ..hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
       content: Text(

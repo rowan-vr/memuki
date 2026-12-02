@@ -18,6 +18,7 @@ import '../components/buttons.dart';
 import '../components/icons.dart';
 import '../components/screen.dart';
 import '../content/card_view.dart';
+import '../content/media.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
@@ -40,8 +41,12 @@ String formatInterval(AppLocalizations l10n, Duration interval) {
 /// due next.
 typedef _Shown = ({
   StudyCardId id,
+  CollectionId collection,
   RenderedCard card,
   Map<Grade, DateTime?> due,
+
+  /// Whether its preset plays each side's audio as it is shown.
+  bool autoplay,
 });
 
 /// Studies a deck and the decks below it, one card at a time: the front,
@@ -49,7 +54,9 @@ typedef _Shown = ({
 ///
 /// The study queue picks each card. Undo takes back this session's grades,
 /// latest first, and shows that card again. Space or Enter reveals, then
-/// grades Good; 1 to 4 grade; Z undoes.
+/// grades Good; 1 to 4 grade; Z undoes; R plays the side's audio again.
+/// Each side's audio plays as it is shown, unless the card's preset turns
+/// that off.
 ///
 /// When [burned], the session goes through the deck's burned cards instead,
 /// those reviewed longest ago first, each once. Passing one keeps it
@@ -103,6 +110,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   @override
+  void deactivate() {
+    // After the frame: providers can't change while the tree is built.
+    unawaited(Future(_playback.stop));
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _wake?.cancel();
     _focus.dispose();
@@ -144,6 +158,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       ..start();
     (shown != null && _asksToType(shown.card) ? _typedFocus : _focus)
         .requestFocus();
+    if (shown != null && shown.autoplay) {
+      _play();
+    } else {
+      unawaited(_playback.stop());
+    }
     final due = queue?.nextDue;
     if (shown == null && due != null) {
       _wake = Timer(due.difference(DateTime.now().toUtc()), _load);
@@ -172,8 +191,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         .where((t) => t.id == card.templateId)
         .firstOrNull;
     if (type == null || template == null) return null;
+    final preset = await ref
+        .read(presetRepositoryProvider)
+        .effectivePreset(card.deckId);
     return (
       id: id,
+      collection: note.collectionId,
+      autoplay: preset.version.autoplayAudio,
       card: renderCard(
         parseContent(template.source).nodes,
         fieldsByName(type, note.fields),
@@ -184,9 +208,29 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   void _reveal() {
-    if (_shown == null || _busy) return;
+    final shown = _shown;
+    if (shown == null || _busy) return;
     setState(() => _revealed = true);
     _focus.requestFocus();
+    if (shown.autoplay) _play(frontToo: false);
+  }
+
+  late final _playback = ref.read(audioPlaybackProvider.notifier);
+
+  /// Plays the audio of the side shown: the back once revealed, or the
+  /// front when the back has none and [frontToo].
+  void _play({bool frontToo = true}) {
+    final shown = _shown;
+    if (shown == null) return;
+    final back = _revealed ? audioNames(shown.card.back) : const <String>[];
+    unawaited(
+      _playback.play(
+        shown.collection,
+        back.isNotEmpty || (_revealed && !frontToo)
+            ? back
+            : audioNames(shown.card.front),
+      ),
+    );
   }
 
   Future<void> _grade(Grade grade) async {
@@ -240,6 +284,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           const SingleActivator(LogicalKeyboardKey.digit4): () =>
               _grade(Grade.easy),
           const SingleActivator(LogicalKeyboardKey.keyZ): _undo,
+          const SingleActivator(LogicalKeyboardKey.keyR): _play,
         },
         child: Focus(
           focusNode: _focus,
@@ -383,12 +428,17 @@ class _Studying extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: Spacing.md),
-                      CardView(
-                        card: shown.card,
-                        revealed: revealed,
-                        typed: typed,
-                        typedFocus: typedFocus,
-                        onTyped: onReveal,
+                      MediaAutoplay(
+                        autoplay: shown.autoplay,
+                        child: CardView(
+                          // A new card starts its videos over.
+                          key: ValueKey(shown.id),
+                          card: shown.card,
+                          revealed: revealed,
+                          typed: typed,
+                          typedFocus: typedFocus,
+                          onTyped: onReveal,
+                        ),
                       ),
                     ],
                   ),

@@ -6630,6 +6630,21 @@ class $PresetVersionsTable extends PresetVersions
       ).withConverter<LearningSiblingBury>(
         $PresetVersionsTable.$converterburyLearningSiblings,
       );
+  static const VerificationMeta _autoplayAudioMeta = const VerificationMeta(
+    'autoplayAudio',
+  );
+  @override
+  late final GeneratedColumn<bool> autoplayAudio = GeneratedColumn<bool>(
+    'autoplay_audio',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("autoplay_audio" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<Hlc, String> hlc =
       GeneratedColumn<String>(
@@ -6654,6 +6669,7 @@ class $PresetVersionsTable extends PresetVersions
     buryNewSiblings,
     buryReviewSiblings,
     buryLearningSiblings,
+    autoplayAudio,
     hlc,
   ];
   @override
@@ -6737,6 +6753,15 @@ class $PresetVersionsTable extends PresetVersions
         ),
       );
     }
+    if (data.containsKey('autoplay_audio')) {
+      context.handle(
+        _autoplayAudioMeta,
+        autoplayAudio.isAcceptableOrUnknown(
+          data['autoplay_audio']!,
+          _autoplayAudioMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -6815,6 +6840,10 @@ class $PresetVersionsTable extends PresetVersions
               data['${effectivePrefix}bury_learning_siblings'],
             )!,
           ),
+      autoplayAudio: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}autoplay_audio'],
+      )!,
       hlc: $PresetVersionsTable.$converterhlc.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -6865,6 +6894,7 @@ class PresetVersionRow extends DataClass
   final bool buryNewSiblings;
   final bool buryReviewSiblings;
   final LearningSiblingBury buryLearningSiblings;
+  final bool autoplayAudio;
   final Hlc hlc;
   const PresetVersionRow({
     required this.id,
@@ -6880,6 +6910,7 @@ class PresetVersionRow extends DataClass
     required this.buryNewSiblings,
     required this.buryReviewSiblings,
     required this.buryLearningSiblings,
+    required this.autoplayAudio,
     required this.hlc,
   });
   @override
@@ -6928,6 +6959,7 @@ class PresetVersionRow extends DataClass
         ),
       );
     }
+    map['autoplay_audio'] = Variable<bool>(autoplayAudio);
     {
       map['hlc'] = Variable<String>(
         $PresetVersionsTable.$converterhlc.toSql(hlc),
@@ -6955,6 +6987,7 @@ class PresetVersionRow extends DataClass
       buryNewSiblings: Value(buryNewSiblings),
       buryReviewSiblings: Value(buryReviewSiblings),
       buryLearningSiblings: Value(buryLearningSiblings),
+      autoplayAudio: Value(autoplayAudio),
       hlc: Value(hlc),
     );
   }
@@ -6985,6 +7018,7 @@ class PresetVersionRow extends DataClass
       buryReviewSiblings: serializer.fromJson<bool>(json['buryReviewSiblings']),
       buryLearningSiblings: $PresetVersionsTable.$converterburyLearningSiblings
           .fromJson(serializer.fromJson<String>(json['buryLearningSiblings'])),
+      autoplayAudio: serializer.fromJson<bool>(json['autoplayAudio']),
       hlc: serializer.fromJson<Hlc>(json['hlc']),
     );
   }
@@ -7015,6 +7049,7 @@ class PresetVersionRow extends DataClass
           buryLearningSiblings,
         ),
       ),
+      'autoplayAudio': serializer.toJson<bool>(autoplayAudio),
       'hlc': serializer.toJson<Hlc>(hlc),
     };
   }
@@ -7033,6 +7068,7 @@ class PresetVersionRow extends DataClass
     bool? buryNewSiblings,
     bool? buryReviewSiblings,
     LearningSiblingBury? buryLearningSiblings,
+    bool? autoplayAudio,
     Hlc? hlc,
   }) => PresetVersionRow(
     id: id ?? this.id,
@@ -7052,6 +7088,7 @@ class PresetVersionRow extends DataClass
     buryNewSiblings: buryNewSiblings ?? this.buryNewSiblings,
     buryReviewSiblings: buryReviewSiblings ?? this.buryReviewSiblings,
     buryLearningSiblings: buryLearningSiblings ?? this.buryLearningSiblings,
+    autoplayAudio: autoplayAudio ?? this.autoplayAudio,
     hlc: hlc ?? this.hlc,
   );
   PresetVersionRow copyWithCompanion(PresetVersionsCompanion data) {
@@ -7091,6 +7128,9 @@ class PresetVersionRow extends DataClass
       buryLearningSiblings: data.buryLearningSiblings.present
           ? data.buryLearningSiblings.value
           : this.buryLearningSiblings,
+      autoplayAudio: data.autoplayAudio.present
+          ? data.autoplayAudio.value
+          : this.autoplayAudio,
       hlc: data.hlc.present ? data.hlc.value : this.hlc,
     );
   }
@@ -7111,6 +7151,7 @@ class PresetVersionRow extends DataClass
           ..write('buryNewSiblings: $buryNewSiblings, ')
           ..write('buryReviewSiblings: $buryReviewSiblings, ')
           ..write('buryLearningSiblings: $buryLearningSiblings, ')
+          ..write('autoplayAudio: $autoplayAudio, ')
           ..write('hlc: $hlc')
           ..write(')'))
         .toString();
@@ -7131,6 +7172,7 @@ class PresetVersionRow extends DataClass
     buryNewSiblings,
     buryReviewSiblings,
     buryLearningSiblings,
+    autoplayAudio,
     hlc,
   );
   @override
@@ -7150,6 +7192,7 @@ class PresetVersionRow extends DataClass
           other.buryNewSiblings == this.buryNewSiblings &&
           other.buryReviewSiblings == this.buryReviewSiblings &&
           other.buryLearningSiblings == this.buryLearningSiblings &&
+          other.autoplayAudio == this.autoplayAudio &&
           other.hlc == this.hlc);
 }
 
@@ -7167,6 +7210,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
   final Value<bool> buryNewSiblings;
   final Value<bool> buryReviewSiblings;
   final Value<LearningSiblingBury> buryLearningSiblings;
+  final Value<bool> autoplayAudio;
   final Value<Hlc> hlc;
   final Value<int> rowid;
   const PresetVersionsCompanion({
@@ -7183,6 +7227,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
     this.buryNewSiblings = const Value.absent(),
     this.buryReviewSiblings = const Value.absent(),
     this.buryLearningSiblings = const Value.absent(),
+    this.autoplayAudio = const Value.absent(),
     this.hlc = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -7200,6 +7245,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
     this.buryNewSiblings = const Value.absent(),
     this.buryReviewSiblings = const Value.absent(),
     this.buryLearningSiblings = const Value.absent(),
+    this.autoplayAudio = const Value.absent(),
     required Hlc hlc,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -7225,6 +7271,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
     Expression<bool>? buryNewSiblings,
     Expression<bool>? buryReviewSiblings,
     Expression<String>? buryLearningSiblings,
+    Expression<bool>? autoplayAudio,
     Expression<String>? hlc,
     Expression<int>? rowid,
   }) {
@@ -7244,6 +7291,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
         'bury_review_siblings': buryReviewSiblings,
       if (buryLearningSiblings != null)
         'bury_learning_siblings': buryLearningSiblings,
+      if (autoplayAudio != null) 'autoplay_audio': autoplayAudio,
       if (hlc != null) 'hlc': hlc,
       if (rowid != null) 'rowid': rowid,
     });
@@ -7263,6 +7311,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
     Value<bool>? buryNewSiblings,
     Value<bool>? buryReviewSiblings,
     Value<LearningSiblingBury>? buryLearningSiblings,
+    Value<bool>? autoplayAudio,
     Value<Hlc>? hlc,
     Value<int>? rowid,
   }) {
@@ -7280,6 +7329,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
       buryNewSiblings: buryNewSiblings ?? this.buryNewSiblings,
       buryReviewSiblings: buryReviewSiblings ?? this.buryReviewSiblings,
       buryLearningSiblings: buryLearningSiblings ?? this.buryLearningSiblings,
+      autoplayAudio: autoplayAudio ?? this.autoplayAudio,
       hlc: hlc ?? this.hlc,
       rowid: rowid ?? this.rowid,
     );
@@ -7343,6 +7393,9 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
         ),
       );
     }
+    if (autoplayAudio.present) {
+      map['autoplay_audio'] = Variable<bool>(autoplayAudio.value);
+    }
     if (hlc.present) {
       map['hlc'] = Variable<String>(
         $PresetVersionsTable.$converterhlc.toSql(hlc.value),
@@ -7370,6 +7423,7 @@ class PresetVersionsCompanion extends UpdateCompanion<PresetVersionRow> {
           ..write('buryNewSiblings: $buryNewSiblings, ')
           ..write('buryReviewSiblings: $buryReviewSiblings, ')
           ..write('buryLearningSiblings: $buryLearningSiblings, ')
+          ..write('autoplayAudio: $autoplayAudio, ')
           ..write('hlc: $hlc, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -16060,6 +16114,7 @@ typedef $$PresetVersionsTableCreateCompanionBuilder =
       Value<bool> buryNewSiblings,
       Value<bool> buryReviewSiblings,
       Value<LearningSiblingBury> buryLearningSiblings,
+      Value<bool> autoplayAudio,
       required Hlc hlc,
       Value<int> rowid,
     });
@@ -16078,6 +16133,7 @@ typedef $$PresetVersionsTableUpdateCompanionBuilder =
       Value<bool> buryNewSiblings,
       Value<bool> buryReviewSiblings,
       Value<LearningSiblingBury> buryLearningSiblings,
+      Value<bool> autoplayAudio,
       Value<Hlc> hlc,
       Value<int> rowid,
     });
@@ -16202,6 +16258,11 @@ class $$PresetVersionsTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnFilters<bool> get autoplayAudio => $composableBuilder(
+    column: $table.autoplayAudio,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<Hlc, Hlc, String> get hlc =>
       $composableBuilder(
         column: $table.hlc,
@@ -16308,6 +16369,11 @@ class $$PresetVersionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get autoplayAudio => $composableBuilder(
+    column: $table.autoplayAudio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get hlc => $composableBuilder(
     column: $table.hlc,
     builder: (column) => ColumnOrderings(column),
@@ -16388,6 +16454,11 @@ class $$PresetVersionsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get autoplayAudio => $composableBuilder(
+    column: $table.autoplayAudio,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<Hlc, String> get hlc =>
       $composableBuilder(column: $table.hlc, builder: (column) => column);
 
@@ -16462,6 +16533,7 @@ class $$PresetVersionsTableTableManager
                 Value<bool> buryReviewSiblings = const Value.absent(),
                 Value<LearningSiblingBury> buryLearningSiblings =
                     const Value.absent(),
+                Value<bool> autoplayAudio = const Value.absent(),
                 Value<Hlc> hlc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PresetVersionsCompanion(
@@ -16478,6 +16550,7 @@ class $$PresetVersionsTableTableManager
                 buryNewSiblings: buryNewSiblings,
                 buryReviewSiblings: buryReviewSiblings,
                 buryLearningSiblings: buryLearningSiblings,
+                autoplayAudio: autoplayAudio,
                 hlc: hlc,
                 rowid: rowid,
               ),
@@ -16497,6 +16570,7 @@ class $$PresetVersionsTableTableManager
                 Value<bool> buryReviewSiblings = const Value.absent(),
                 Value<LearningSiblingBury> buryLearningSiblings =
                     const Value.absent(),
+                Value<bool> autoplayAudio = const Value.absent(),
                 required Hlc hlc,
                 Value<int> rowid = const Value.absent(),
               }) => PresetVersionsCompanion.insert(
@@ -16513,6 +16587,7 @@ class $$PresetVersionsTableTableManager
                 buryNewSiblings: buryNewSiblings,
                 buryReviewSiblings: buryReviewSiblings,
                 buryLearningSiblings: buryLearningSiblings,
+                autoplayAudio: autoplayAudio,
                 hlc: hlc,
                 rowid: rowid,
               ),

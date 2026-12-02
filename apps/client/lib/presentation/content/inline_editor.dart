@@ -62,6 +62,13 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
   final _argumentFocus = FocusNode();
 
+  /// Has focus while anything in the popover has it.
+  final _popoverFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// Whether the popover shows: only while this editor or the popover has
+  /// focus, so it closes when another field is edited.
+  bool get _open => _focus.hasFocus || _popoverFocus.hasFocus;
+
   /// The popover for the arguments of the mark at the selection, and where
   /// it is anchored: under the mark, in the editor's coordinates.
   final _link = LayerLink();
@@ -88,6 +95,7 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
     super.initState();
     _c.addListener(_track);
     _focus.addListener(_focused);
+    _popoverFocus.addListener(_focusMoved);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _popover.show();
@@ -128,7 +136,14 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
 
   void _focused() {
     if (_focus.hasFocus) _session.active.value = this;
+    _focusMoved();
   }
+
+  /// Opens or closes the popover after the frame: focus moving from the
+  /// editor into the popover leaves neither focused for a moment.
+  void _focusMoved() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) setState(() {});
+  });
 
   /// Places the popover once the field has laid out the change.
   void _track() {
@@ -195,6 +210,7 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
     _session.release(this);
     _ownFocus?.dispose();
     _argumentFocus.dispose();
+    _popoverFocus.dispose();
     super.dispose();
   }
 
@@ -339,7 +355,7 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
   Widget _buildPopover(BuildContext context) {
     final mark = _argumentMark;
     final root = _stack.currentContext?.findRenderObject() as RenderBox?;
-    if (mark == null || root == null || !root.hasSize) {
+    if (mark == null || root == null || !root.hasSize || !_open) {
       return const SizedBox.shrink();
     }
     final kind = _allKinds[mark.key!]!;
@@ -351,25 +367,28 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
         showWhenUnlinked: false,
         offset: _anchor + const Offset(0, Spacing.xs),
         child: TextFieldTapRegion(
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape):
-                  _focus.requestFocus,
-            },
-            child: SizedBox(
-              width: _popoverWidth(root.size.width),
-              child: Panel(
-                padding: const EdgeInsets.all(Spacing.sm),
-                // A new row for each mark, so its fields start from its
-                // values.
-                child: _ArgumentRow(
-                  key: ValueKey((mark.start, mark.key)),
-                  controller: _c,
-                  range: mark,
-                  kind: kind,
-                  editing: _c.editing[kind.key],
-                  focusNode: _argumentFocus,
-                  onDone: _focus.requestFocus,
+          child: Focus(
+            focusNode: _popoverFocus,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    _focus.requestFocus,
+              },
+              child: SizedBox(
+                width: _popoverWidth(root.size.width),
+                child: Panel(
+                  padding: const EdgeInsets.all(Spacing.sm),
+                  // A new row for each mark, so its fields start from its
+                  // values.
+                  child: _ArgumentRow(
+                    key: ValueKey((mark.start, mark.key)),
+                    controller: _c,
+                    range: mark,
+                    kind: kind,
+                    editing: _c.editing[kind.key],
+                    focusNode: _argumentFocus,
+                    onDone: _focus.requestFocus,
+                  ),
                 ),
               ),
             ),
