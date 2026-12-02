@@ -143,27 +143,16 @@ class BasicBrowseView extends StatelessWidget {
     }
     final note = rows[i] as BrowsedNote;
     final key = i == cursor ? cursorKey : ValueKey(note.id);
-    final cards = cells.noteCards(note);
-    final noteType = cells.text(note, BrowseColumn.noteType);
-    return grid
-        ? _Tile(
-            key: key,
-            note: note,
-            noteType: noteType,
-            cards: cards,
-            untitled: untitled,
-            selected: isSelected(i),
-            onTap: () => onTap(i),
-          )
-        : _Entry(
-            key: key,
-            note: note,
-            noteType: noteType,
-            cards: cards,
-            untitled: untitled,
-            selected: isSelected(i),
-            onTap: () => onTap(i),
-          );
+    return _Note(
+      key: key,
+      grid: grid,
+      note: note,
+      noteType: cells.text(note, BrowseColumn.noteType),
+      cards: cells.noteCards(note),
+      untitled: untitled,
+      selected: isSelected(i),
+      onTap: () => onTap(i),
+    );
   }
 }
 
@@ -185,11 +174,13 @@ List<String> _decksOf(List<_Card> cards) => [
 Color _secondary(MemukiColors colors) =>
     Color.lerp(colors.textMuted, colors.text, 0.3)!;
 
-/// A note as a tile of the grid: what it teaches, large, over what it means,
-/// with its note type at the top and its cards and decks along the bottom.
-class _Tile extends StatelessWidget {
-  const _Tile({
+/// A note: what it teaches over what it means, its note type, and its cards
+/// and decks under them. In the [grid] a tile, with the note type at the top;
+/// otherwise an entry of the phone list, with it at the end.
+class _Note extends StatelessWidget {
+  const _Note({
     super.key,
+    required this.grid,
     required this.note,
     required this.noteType,
     required this.cards,
@@ -198,6 +189,7 @@ class _Tile extends StatelessWidget {
     required this.onTap,
   });
 
+  final bool grid;
   final BrowsedNote note;
   final String noteType;
   final List<_Card> cards;
@@ -212,182 +204,80 @@ class _Tile extends StatelessWidget {
     final title = _line(note.sortText);
     final preview = _line(note.previewText);
     final decks = _decksOf(cards);
-    final radius = BorderRadius.circular(Radii.sm);
-    return Pressable(
-      onPressed: onTap,
+    if (!grid) return _entry(context, colors, type, title, preview, decks);
+    return _TileFrame(
       selected: selected,
-      borderRadius: radius,
-      builder: (context, state) {
-        final hovered = state.hovered || state.pressed;
-        return AnimatedContainer(
-          duration: Motion.quick,
-          padding: const EdgeInsets.all(Spacing.md),
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.accent.soft
-                : hovered
-                ? colors.surfaceRaised
-                : colors.surface,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected
-                  ? colors.accent.base
-                  : hovered
-                  ? colors.textFaint
-                  : colors.border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Column(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title.isEmpty ? untitled : title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.title.copyWith(
-                        color: selected
-                            ? colors.accent.onSoft
-                            : title.isEmpty
-                            ? colors.textMuted
-                            : null,
-                      ),
-                    ),
-                  ),
-                  if (noteType.isNotEmpty) ...[
-                    const SizedBox(width: Spacing.sm),
-                    Padding(
-                      // Level with the first line of the title.
-                      padding: const EdgeInsets.only(top: 7),
-                      child: _NoteType(noteType),
-                    ),
-                  ],
-                ],
-              ),
-              if (preview.isNotEmpty) ...[
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  preview,
+              Expanded(
+                child: Text(
+                  title.isEmpty ? untitled : title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  // Brighter than other secondary text: it is what the note
-                  // means.
-                  style: type.label
-                      .weight(FontWeight.w400)
-                      .copyWith(
-                        fontSize: 15,
-                        height: 22 / 15,
-                        color: Color.lerp(colors.textMuted, colors.text, 0.55),
-                      ),
+                  style: type.title.copyWith(
+                    color: selected
+                        ? colors.accent.onSoft
+                        : title.isEmpty
+                        ? colors.textMuted
+                        : null,
+                  ),
                 ),
-              ],
-              // Metadata sits at the bottom, under the content.
-              const Spacer(),
-              if (cards.isNotEmpty) ...[
-                const SizedBox(height: Spacing.md),
-                _CardLabels(cards, shown: 5, decks: decks),
-              ],
-              if (decks.isNotEmpty) ...[
-                const SizedBox(height: Spacing.sm),
-                _Decks(decks),
+              ),
+              if (noteType.isNotEmpty) ...[
+                const SizedBox(width: Spacing.sm),
+                Padding(
+                  // Level with the first line of the title.
+                  padding: const EdgeInsets.only(top: 7),
+                  child: _NoteType(noteType),
+                ),
               ],
             ],
           ),
-        );
-      },
-    );
-  }
-}
-
-/// A note's note type, as quiet metadata.
-class _NoteType extends StatelessWidget {
-  const _NoteType(this.name);
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 140),
-    child: Text(
-      name,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: context.type.caption.copyWith(
-        fontSize: 13,
-        color: _secondary(context.colors),
+          if (preview.isNotEmpty) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              preview,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              // Brighter than other secondary text: it is what the note
+              // means.
+              style: type.label
+                  .weight(FontWeight.w400)
+                  .copyWith(
+                    fontSize: 15,
+                    height: 22 / 15,
+                    color: Color.lerp(colors.textMuted, colors.text, 0.55),
+                  ),
+            ),
+          ],
+          // Metadata sits at the bottom, under the content.
+          const Spacer(),
+          if (cards.isNotEmpty) ...[
+            const SizedBox(height: Spacing.md),
+            _CardLabels(cards, shown: 5, decks: decks),
+          ],
+          if (decks.isNotEmpty) ...[
+            const SizedBox(height: Spacing.sm),
+            _Decks(decks),
+          ],
+        ],
       ),
-    ),
-  );
-}
-
-/// The decks a note's cards are in: the first two by name and a count of
-/// the rest, all of them named in the tooltip.
-class _Decks extends StatelessWidget {
-  const _Decks(this.decks);
-
-  final List<String> decks;
-
-  static const _named = 2;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = [
-      ...decks.take(_named),
-      if (decks.length > _named) '+${decks.length - _named}',
-    ].join(' · ');
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(MemukiIcons.decks, size: 14, color: colors.textMuted),
-        const SizedBox(width: Spacing.xs),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.caption.copyWith(color: _secondary(colors)),
-          ),
-        ),
-      ],
     );
-    return decks.length > _named
-        ? Tooltip(message: decks.join('\n'), child: row)
-        : row;
   }
-}
 
-/// A note in the phone list: what it teaches over what it means, its note
-/// type at the end, and its cards and decks under them.
-class _Entry extends StatelessWidget {
-  const _Entry({
-    super.key,
-    required this.note,
-    required this.noteType,
-    required this.cards,
-    required this.untitled,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final BrowsedNote note;
-  final String noteType;
-  final List<_Card> cards;
-  final String untitled;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final type = context.type;
-    final title = _line(note.sortText);
-    final preview = _line(note.previewText);
-    final decks = _decksOf(cards);
+  Widget _entry(
+    BuildContext context,
+    MemukiColors colors,
+    MemukiType type,
+    String title,
+    String preview,
+    List<String> decks,
+  ) {
     return Pressable(
       onPressed: onTap,
       selected: selected,
@@ -467,6 +357,113 @@ class _Entry extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The frame of a grid tile: paper with a border, raised while hovered, and
+/// accent-tinted while selected.
+class _TileFrame extends StatelessWidget {
+  const _TileFrame({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(Radii.sm);
+    return Pressable(
+      onPressed: onTap,
+      selected: selected,
+      borderRadius: radius,
+      builder: (context, state) {
+        final hovered = state.hovered || state.pressed;
+        return AnimatedContainer(
+          duration: Motion.quick,
+          padding: const EdgeInsets.all(Spacing.md),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.accent.soft
+                : hovered
+                ? colors.surfaceRaised
+                : colors.surface,
+            borderRadius: radius,
+            border: Border.all(
+              color: selected
+                  ? colors.accent.base
+                  : hovered
+                  ? colors.textFaint
+                  : colors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// A note's note type, as quiet metadata.
+class _NoteType extends StatelessWidget {
+  const _NoteType(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 140),
+    child: Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.type.caption.copyWith(
+        fontSize: 13,
+        color: _secondary(context.colors),
+      ),
+    ),
+  );
+}
+
+/// The decks a note's cards are in: the first two by name and a count of
+/// the rest, all of them named in the tooltip.
+class _Decks extends StatelessWidget {
+  const _Decks(this.decks);
+
+  final List<String> decks;
+
+  static const _named = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = [
+      ...decks.take(_named),
+      if (decks.length > _named) '+${decks.length - _named}',
+    ].join(' · ');
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(MemukiIcons.decks, size: 14, color: colors.textMuted),
+        const SizedBox(width: Spacing.xs),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.caption.copyWith(color: _secondary(colors)),
+          ),
+        ),
+      ],
+    );
+    return decks.length > _named
+        ? Tooltip(message: decks.join('\n'), child: row)
+        : row;
   }
 }
 
@@ -670,112 +667,87 @@ class _CardTile extends ConsumerWidget {
         l10n.browseRecalled((100 * recall.recalled / recall.reviews).round()),
       if (card.lapses > 0) l10n.browseForgotten(card.lapses),
     ].join(' · ');
-    final radius = BorderRadius.circular(Radii.sm);
-    return Pressable(
-      onPressed: onTap,
+    return _TileFrame(
       selected: selected,
-      borderRadius: radius,
-      builder: (context, pressState) {
-        final hovered = pressState.hovered || pressState.pressed;
-        return AnimatedContainer(
-          duration: Motion.quick,
-          padding: const EdgeInsets.all(Spacing.md),
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.accent.soft
-                : hovered
-                ? colors.surfaceRaised
-                : colors.surface,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected
-                  ? colors.accent.base
-                  : hovered
-                  ? colors.textFaint
-                  : colors.border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _CardLabel(
-                        cells.text(card, BrowseColumn.card),
-                        state: state,
-                      ),
-                    ),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _CardLabel(
+                    cells.text(card, BrowseColumn.card),
+                    state: state,
                   ),
-                  if (noteType.isNotEmpty) ...[
-                    const SizedBox(width: Spacing.sm),
-                    _NoteType(noteType),
-                  ],
-                ],
-              ),
-              const SizedBox(height: Spacing.sm),
-              Text(
-                question.isEmpty ? untitled : question,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: type.heading.copyWith(
-                  color: selected
-                      ? colors.accent.onSoft
-                      : question.isEmpty
-                      ? colors.textMuted
-                      : null,
                 ),
               ),
-              if (answer.isNotEmpty) ...[
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  answer,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.label
-                      .weight(FontWeight.w400)
-                      .copyWith(color: _secondary(colors)),
-                ),
-              ],
-              const Spacer(),
-              const SizedBox(height: Spacing.md),
-              Divider(height: 1, color: colors.border),
-              const SizedBox(height: Spacing.sm + 2),
-              Row(
-                children: [
-                  CardStateMark(state),
-                  const SizedBox(width: Spacing.xs),
-                  Flexible(
-                    child: Text(
-                      [
-                        cardStateLabel(l10n, state),
-                        ?_when(l10n, Localizations.localeOf(context), state),
-                      ].join(' · '),
-                      style: type.label
-                          .weight(FontWeight.w500)
-                          .copyWith(color: colors.text),
-                    ),
-                  ),
-                ],
-              ),
-              if (record.isNotEmpty) ...[
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  record,
-                  style: type.caption.copyWith(color: _secondary(colors)),
-                ),
-              ],
-              if (deck.isNotEmpty) ...[
-                const SizedBox(height: Spacing.sm),
-                _Decks([deck]),
+              if (noteType.isNotEmpty) ...[
+                const SizedBox(width: Spacing.sm),
+                _NoteType(noteType),
               ],
             ],
           ),
-        );
-      },
+          const SizedBox(height: Spacing.sm),
+          Text(
+            question.isEmpty ? untitled : question,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: type.heading.copyWith(
+              color: selected
+                  ? colors.accent.onSoft
+                  : question.isEmpty
+                  ? colors.textMuted
+                  : null,
+            ),
+          ),
+          if (answer.isNotEmpty) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              answer,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: type.label
+                  .weight(FontWeight.w400)
+                  .copyWith(color: _secondary(colors)),
+            ),
+          ],
+          const Spacer(),
+          const SizedBox(height: Spacing.md),
+          Divider(height: 1, color: colors.border),
+          const SizedBox(height: Spacing.sm + 2),
+          Row(
+            children: [
+              CardStateMark(state),
+              const SizedBox(width: Spacing.xs),
+              Flexible(
+                child: Text(
+                  [
+                    cardStateLabel(l10n, state),
+                    ?_when(l10n, Localizations.localeOf(context), state),
+                  ].join(' · '),
+                  style: type.label
+                      .weight(FontWeight.w500)
+                      .copyWith(color: colors.text),
+                ),
+              ),
+            ],
+          ),
+          if (record.isNotEmpty) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              record,
+              style: type.caption.copyWith(color: _secondary(colors)),
+            ),
+          ],
+          if (deck.isNotEmpty) ...[
+            const SizedBox(height: Spacing.sm),
+            _Decks([deck]),
+          ],
+        ],
+      ),
     );
   }
 
