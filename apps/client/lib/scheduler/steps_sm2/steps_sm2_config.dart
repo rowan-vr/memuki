@@ -31,6 +31,7 @@ final class StepsSm2Config implements SchedulerConfig {
     this.hardMultiplierPercent = 120,
     this.easyBonusPercent = 130,
     this.fuzz = true,
+    this.lateness = Lateness.multiplied,
   }) {
     if (learningSteps.isEmpty) {
       throw ArgumentError.value(learningSteps, 'learningSteps', 'is empty');
@@ -112,6 +113,12 @@ final class StepsSm2Config implements SchedulerConfig {
       ),
       easyBonusPercent: read('easyBonusPercent', defaults.easyBonusPercent),
       fuzz: read('fuzz', defaults.fuzz),
+      lateness: switch (read<String?>('lateness', null)) {
+        null => defaults.lateness,
+        final name =>
+          Lateness.values.asNameMap()[name] ??
+              (throw FormatException('Unknown lateness', name)),
+      },
     );
   }
 
@@ -159,6 +166,24 @@ final class StepsSm2Config implements SchedulerConfig {
   /// Whether review intervals are spread slightly so cards learned together
   /// do not all fall due together.
   final bool fuzz;
+
+  /// How days past due count toward Good and Easy intervals. Absent from
+  /// older presets, which replay as [Lateness.multiplied].
+  final Lateness lateness;
+}
+
+/// How a late review's extra days count toward its next interval.
+enum Lateness {
+  /// Late days grow the interval by the ease, as in Anki: Good is
+  /// (interval + late/2) × ease.
+  multiplied,
+
+  /// Late days are added but not grown: Good is the larger of
+  /// interval × ease and interval + late/2.
+  added,
+
+  /// Late days do not count.
+  ignored,
 }
 
 void _requireRange(int value, String name, int min, int max) {

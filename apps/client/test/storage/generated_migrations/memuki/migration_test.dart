@@ -290,7 +290,14 @@ void main() {
     ];
     expect(presets.map((p) => p.name), ['Default', 'Default']);
     expect(presets.first.id, isNot(presets.last.id));
-    expect(presets.first.version, PresetVersion(id: presets.first.version.id));
+    expect(
+      presets.first.version,
+      PresetVersion(
+        id: presets.first.version.id,
+        // Migrated presets keep Anki lateness.
+        schedulerConfig: const {},
+      ),
+    );
     expect(
       (await repos.presets.presets(collections.first)).single,
       presets.first,

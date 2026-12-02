@@ -145,14 +145,23 @@ class StepsSm2Scheduler implements Scheduler {
       interval + 1,
       (interval * config.hardMultiplierPercent / 100).round(),
     );
-    final good = math.max(
-      hard + 1,
-      ((interval + late / 2) * ease / 100).round(),
-    );
-    final easy = math.max(
-      good + 1,
-      ((interval + late) * ease / 100 * config.easyBonusPercent / 100).round(),
-    );
+    final bonus = config.easyBonusPercent / 100;
+    final (num goodDays, num easyDays) = switch (config.lateness) {
+      Lateness.multiplied => (
+        (interval + late / 2) * ease / 100,
+        (interval + late) * ease / 100 * bonus,
+      ),
+      Lateness.added => (
+        math.max(interval * ease / 100, interval + late / 2),
+        math.max(interval * ease / 100 * bonus, interval + late),
+      ),
+      Lateness.ignored => (
+        interval * ease / 100,
+        interval * ease / 100 * bonus,
+      ),
+    };
+    final good = math.max(hard + 1, goodDays.round());
+    final easy = math.max(good + 1, easyDays.round());
     final (days, nextEase) = switch (grade) {
       Grade.hard => (
         hard,
