@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs the full ORT pipeline (analyze, scan, advise, evaluate, report) in the
+# pinned ORT image. Used by .github/workflows/compliance-full.yml and locally.
+#
+#   compliance/ort/run.sh [output-dir]
+#
+# SCAN=false skips the ScanCode scan for a quick local check (pub packages then
+# have no detected licence, so expect NO_LICENSE violations).
+# Exits non-zero when the evaluator reports unresolved ERROR violations.
+set -euo pipefail
+
+image="ghcr.io/oss-review-toolkit/ort@sha256:fadf830125e7cfba5d54376809ea4763e88671802cbb83009d2fb3f3caeedc00" # 99.0.0
+root=$(cd "$(dirname "$0")/../.." && pwd)
+out=$(mkdir -p "${1:-$root/build/ort}" && cd "${1:-$root/build/ort}" && pwd)
+# ORT's home: Flutter install, pub cache, and scan result storage. Cached in CI.
+home=${ORT_HOME:-$HOME/.cache/memuki-ort}
+mkdir -p "$home"
+
+ort() {
+  docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -e HOME=/home/ort \
+    -e FLUTTER_VERSION="$(jq -r .flutter "$root/.fvmrc")-stable" \
+    -v "$home:/home/ort" \
+    -v "$root:/project" \
+    -v "$out:/out" \
+    "$image" \
+    --info -c /project/compliance/ort/config.yml -P ort.forceOverwrite=true \
+    "$@"
+}
+
+policy=(
+  --rules-file /project/compliance/ort/evaluator.rules.kts
+  --license-classifications-file /project/compliance/ort/license-classifications.yml
+)
+
+ort analyze -i /project -o /out -f YAML
+result=/out/analyzer-result.yml
+
+if [ "${SCAN:-true}" = true ]; then
+  ort scan -i "$result" -o /out -f YAML
+  result=/out/scan-result.yml
+fi
+
+# Advisor and evaluator failures must not prevent the SBOMs and notices from being written.
+status=0
+ort advise -i "$result" -o /out -f YAML -a OSV || status=$?
+[ -f "$out/advisor-result.yml" ] && result=/out/advisor-result.yml
+
+ort evaluate -i "$result" -o /out -f YAML "${policy[@]}" || status=$?
+[ -f "$out/evaluation-result.yml" ] && result=/out/evaluation-result.yml
+
+ort report -i "$result" -o /out/reports \
+  -f CycloneDx,SpdxDocument,PlainTextTemplate,WebApp \
+  --license-classifications-file /project/compliance/ort/license-classifications.yml
+
+exit "$status"

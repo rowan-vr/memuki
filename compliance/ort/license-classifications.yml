@@ -1,0 +1,143 @@
+# Memuki's licence policy. See docs/COMPLIANCE.md for what each category means
+# and how to change it.
+#
+# Policy categories (every licence has exactly one):
+#   allow   AGPL-3.0-or-later compatible and fine for app store distribution.
+#   review  Usable only after a documented, package-specific exception in .ort.yml.
+#   deny    Not allowed in anything Memuki distributes.
+# A licence in no policy category is treated like `review` until it is classified.
+#
+# Extra categories:
+#   app-store-incompatible  Copyleft terms that conflict with app store terms of
+#                           service when a third party holds the copyright. The
+#                           CLA covers Memuki contributors only, not dependencies.
+#   include-in-notice-file  Listed in the generated third-party notices.
+---
+categories:
+  - name: "allow"
+  - name: "review"
+  - name: "deny"
+  - name: "app-store-incompatible"
+  - name: "include-in-notice-file"
+
+categorizations:
+  # --- allow: permissive and public domain ---
+  - id: "0BSD"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "Apache-2.0"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "BSD-2-Clause"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "BSD-3-Clause"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "BSL-1.0"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "blessing"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "CC0-1.0"
+    categories: ["allow", "include-in-notice-file"]
+  # FTL and IJG require crediting the project in documentation; the generated notices do that.
+  - id: "FTL"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "IJG"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "ISC"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "MIT"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "MIT-0"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "Unicode-3.0"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "Unicode-DFS-2016"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "Unlicense"
+    categories: ["allow", "include-in-notice-file"]
+  - id: "Zlib"
+    categories: ["allow", "include-in-notice-file"]
+  # --- allow: weak copyleft that stays file-scoped ---
+  # MPL-2.0 section 3.3 permits combination with the AGPL; modified MPL files stay MPL.
+  - id: "MPL-2.0"
+    categories: ["allow", "include-in-notice-file"]
+  # --- allow: fonts ---
+  # OFL-1.1 permits bundling with software; the font may not be sold on its own.
+  - id: "OFL-1.1"
+    categories: ["allow", "include-in-notice-file"]
+
+  # --- review: AGPL-compatible copyleft owned by third parties ---
+  # Compatible with AGPL-3.0-or-later, but a third party's copyleft blocks
+  # licensing that code under the CLA's additional terms and conflicts with
+  # app store terms.
+  - id: "AGPL-3.0-only"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "AGPL-3.0-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "GPL-2.0-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "GPL-3.0-only"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "GPL-3.0-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  # LGPL needs users to be able to relink against a modified library, which
+  # app stores do not allow.
+  - id: "LGPL-2.0-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "LGPL-2.1-only"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "LGPL-2.1-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "LGPL-3.0-only"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  - id: "LGPL-3.0-or-later"
+    categories: ["review", "app-store-incompatible", "include-in-notice-file"]
+  # --- review: other licences that need case-by-case checks ---
+  - id: "EPL-2.0"
+    categories: ["review", "include-in-notice-file"]
+  - id: "OpenSSL"
+    categories: ["review", "include-in-notice-file"]
+  # Data and media licences (dictionaries, images, audio).
+  - id: "CC-BY-4.0"
+    categories: ["review", "include-in-notice-file"]
+  - id: "CC-BY-SA-3.0"
+    categories: ["review", "include-in-notice-file"]
+  - id: "CC-BY-SA-4.0"
+    categories: ["review", "include-in-notice-file"]
+  - id: "ODbL-1.0"
+    categories: ["review", "include-in-notice-file"]
+
+  # --- deny ---
+  # Incompatible with AGPL-3.0-or-later.
+  - id: "GPL-2.0-only"
+    categories: ["deny"]
+  - id: "LGPL-2.0-only"
+    categories: ["deny"]
+  - id: "BSD-4-Clause"
+    categories: ["deny"]
+  - id: "EPL-1.0"
+    categories: ["deny"]
+  - id: "CDDL-1.0"
+    categories: ["deny"]
+  - id: "JSON"
+    categories: ["deny"]
+  # Not open source.
+  - id: "BUSL-1.1"
+    categories: ["deny"]
+  - id: "Elastic-2.0"
+    categories: ["deny"]
+  - id: "SSPL-1.0"
+    categories: ["deny"]
+  - id: "CC-BY-NC-4.0"
+    categories: ["deny"]
+  - id: "CC-BY-NC-SA-4.0"
+    categories: ["deny"]
+  - id: "CC-BY-ND-4.0"
+    categories: ["deny"]
+  - id: "CC-BY-NC-ND-4.0"
+    categories: ["deny"]
+  - id: "LicenseRef-scancode-commercial-license"
+    categories: ["deny"]
+  - id: "LicenseRef-scancode-proprietary-license"
+    categories: ["deny"]
+  # FFmpeg built with --enable-nonfree: FFmpeg states such builds are unredistributable.
+  - id: "LicenseRef-FFmpeg-nonfree"
+    categories: ["deny"]

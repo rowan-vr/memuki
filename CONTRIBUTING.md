@@ -35,6 +35,11 @@ A pull request is ready to merge when CI passes, the CLA is signed, and it has b
 - Logs never contain study content.
 - Formatting and lints are enforced by CI.
 
+## Third-party code, assets, and dependencies
+
+- Mark anything you did not write yourself, as the [CLA](CLA.md) requires: add an entry to [`REUSE.toml`](REUSE.toml) with its upstream copyright and licence, and the licence text to `LICENSES/` if it is new.
+- New dependencies must have a licence in the policy's `allow` category, or a documented exception. Plugins that download or link native code, and new bundled assets, also need an entry in `compliance/bundled/`. See [Licence compliance](docs/COMPLIANCE.md).
+
 ## Commit messages
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):

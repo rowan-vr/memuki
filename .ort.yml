@@ -1,0 +1,37 @@
+# ORT repository configuration: what Memuki distributes, and documented
+# exceptions to the licence policy. See docs/COMPLIANCE.md.
+#
+# Every resolution and curation names one package and says why. Never add a
+# pattern that matches more than one package.
+excludes:
+  scopes:
+    - pattern: "dev_dependencies"
+      reason: "DEV_DEPENDENCY_OF"
+      comment: "Pub dev_dependencies: code generators, linters, and test fakes. Not part of any build output."
+    - pattern: "build"
+      reason: "BUILD_DEPENDENCY_OF"
+      comment: "compliance/bundled: tools used only while building."
+    - pattern: "provided"
+      reason: "PROVIDED_DEPENDENCY_OF"
+      comment: >-
+        compliance/bundled: system libraries loaded at runtime and not distributed with Memuki. Packaging that
+        bundles them (Flatpak, AppImage, Snap) must move them into the default scope.
+
+# Corrections to wrong or missing package metadata, each with the evidence.
+curations:
+  packages:
+    # ORT cannot read `sdk: flutter` packages, so they have no source to scan. The pinned Flutter release's
+    # LICENSE (https://github.com/flutter/flutter/blob/3.47.8/LICENSE) is BSD-3-Clause, copyright The Flutter
+    # Authors. The engine's third-party licences are listed in compliance/bundled/native.spdx.yml.
+    - id: "Pub::flutter:0.0.0"
+      curations:
+        comment: "Flutter SDK framework packages, BSD-3-Clause per the LICENSE of the release pinned in .fvmrc."
+        concluded_license: "BSD-3-Clause"
+
+resolutions:
+  issues:
+    - message: "Requesting vulnerability IDs for package 'SpdxDocumentFile::memuki-(native|assets):0\\.1\\.0' failed: .*invalid ecosystem"
+      reason: "CANT_FIX_ISSUE"
+      comment: "These are Memuki's own inventory projects in compliance/bundled, which have no OSV ecosystem."
+
+  rule_violations: []

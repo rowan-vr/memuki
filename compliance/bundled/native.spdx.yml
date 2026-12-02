@@ -1,0 +1,122 @@
+# Native libraries and codecs that Memuki's builds bundle or load, which the Pub
+# analyzer cannot see because plugins fetch or link them in CMake, Gradle, or
+# build hooks. Read by ORT's SpdxDocumentFile analyzer; see docs/COMPLIANCE.md.
+#
+# Relationships say how each component reaches users:
+#   DYNAMIC_LINK / STATIC_LINK   bundled into the distributed app
+#   PROVIDED_DEPENDENCY_OF       loaded from the user's system, not distributed
+#   BUILD_DEPENDENCY_OF          used only while building
+#
+# licenseConcluded is the result of a manual review of the exact artifact.
+# When a plugin changes what it downloads or links, update the entry and
+# review it again.
+SPDXID: "SPDXRef-DOCUMENT"
+spdxVersion: "SPDX-2.3"
+creationInfo:
+  created: "2026-12-02T00:00:00Z"
+  creators:
+    - "Organization: Memuki contributors"
+name: "memuki-native"
+dataLicense: "CC0-1.0"
+documentNamespace: "https://github.com/rowan-vr/memuki/compliance/bundled/native"
+documentDescribes:
+  - "SPDXRef-Package-memuki-native"
+packages:
+  - SPDXID: "SPDXRef-Package-memuki-native"
+    name: "memuki-native"
+    versionInfo: "0.1.0"
+    description: "Native components of the Memuki client."
+    downloadLocation: "NOASSERTION"
+    filesAnalyzed: false
+    licenseConcluded: "AGPL-3.0-or-later"
+    licenseDeclared: "AGPL-3.0-or-later"
+    copyrightText: "Memuki contributors"
+
+  # All platforms. The Flutter engine and embedder (libflutter_*.so, Flutter.framework,
+  # flutter_windows.dll). Summary of bin/cache/pkg/sky_engine/LICENSE in the Flutter SDK;
+  # its full text ships in every build as the NOTICES asset.
+  - SPDXID: "SPDXRef-Package-flutter-engine"
+    name: "flutter-engine"
+    versionInfo: "3.47.8"
+    supplier: "Organization: The Flutter Authors"
+    downloadLocation: "https://github.com/flutter/flutter/tree/3.47.8/engine"
+    homepage: "https://flutter.dev"
+    filesAnalyzed: false
+    licenseDeclared: "BSD-3-Clause"
+    licenseConcluded: "BSD-3-Clause AND Apache-2.0 AND MIT AND BSD-2-Clause AND Unicode-3.0 AND IJG AND Zlib AND FTL"
+    copyrightText: "Copyright 2013 The Flutter Authors and others; see the NOTICES asset."
+
+  # All native platforms. sqlite3 (pub) 3.8.0 build hook downloads a prebuilt
+  # libsqlite3 from the sqlite3-3.8.0 GitHub release and verifies its hash.
+  - SPDXID: "SPDXRef-Package-sqlite"
+    name: "sqlite"
+    versionInfo: "3.54.0"
+    supplier: "Organization: SQLite Consortium"
+    downloadLocation: "https://github.com/simolus3/sqlite3.dart/releases/tag/sqlite3-3.8.0"
+    homepage: "https://sqlite.org"
+    filesAnalyzed: false
+    licenseDeclared: "blessing"
+    licenseConcluded: "blessing"
+    copyrightText: "NONE"
+
+  # Linux. media_kit_libs_linux 1.2.1 downloads mimalloc v2.1.2 (MD5-checked) and links it statically.
+  - SPDXID: "SPDXRef-Package-mimalloc"
+    name: "mimalloc"
+    versionInfo: "2.1.2"
+    supplier: "Organization: Microsoft Corporation"
+    downloadLocation: "https://github.com/microsoft/mimalloc/archive/refs/tags/v2.1.2.tar.gz"
+    filesAnalyzed: false
+    licenseDeclared: "MIT"
+    licenseConcluded: "MIT"
+    copyrightText: "Copyright (c) 2018-2021 Microsoft Corporation, Daan Leijen"
+
+
+  # Linux. media_kit_video and video_player_media_kit load the system libmpv.
+  - SPDXID: "SPDXRef-Package-libmpv-system"
+    name: "libmpv"
+    versionInfo: "system"
+    downloadLocation: "https://github.com/mpv-player/mpv"
+    filesAnalyzed: false
+    licenseDeclared: "LGPL-2.1-or-later OR GPL-2.0-or-later"
+    licenseConcluded: "LGPL-2.1-or-later OR GPL-2.0-or-later"
+    copyrightText: "NOASSERTION"
+
+  # Linux. audioplayers_linux links the system GStreamer (core, app, audio).
+  - SPDXID: "SPDXRef-Package-gstreamer"
+    name: "gstreamer"
+    versionInfo: "1.x"
+    downloadLocation: "https://gitlab.freedesktop.org/gstreamer/gstreamer"
+    filesAnalyzed: false
+    licenseDeclared: "LGPL-2.1-or-later"
+    licenseConcluded: "LGPL-2.1-or-later"
+    copyrightText: "NOASSERTION"
+
+  # Linux. The Flutter Linux embedder and audioplayers_linux link the system GTK 3.
+  - SPDXID: "SPDXRef-Package-gtk3"
+    name: "gtk3"
+    versionInfo: "3.x"
+    downloadLocation: "https://gitlab.gnome.org/GNOME/gtk"
+    filesAnalyzed: false
+    licenseDeclared: "LGPL-2.1-or-later"
+    licenseConcluded: "LGPL-2.1-or-later"
+    copyrightText: "NOASSERTION"
+
+relationships:
+  - spdxElementId: "SPDXRef-Package-memuki-native"
+    relationshipType: "DYNAMIC_LINK"
+    relatedSpdxElement: "SPDXRef-Package-flutter-engine"
+  - spdxElementId: "SPDXRef-Package-memuki-native"
+    relationshipType: "DYNAMIC_LINK"
+    relatedSpdxElement: "SPDXRef-Package-sqlite"
+  - spdxElementId: "SPDXRef-Package-memuki-native"
+    relationshipType: "STATIC_LINK"
+    relatedSpdxElement: "SPDXRef-Package-mimalloc"
+  - spdxElementId: "SPDXRef-Package-libmpv-system"
+    relationshipType: "PROVIDED_DEPENDENCY_OF"
+    relatedSpdxElement: "SPDXRef-Package-memuki-native"
+  - spdxElementId: "SPDXRef-Package-gstreamer"
+    relationshipType: "PROVIDED_DEPENDENCY_OF"
+    relatedSpdxElement: "SPDXRef-Package-memuki-native"
+  - spdxElementId: "SPDXRef-Package-gtk3"
+    relationshipType: "PROVIDED_DEPENDENCY_OF"
+    relatedSpdxElement: "SPDXRef-Package-memuki-native"

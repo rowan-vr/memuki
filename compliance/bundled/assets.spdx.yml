@@ -1,0 +1,71 @@
+# Fonts, icons, and other non-code assets bundled into Memuki's builds. Read by
+# ORT's SpdxDocumentFile analyzer; see docs/COMPLIANCE.md and native.spdx.yml for
+# the format.
+#
+# Assets inside pub packages (for example the Lucide icon font in
+# lucide_icons_flutter) are covered by that package's licence. Dictionary
+# packages are distributed separately and carry their own SPDX documents.
+SPDXID: "SPDXRef-DOCUMENT"
+spdxVersion: "SPDX-2.3"
+creationInfo:
+  created: "2026-12-02T00:00:00Z"
+  creators:
+    - "Organization: Memuki contributors"
+name: "memuki-assets"
+dataLicense: "CC0-1.0"
+documentNamespace: "https://github.com/rowan-vr/memuki/compliance/bundled/assets"
+documentDescribes:
+  - "SPDXRef-Package-memuki-assets"
+packages:
+  - SPDXID: "SPDXRef-Package-memuki-assets"
+    name: "memuki-assets"
+    versionInfo: "0.1.0"
+    description: "Assets bundled into the Memuki client."
+    downloadLocation: "NOASSERTION"
+    filesAnalyzed: false
+    licenseConcluded: "AGPL-3.0-or-later"
+    licenseDeclared: "AGPL-3.0-or-later"
+    copyrightText: "Memuki contributors"
+
+  # apps/client/assets/fonts/NotoSansJP, licence text alongside in OFL.txt.
+  - SPDXID: "SPDXRef-Package-noto-sans-jp"
+    name: "noto-sans-jp"
+    versionInfo: "variable"
+    supplier: "Organization: Google"
+    downloadLocation: "https://github.com/notofonts/noto-cjk"
+    filesAnalyzed: false
+    licenseDeclared: "OFL-1.1"
+    licenseConcluded: "OFL-1.1"
+    copyrightText: "Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'"
+
+  # apps/client/assets/fonts/ZenMaruGothic, licence text alongside in OFL.txt.
+  - SPDXID: "SPDXRef-Package-zen-maru-gothic"
+    name: "zen-maru-gothic"
+    versionInfo: "bold"
+    downloadLocation: "https://github.com/googlefonts/zen-marugothic"
+    filesAnalyzed: false
+    licenseDeclared: "OFL-1.1"
+    licenseConcluded: "OFL-1.1"
+    copyrightText: "Copyright 2021 The Zen Maru Gothic Project Authors (https://github.com/googlefonts/zen-marugothic)"
+
+  # MaterialIcons-Regular.otf, bundled by `uses-material-design: true` in pubspec.yaml.
+  - SPDXID: "SPDXRef-Package-material-icons"
+    name: "material-icons"
+    versionInfo: "flutter-3.47.8"
+    supplier: "Organization: Google"
+    downloadLocation: "https://github.com/google/material-design-icons"
+    filesAnalyzed: false
+    licenseDeclared: "Apache-2.0"
+    licenseConcluded: "Apache-2.0"
+    copyrightText: "Copyright Google LLC"
+
+relationships:
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-noto-sans-jp"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-zen-maru-gothic"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-material-icons"

@@ -1,0 +1,53 @@
+# ORT configuration for Memuki's scheduled and release compliance scans.
+# See docs/COMPLIANCE.md. Reference: https://oss-review-toolkit.org/ort/docs/configuration/ort-yml
+ort:
+  # Curations and package configurations come only from this repository
+  # (.ort.yml and this directory), never from unpinned remote sources.
+  enableRepositoryPackageCurations: true
+  enableRepositoryPackageConfigurations: true
+  packageCurationProviders:
+    - type: DefaultFile
+    - type: DefaultDir
+  packageConfigurationProviders:
+    - type: DefaultDir
+
+  severeIssueThreshold: ERROR
+  severeRuleViolationThreshold: ERROR
+
+  analyzer:
+    allowDynamicVersions: false
+    # Pub covers apps/client; SpdxDocumentFile covers compliance/bundled/*.spdx.yml.
+    enabledPackageManagers: [Pub, SpdxDocumentFile]
+    # Build-time scopes are still analysed so they appear in the SBOM.
+    skipExcluded: false
+
+  downloader:
+    # Scan the published, hash-verified archive (what ships), falling back to the repository.
+    sourceCodeOrigins: [ARTIFACT, VCS]
+    skipExcluded: true
+
+  scanner:
+    skipConcluded: true
+    # Build-time dependencies are not distributed, so their sources are not scanned.
+    skipExcluded: true
+    config:
+      ScanCode:
+        options:
+          commandLineNonConfig: '--processes,4'
+
+  advisor:
+    skipExcluded: false
+    config:
+      OSV:
+        options:
+          serverUrl: 'https://api.osv.dev'
+
+  reporter:
+    config:
+      CycloneDx:
+        options:
+          schema.version: 1.6
+          output.file.formats: json,xml
+      SpdxDocument:
+        options:
+          output.file.formats: json,yaml

@@ -29,3 +29,6 @@ key.properties
 
 # Logs
 *.log
+
+# Local compliance scan output (compliance/ort/run.sh)
+/build/
