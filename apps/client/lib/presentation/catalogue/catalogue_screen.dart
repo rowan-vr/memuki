@@ -778,12 +778,12 @@ List<Widget> _indicators(BuildContext context) {
         ],
       ),
     ),
-    _Specimen(
+    const _Specimen(
       name: 'Skeleton',
       note:
           'Pulses in place of content while it loads, built of '
           'SkeletonBars in its shape. Still when animations are off.',
-      child: const Skeleton(
+      child: Skeleton(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
