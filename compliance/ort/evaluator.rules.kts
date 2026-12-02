@@ -15,6 +15,7 @@ val allowed = licensesIn("allow")
 val review = licensesIn("review")
 val denied = licensesIn("deny")
 val appStoreIncompatible = licensesIn("app-store-incompatible")
+val noAssertion = setOf(SpdxSingleLicenseExpression.parse("NOASSERTION"))
 
 fun PackageRule.LicenseRule.isIn(licenses: Set<SpdxSingleLicenseExpression>, name: String) =
     object : RuleMatcher {
@@ -66,9 +67,24 @@ val ruleSet = ruleSet(ortResult, licenseInfoResolver, resolutionProvider) {
             )
         }
 
+        // ScanCode reports NOASSERTION for licence-like text it cannot identify, mostly references such as
+        // "see LICENSE" in podspecs. Packages with no identified licence at all fail NO_LICENSE instead.
+        licenseRule("UNIDENTIFIED_LICENSE", LicenseView.CONCLUDED_OR_DECLARED_AND_DETECTED) {
+            require {
+                -isExcluded()
+                +isIn(noAssertion, "isNoAssertion")
+            }
+
+            warning(
+                "${pkg.metadata.id.toCoordinates()} has licence text that ScanCode could not identify.",
+                "Check the finding in the ORT web report; curate it in .ort.yml if it is a real licence."
+            )
+        }
+
         licenseRule("UNCLASSIFIED_LICENSE", LicenseView.CONCLUDED_OR_DECLARED_AND_DETECTED) {
             require {
                 -isExcluded()
+                -isIn(noAssertion, "isNoAssertion")
                 -isIn(allowed, "isAllowed")
                 -isIn(review, "isReview")
                 -isIn(denied, "isDenied")

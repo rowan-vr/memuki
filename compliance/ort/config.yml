@@ -47,6 +47,7 @@ ort:
       - "tool/**"
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
+      - "README.md"
     config:
       ScanCode:
         options:

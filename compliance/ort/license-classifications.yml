@@ -34,6 +34,8 @@ categorizations:
     categories: ["allow", "include-in-notice-file"]
   - id: "blessing"
     categories: ["allow", "include-in-notice-file"]
+  - id: "bzip2-1.0.6"
+    categories: ["allow", "include-in-notice-file"]
   - id: "CC0-1.0"
     categories: ["allow", "include-in-notice-file"]
   # FTL and IJG require crediting the project in documentation; the generated notices do that.
@@ -53,7 +55,12 @@ categorizations:
     categories: ["allow", "include-in-notice-file"]
   - id: "Unlicense"
     categories: ["allow", "include-in-notice-file"]
+  - id: "Xfig"
+    categories: ["allow", "include-in-notice-file"]
   - id: "Zlib"
+    categories: ["allow", "include-in-notice-file"]
+  # The PATENTS file of Go and Dart projects: an extra patent grant on top of the code licence.
+  - id: "LicenseRef-scancode-google-patent-license-golang"
     categories: ["allow", "include-in-notice-file"]
   # --- allow: weak copyleft that stays file-scoped ---
   # MPL-2.0 section 3.3 permits combination with the AGPL; modified MPL files stay MPL.

@@ -28,7 +28,9 @@ The policy is [`compliance/ort/license-classifications.yml`](../compliance/ort/l
 | `review` | Usable only with a documented, package-specific exception. | GPL-3.0, AGPL-3.0, LGPL, CC-BY-SA (dictionary data) |
 | `deny` | Not allowed in anything Memuki distributes. | GPL-2.0-only, non-commercial and no-derivatives Creative Commons, source-available licences, FFmpeg non-free builds |
 
-A licence that is in none of the three categories fails the check (`UNCLASSIFIED_LICENSE`) until it is classified. A dependency with no licence information fails (`NO_LICENSE`): missing metadata never makes a dependency permitted.
+A licence that is in none of the three categories fails the check (`UNCLASSIFIED_LICENSE`) until it is classified. A dependency with no licence information fails (`NO_LICENSE`): missing metadata never makes a dependency permitted. Licence text that ScanCode finds but cannot identify (`NOASSERTION`, usually a reference such as "see LICENSE") is reported as a warning (`UNIDENTIFIED_LICENSE`) for a reviewer to check.
+
+Only files that reach a build count. The scan ignores package folders that are never compiled or bundled (`test/`, `example/`, `tool/`, `benchmark/`, `doc/`, `bin/`, `extension/`, and READMEs and changelogs); see `ignorePatterns` in [`compliance/ort/config.yml`](../compliance/ort/config.yml). Memuki's own files are checked by REUSE, not scanned.
 
 The dependency review allow list is read from the same file, so the two checks cannot drift apart.
 

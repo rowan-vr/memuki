@@ -47,7 +47,8 @@ result=/out/analyzer-result.yml
 # Later failures must not prevent the SBOMs and notices from being written.
 status=0
 if [ "${SCAN:-true}" = true ]; then
-  ort scan -i "$result" -o /out -f YAML || status=$?
+  # Dependencies only: Memuki's own files are checked by `reuse lint`.
+  ort scan -i "$result" -o /out -f YAML --package-types PACKAGE || status=$?
   [ -f "$out/scan-result.yml" ] && result=/out/scan-result.yml
 fi
 
