@@ -618,11 +618,18 @@ void main() {
           .getSingle();
       expect(row.read<bool>('suspended'), isFalse);
       expect(row.readNullable<int>('buried_until'), isNull);
-      final repos = Repositories(db);
-      final settings = (await repos.presets.preset(preset))!.version;
-      expect(settings.buryNewSiblings, isTrue);
-      expect(settings.buryReviewSiblings, isTrue);
-      expect(settings.buryLearningSiblings, LearningSiblingBury.session);
+      final settings = await db
+          .customSelect(
+            'SELECT bury_new_siblings, bury_review_siblings, '
+            'bury_learning_siblings FROM preset_versions',
+          )
+          .getSingle();
+      expect(settings.read<bool>('bury_new_siblings'), isTrue);
+      expect(settings.read<bool>('bury_review_siblings'), isTrue);
+      expect(
+        settings.read<String>('bury_learning_siblings'),
+        LearningSiblingBury.session.name,
+      );
     });
 
     test('v8 to v9 gives templates a basic source from their fields, and '
@@ -720,6 +727,16 @@ void main() {
           .customSelect('SELECT plain_text FROM note_search')
           .get();
       expect(rows.map((r) => r.read<String>('plain_text')), ['天気']);
+    });
+
+    test('v11 to v12 has existing presets play audio', () async {
+      final schema = await seeded(11);
+      final db = MemukiDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 12);
+
+      final settings = (await Repositories(db).presets.preset(preset))!;
+      expect(settings.version.autoplayAudio, isTrue);
     });
 
     test(

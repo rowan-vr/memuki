@@ -586,11 +586,83 @@ abstract class AppLocalizations {
   /// **'Forms'**
   String get contentForms;
 
-  /// Card: names the button of a sound file, for screen readers.
+  /// Card: button that plays a sound file, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Play {name}'**
+  String mediaPlay(String name);
+
+  /// Card: button that stops a playing sound file, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop {name}'**
+  String mediaStop(String name);
+
+  /// Card: button that pauses a playing video, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause {name}'**
+  String mediaPause(String name);
+
+  /// Card: button that turns a video's sound off, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get mediaMute;
+
+  /// Card: button that turns a video's sound on, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get mediaUnmute;
+
+  /// Card: shown after a media file's name when the collection has no such file.
+  ///
+  /// In en, this message translates to:
+  /// **'missing'**
+  String get mediaMissing;
+
+  /// Card: shown after a sound file's name when it could not be played.
+  ///
+  /// In en, this message translates to:
+  /// **'can\'t play'**
+  String get mediaUnplayable;
+
+  /// Card: shown after a picture's name when it is not an image that can be shown.
+  ///
+  /// In en, this message translates to:
+  /// **'can\'t show'**
+  String get mediaUnreadable;
+
+  /// Preset editor: section, and the label of its setting.
   ///
   /// In en, this message translates to:
   /// **'Audio'**
-  String get contentAudio;
+  String get presetAudio;
+
+  /// Preset editor: help under the autoplay setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds on the front play when a card is shown, and sounds on the back when it\'s revealed. Press R to play them again.'**
+  String get presetAutoplayHelp;
+
+  /// Preset editor: chip. A card's sounds play when its front, then its back, is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio automatically'**
+  String get presetAutoplayAudio;
+
+  /// Note editor: button that picks a file and puts it in the field at the cursor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add picture, sound, or video'**
+  String get editorAddMedia;
+
+  /// Note editor: message when a picked file could not be added.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add {name}'**
+  String editorAddMediaFailed(String name);
 
   /// Field editor: label of the field that edits a block, such as a dictionary sense, as source.
   ///

@@ -107,6 +107,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
   bool _buryReview = true;
   LearningSiblingBury _buryLearning = LearningSiblingBury.session;
   bool _burn = true;
+  bool _autoplay = true;
   bool _leech = true;
   bool _fuzz = true;
   Lateness _lateness = Lateness.added;
@@ -169,6 +170,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
     set('newCardsPerDay', v.newCardsPerDay);
     set('reviewsPerDay', v.reviewsPerDay);
     _burn = v.burnThreshold != null;
+    _autoplay = v.autoplayAudio;
     set('burnDays', (v.burnThreshold ?? const Duration(days: 365)).inDays);
     _leech = v.leechThreshold != null;
     set('leechLapses', v.leechThreshold ?? 8);
@@ -211,6 +213,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
     _buryReview,
     _buryLearning,
     _burn,
+    _autoplay,
     _leech,
     _fuzz,
     _lateness,
@@ -282,6 +285,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
       buryNewSiblings: _buryNew,
       buryReviewSiblings: _buryReview,
       buryLearningSiblings: _buryLearning,
+      autoplayAudio: _autoplay,
       schedulerConfig: !_knownScheduler
           ? saved.schedulerConfig
           : {
@@ -575,6 +579,20 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
                 onSelected: (v) => setState(() => _order = v),
               ),
             ),
+        ],
+      ),
+      (
+        title: l10n.presetAudio,
+        children: [
+          _Setting(
+            label: l10n.presetAudio,
+            child: CheckChip(
+              label: l10n.presetAutoplayAudio,
+              checked: _autoplay,
+              onPressed: () => setState(() => _autoplay = !_autoplay),
+            ),
+          ),
+          _help(l10n.presetAutoplayHelp),
         ],
       ),
       (

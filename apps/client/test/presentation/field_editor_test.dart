@@ -295,6 +295,25 @@ void main() {
       expect(find.text('Reading'), findsNothing);
     });
 
+    testWidgets('the reading closes when the field loses focus', (
+      tester,
+    ) async {
+      await _pump(tester, '{ruby てん | 天}気');
+      await _select(tester, 1, 1);
+      await tester.pump();
+      expect(find.text('Reading'), findsOneWidget);
+
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+      expect(find.text('Reading'), findsNothing, reason: 'the cursor stays');
+
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      await _select(tester, 1, 1);
+      await tester.pump();
+      expect(find.text('Reading'), findsOneWidget);
+    });
+
     testWidgets('a reading wider than its base text spreads the base text', (
       tester,
     ) async {

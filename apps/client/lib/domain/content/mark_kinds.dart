@@ -304,6 +304,27 @@ class MarkKinds {
       plainText: MarkKind.nothing,
     ),
     const MarkKind(
+      'video',
+      description: 'A video from the media store, on a line of its own.',
+      example: '{video keshiki.mp4}',
+      scopes: {MarkScope.field},
+      args: [MarkArgument('file', 'The name of the file.')],
+      content: MarkContent.forbidden,
+      plainText: MarkKind.nothing,
+    ),
+    const MarkKind(
+      'image',
+      description: 'A picture from the media store, on a line of its own.',
+      example: '{image keshiki.jpg alt="A mountain view"}',
+      scopes: {MarkScope.field},
+      args: [MarkArgument('file', 'The name of the file.')],
+      named: [
+        MarkArgument('alt', 'What the picture shows, for screen readers.'),
+      ],
+      content: MarkContent.forbidden,
+      plainText: MarkKind.nothing,
+    ),
+    const MarkKind(
       'front',
       description: 'The front of the card: what is asked.',
       example: '{front | {field Word role=prompt}}',

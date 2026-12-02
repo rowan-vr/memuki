@@ -4,6 +4,7 @@ import '../../domain/content/content_node.dart';
 import '../../domain/content/marked_text.dart';
 import '../components/indicators.dart';
 import 'mark_editing.dart';
+import 'media.dart';
 
 /// A text controller for content: its text is the content's text, and its
 /// marks are ranges that follow edits.
@@ -354,11 +355,15 @@ class _Atom extends StatelessWidget {
   final ContentNode node;
 
   @override
-  Widget build(BuildContext context) => Tag(
-    label: switch (node) {
-      CommentNode(:final text) => '# $text',
-      MarkNode(:final key, :final args) => [key, ...args].join(' '),
-      TextNode(:final text) => text,
-    },
-  );
+  Widget build(BuildContext context) => switch (node) {
+    MarkNode(key: 'audio' || 'image' || 'video') && final MarkNode mark =>
+      MediaChip(mark),
+    _ => Tag(
+      label: switch (node) {
+        CommentNode(:final text) => '# $text',
+        MarkNode(:final key, :final args) => [key, ...args].join(' '),
+        TextNode(:final text) => text,
+      },
+    ),
+  };
 }

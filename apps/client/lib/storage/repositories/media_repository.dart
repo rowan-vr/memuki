@@ -37,6 +37,20 @@ class MediaRepository {
     return row == null ? null : _asset(row);
   }
 
+  /// The media of a collection named [name], as content refers to it.
+  Future<MediaAsset?> mediaNamed(CollectionId collectionId, String name) async {
+    final row =
+        await (_db.select(_db.visibleMediaAssets)
+              ..where(
+                (m) =>
+                    m.collectionId.equalsValue(collectionId) &
+                    m.originalName.equals(name),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row == null ? null : _asset(row);
+  }
+
   /// All media of a collection, by hash.
   Future<List<MediaAsset>> mediaOf(CollectionId collectionId) =>
       (_db.select(_db.visibleMediaAssets)
@@ -50,7 +64,9 @@ class MediaRepository {
   /// The MIME type is detected from the file's first bytes and its [name];
   /// [mimeType] is used when neither identifies it. Adding a file the
   /// collection already has returns the existing asset, and adding one that
-  /// was deleted brings it back.
+  /// was deleted brings it back. Adding a file again corrects its type when
+  /// it is now detected differently. Names are unique in a collection, so a
+  /// [name] another file has gets a number: `kanji-2.png`.
   Future<MediaAsset> addMedia(
     CollectionId collectionId,
     Stream<List<int>> bytes, {
@@ -67,21 +83,43 @@ class MediaRepository {
         return chunk;
       }),
     );
-    final asset = MediaAsset(
-      collectionId: collectionId,
-      hash: stored.hash,
-      mimeType:
-          lookupMimeType(name ?? '', headerBytes: header) ??
-          mimeType ??
-          _fallbackMimeType,
-      sizeBytes: stored.sizeBytes,
-      originalName: name,
-    );
+    final byHeader = lookupMimeType('', headerBytes: header);
+    final byName = lookupMimeType(name ?? '');
+    // Containers such as WebM and MP4 hold sound or video, which their first
+    // bytes don't tell apart, so there the name decides.
+    bool timed(String? type) =>
+        type != null &&
+        (type.startsWith('audio/') || type.startsWith('video/'));
+    final detected =
+        (timed(byHeader) && timed(byName) ? byName : byHeader) ??
+        byName ??
+        mimeType ??
+        _fallbackMimeType;
     return _changes.write((hlc) async {
       await _requireCollection(collectionId);
       if (await media(collectionId, stored.hash) case final existing?) {
-        return existing;
+        if (existing.mimeType == detected) return existing;
+        // Detected better than when it was added, such as a WebM video once
+        // taken for sound.
+        await (_db.update(_db.mediaAssets)..where(
+              (m) =>
+                  m.collectionId.equalsValue(collectionId) &
+                  m.hash.equalsValue(stored.hash),
+            ))
+            .write(
+              MediaAssetsCompanion(mimeType: Value(detected), hlc: Value(hlc)),
+            );
+        return existing.copyWith(mimeType: detected);
       }
+      final asset = MediaAsset(
+        collectionId: collectionId,
+        hash: stored.hash,
+        mimeType: detected,
+        sizeBytes: stored.sizeBytes,
+        originalName: name == null
+            ? null
+            : await _freeName(collectionId, name, stored.hash),
+      );
       await _db
           .into(_db.mediaAssets)
           .insertOnConflictUpdate(
@@ -122,6 +160,43 @@ class MediaRepository {
               MediaAssetsCompanion(deleted: const Value(true), hlc: Value(hlc)),
             );
       });
+
+  /// [name], or else it with the first free number before its extension.
+  Future<String> _freeName(
+    CollectionId collectionId,
+    String name,
+    ContentHash hash,
+  ) async {
+    final dot = name.lastIndexOf('.');
+    final (stem, ext) = dot > 0
+        ? (name.substring(0, dot), name.substring(dot))
+        : (name, '');
+    var candidate = name;
+    for (var n = 2; await _nameTaken(collectionId, candidate, hash); n++) {
+      candidate = '$stem-$n$ext';
+    }
+    return candidate;
+  }
+
+  /// Whether another file of the collection, deleted ones too, has [name],
+  /// so a deleted file brought back by sync keeps its own.
+  Future<bool> _nameTaken(
+    CollectionId collectionId,
+    String name,
+    ContentHash hash,
+  ) async {
+    final rows =
+        await (_db.select(_db.mediaAssets)
+              ..where(
+                (m) =>
+                    m.collectionId.equalsValue(collectionId) &
+                    m.originalName.equals(name) &
+                    m.hash.equalsValue(hash).not(),
+              )
+              ..limit(1))
+            .get();
+    return rows.isNotEmpty;
+  }
 
   Future<void> _requireCollection(CollectionId id) async {
     final collection =

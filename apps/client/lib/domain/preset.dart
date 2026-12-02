@@ -120,5 +120,8 @@ abstract class PresetVersion with _$PresetVersion {
     /// How long studying a learning card buries its siblings.
     @Default(LearningSiblingBury.session)
     LearningSiblingBury buryLearningSiblings,
+
+    /// Whether a card's audio plays when its side is shown in review.
+    @Default(true) bool autoplayAudio,
   }) = _PresetVersion;
 }

@@ -18,6 +18,12 @@ abstract final class MemukiIcons {
   static const back = LucideIcons.chevronLeft;
   static const forward = LucideIcons.chevronRight;
   static const audio = LucideIcons.volume2;
+  static const audioStop = LucideIcons.square;
+  static const image = LucideIcons.image;
+  static const video = LucideIcons.film;
+  static const pause = LucideIcons.pause;
+  static const muted = LucideIcons.volumeX;
+  static const addMedia = LucideIcons.paperclip;
   static const burned = LucideIcons.flame;
   static const stats = LucideIcons.chartColumn;
   static const library = LucideIcons.library;

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../domain/content/content_node.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../components/icons.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'mark_editing.dart';
+import 'media.dart';
 
 /// Builds a mark as a span, given the style of the text around it and its
 /// content rendered in [MarkRendering.style].
@@ -125,6 +125,18 @@ class MarkRendering {
     'form': const MarkRendering(span: _form),
     'source': const MarkRendering(span: _source),
     'audio': const MarkRendering(span: _audio),
+    'video': MarkRendering(
+      block: (_, block) => MediaVideo(
+        block.mark.args.firstOrNull ?? '',
+        key: ValueKey(block.mark.args.firstOrNull),
+      ),
+    ),
+    'image': MarkRendering(
+      block: (_, block) => MediaImage(
+        block.mark.args.firstOrNull ?? '',
+        alt: block.mark.named['alt'],
+      ),
+    ),
   };
 
   /// A meaning of a word, numbered in a disc when there are several: its
@@ -303,7 +315,7 @@ class MarkRendering {
     ),
   );
 
-  /// A sound to play. Playing it comes with the media player.
+  /// A button that plays the sound.
   static InlineSpan _audio(
     BuildContext context,
     MarkNode mark,
@@ -311,14 +323,9 @@ class MarkRendering {
     TextSpan content,
   ) => WidgetSpan(
     alignment: PlaceholderAlignment.middle,
-    child: Semantics(
-      container: true,
-      label: AppLocalizations.of(context).contentAudio,
-      child: Icon(
-        MemukiIcons.audio,
-        size: (style.fontSize ?? context.type.body.fontSize!) * 1.2,
-        color: context.colors.textMuted,
-      ),
+    child: AudioButton(
+      mark.args.firstOrNull ?? '',
+      size: style.fontSize ?? context.type.body.fontSize!,
     ),
   );
 

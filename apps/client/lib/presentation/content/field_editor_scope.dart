@@ -94,6 +94,10 @@ class FieldSession {
   /// The text editor last focused, which the toolbar works on.
   final active = ValueNotifier<InlineTarget?>(null);
 
+  /// Whether a picker opened from the toolbar is open, which keeps the
+  /// tools showing although the field has lost focus.
+  final picking = ValueNotifier(false);
+
   /// The key of the block being dragged from the toolbox.
   final dragging = ValueNotifier<String?>(null);
 
@@ -136,10 +140,12 @@ class FieldSession {
       });
 
   var _disposed = false;
+  bool get isDisposed => _disposed;
 
   void dispose() {
     _disposed = true;
     active.dispose();
+    picking.dispose();
     dragging.dispose();
   }
 }

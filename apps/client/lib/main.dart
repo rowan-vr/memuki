@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'app.dart';
 import 'core/error_handling.dart';
@@ -24,6 +25,9 @@ final _log = Logger('memuki.startup');
 Future<void> main() async {
   configureLogging();
   installErrorHandlers();
+  // Linux and Windows have no video_player of their own; the other platforms
+  // keep their system players, and no libmpv.
+  VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
 
   // Read first, so even a startup error appears in the chosen appearance.
   final prefs = await _openPreferences();

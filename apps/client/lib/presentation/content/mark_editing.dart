@@ -178,6 +178,8 @@ class MarkEditing {
     'form': const MarkEditing(offered: false),
     'source': const MarkEditing(offered: false),
     'audio': const MarkEditing(offered: false, icon: MemukiIcons.audio),
+    'image': const MarkEditing(offered: false, icon: MemukiIcons.image),
+    'video': const MarkEditing(offered: false, icon: MemukiIcons.video),
   };
 }
 

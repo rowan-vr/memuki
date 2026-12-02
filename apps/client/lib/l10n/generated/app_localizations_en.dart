@@ -284,7 +284,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentForms => 'Forms';
 
   @override
-  String get contentAudio => 'Audio';
+  String mediaPlay(String name) {
+    return 'Play $name';
+  }
+
+  @override
+  String mediaStop(String name) {
+    return 'Stop $name';
+  }
+
+  @override
+  String mediaPause(String name) {
+    return 'Pause $name';
+  }
+
+  @override
+  String get mediaMute => 'Mute';
+
+  @override
+  String get mediaUnmute => 'Unmute';
+
+  @override
+  String get mediaMissing => 'missing';
+
+  @override
+  String get mediaUnplayable => 'can\'t play';
+
+  @override
+  String get mediaUnreadable => 'can\'t show';
+
+  @override
+  String get presetAudio => 'Audio';
+
+  @override
+  String get presetAutoplayHelp =>
+      'Sounds on the front play when a card is shown, and sounds on the back when it\'s revealed. Press R to play them again.';
+
+  @override
+  String get presetAutoplayAudio => 'Play audio automatically';
+
+  @override
+  String get editorAddMedia => 'Add picture, sound, or video';
+
+  @override
+  String editorAddMediaFailed(String name) {
+    return 'Couldn\'t add $name';
+  }
 
   @override
   String get editorSource => 'Source';
