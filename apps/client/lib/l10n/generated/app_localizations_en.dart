@@ -1516,4 +1516,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String noteEditorNewTag(String name) {
     return 'Create “$name”';
   }
+
+  @override
+  String studyBurnedTitle(String deck) {
+    return 'Burned · $deck';
+  }
+
+  @override
+  String studyBurnedLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count burned cards left',
+      one: '1 burned card left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get studyStaysBurned => 'Stays burned';
+
+  @override
+  String get studyBurnedDoneTitle => 'Burned cards reviewed';
+
+  @override
+  String get studyBurnedDoneBody =>
+      'Every burned card in this deck has been reviewed this session.';
+
+  @override
+  String studyReviewBurned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Review $count burned cards',
+      one: 'Review 1 burned card',
+    );
+    return '$_temp0';
+  }
 }

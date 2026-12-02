@@ -531,14 +531,24 @@ RouteBase get $studyRoute => GoRouteData.$route(
 );
 
 mixin $StudyRoute on GoRouteData {
-  static StudyRoute _fromState(GoRouterState state) =>
-      StudyRoute(id: state.pathParameters['id']!);
+  static StudyRoute _fromState(GoRouterState state) => StudyRoute(
+    id: state.pathParameters['id']!,
+    burned:
+        _$convertMapValue(
+          'burned',
+          state.uri.queryParameters,
+          _$boolConverter,
+        ) ??
+        false,
+  );
 
   StudyRoute get _self => this as StudyRoute;
 
   @override
-  String get location =>
-      GoRouteData.$location('/study/${Uri.encodeComponent(_self.id)}');
+  String get location => GoRouteData.$location(
+    '/study/${Uri.encodeComponent(_self.id)}',
+    queryParams: {if (_self.burned != false) 'burned': _self.burned.toString()},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -552,4 +562,15 @@ mixin $StudyRoute on GoRouteData {
 
   @override
   void replace(BuildContext context) => context.replace(location);
+}
+
+bool _$boolConverter(String value) {
+  switch (value) {
+    case 'true':
+      return true;
+    case 'false':
+      return false;
+    default:
+      throw UnsupportedError('Cannot convert "$value" into a bool.');
+  }
 }

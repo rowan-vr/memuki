@@ -106,6 +106,34 @@ class StudyCardRepository {
     ];
   }
 
+  /// The burned cards in [deckId] and the decks below it that are not
+  /// suspended, or buried at [now], the ones whose last review, burn, or
+  /// unburn is oldest first.
+  Future<List<StudyCardId>> burnedCards(
+    DeckId deckId, {
+    required DateTime now,
+  }) async {
+    final millis = const UtcMillisConverter().toSql;
+    final deckIds = (await _deckTree.subtree(deckId)).toList();
+    final cards = _db.studyCards;
+    final states = _db.schedulingStates;
+    final query =
+        _db.select(cards).join([
+            innerJoin(states, states.studyCardId.equalsExp(cards.id)),
+          ])
+          ..where(
+            cards.deckId.isInValues(deckIds) &
+                _db.isVisibleCard(cards.id) &
+                cards.suspended.not() &
+                (cards.buriedUntil.isNull() |
+                    cards.buriedUntil.isSmallerOrEqualValue(millis(now))) &
+                states.state.equalsValue(StudyCardState.burned),
+          )
+          // Event IDs are UUIDv7, so they sort by time.
+          ..orderBy([OrderingTerm(expression: states.lastEventId)]);
+    return [for (final row in await query.get()) row.readTable(cards).id];
+  }
+
   /// Creates a card in a deck of its note's collection, with a new-card
   /// scheduling state. The template must belong to the note's note type.
   ///

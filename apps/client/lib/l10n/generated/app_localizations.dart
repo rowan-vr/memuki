@@ -2229,6 +2229,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create “{name}”'**
   String noteEditorNewTag(String name);
+
+  /// Review screen: title of a session of a deck's burned cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Burned · {deck}'**
+  String studyBurnedTitle(String deck);
+
+  /// Review screen: how many burned cards are left in the session.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 burned card left} other{{count} burned cards left}}'**
+  String studyBurnedLeft(int count);
+
+  /// Review screen: under a grade that keeps a burned card burned.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays burned'**
+  String get studyStaysBurned;
+
+  /// Review screen: shown when a session of burned cards has none left.
+  ///
+  /// In en, this message translates to:
+  /// **'Burned cards reviewed'**
+  String get studyBurnedDoneTitle;
+
+  /// Review screen: explains the end of a session of burned cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Every burned card in this deck has been reviewed this session.'**
+  String get studyBurnedDoneBody;
+
+  /// Review screen and deck menu: starts a session of the deck's burned cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Review 1 burned card} other{Review {count} burned cards}}'**
+  String studyReviewBurned(int count);
 }
 
 class _AppLocalizationsDelegate

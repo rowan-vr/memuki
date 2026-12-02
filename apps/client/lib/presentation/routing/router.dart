@@ -220,17 +220,19 @@ Widget _browseNote(
   onDeleted: onDeleted,
 );
 
-/// The review screen, studying the deck with [id] and the decks below it.
-/// Outside the shell, so nothing but the card is on screen.
+/// The review screen, studying the deck with [id] and the decks below it,
+/// or their burned cards when [burned]. Outside the shell, so nothing but
+/// the card is on screen.
 @TypedGoRoute<StudyRoute>(path: '/study/:id')
 class StudyRoute extends GoRouteData with $StudyRoute {
-  const StudyRoute({required this.id});
+  const StudyRoute({required this.id, this.burned = false});
 
   final String id;
+  final bool burned;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ReviewScreen(deckId: DeckId.parse(id));
+      ReviewScreen(deckId: DeckId.parse(id), burned: burned);
 }
 
 class SettingsRoute extends GoRouteData with $SettingsRoute {
