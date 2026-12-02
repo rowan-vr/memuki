@@ -78,11 +78,12 @@ void main() {
   Future<void> study(
     WidgetTester tester, {
     List<Override> overrides = const [],
+    DevicePreferences? preferences,
   }) async {
     await tester.pumpApp(
       size: const Size(1280, 1000),
       database: db,
-      preferences: MemoryDevicePreferences(),
+      preferences: preferences ?? MemoryDevicePreferences(),
       overrides: overrides,
     );
     await settle(tester);
@@ -252,6 +253,35 @@ void main() {
     await key(tester, LogicalKeyboardKey.enter);
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.text('犬'), findsOneWidget, reason: 'Enter grades Good');
+  });
+
+  reviewTest('keys chosen in the settings replace the defaults', (
+    tester,
+  ) async {
+    await seed(tester, ['猫', '犬']);
+    await study(
+      tester,
+      preferences: MemoryDevicePreferences({
+        'shortcuts.review.primary': ':${LogicalKeyboardKey.keyJ.keyId}',
+        'shortcuts.review.good': 'c:${LogicalKeyboardKey.keyG.keyId}',
+        'shortcuts.review.undo': '',
+      }),
+    );
+    expect(find.text('J to reveal · 1/2/Ctrl+G/4 to grade'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('answer'), findsNothing, reason: 'Space is unbound');
+    await key(tester, LogicalKeyboardKey.keyJ);
+    expect(find.text('answer'), findsOneWidget);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await key(tester, LogicalKeyboardKey.keyG);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(find.text('犬'), findsOneWidget);
+    expect(await reviews(tester), 1);
+
+    await key(tester, LogicalKeyboardKey.keyZ);
+    expect(await reviews(tester), 1, reason: 'undo has no key');
   });
 
   group('audio', () {

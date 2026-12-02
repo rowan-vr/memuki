@@ -58,6 +58,14 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     ListRow(
                       leading: Icon(
+                        MemukiIcons.typedAnswer,
+                        color: context.colors.textMuted,
+                      ),
+                      title: l10n.settingsShortcuts,
+                      onTap: () => const ShortcutsRoute().go(context),
+                    ),
+                    ListRow(
+                      leading: Icon(
                         MemukiIcons.library,
                         color: context.colors.textMuted,
                       ),

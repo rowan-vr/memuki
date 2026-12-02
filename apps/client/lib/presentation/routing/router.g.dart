@@ -92,6 +92,11 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
               factory: $AppearanceRoute._fromState,
             ),
             GoRouteData.$route(
+              path: 'shortcuts',
+              hasOverriddenOnExit: false,
+              factory: $ShortcutsRoute._fromState,
+            ),
+            GoRouteData.$route(
               path: 'note-types',
               hasOverriddenOnExit: false,
               factory: $NoteTypesRoute._fromState,
@@ -414,6 +419,27 @@ mixin $AppearanceRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/appearance');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $ShortcutsRoute on GoRouteData {
+  static ShortcutsRoute _fromState(GoRouterState state) =>
+      const ShortcutsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/shortcuts');
 
   @override
   void go(BuildContext context) => context.go(location);

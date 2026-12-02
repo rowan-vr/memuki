@@ -19,6 +19,7 @@ import '../presets/preset_editor_screen.dart';
 import '../presets/presets_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
+import '../settings/shortcuts_screen.dart';
 import '../shell/app_shell.dart';
 import '../study/review_screen.dart';
 
@@ -81,6 +82,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/settings',
           routes: [
             TypedGoRoute<AppearanceRoute>(path: 'appearance'),
+            TypedGoRoute<ShortcutsRoute>(path: 'shortcuts'),
             TypedGoRoute<NoteTypesRoute>(
               path: 'note-types',
               routes: [TypedGoRoute<NoteTypeRoute>(path: ':id')],
@@ -261,6 +263,15 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const AppearanceScreen();
+}
+
+/// The keys of the review screen.
+class ShortcutsRoute extends GoRouteData with $ShortcutsRoute {
+  const ShortcutsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ShortcutsScreen();
 }
 
 /// The note types of the active collection.

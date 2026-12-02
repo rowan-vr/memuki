@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/card_generation.dart';
@@ -20,6 +19,7 @@ import '../components/screen.dart';
 import '../content/card_view.dart';
 import '../content/media.dart';
 import '../routing/router.dart';
+import '../settings/review_shortcuts.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
 
@@ -254,6 +254,24 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   /// Space and Enter reveal, then grade Good.
+  /// The first key of reveal, the grades, and undo, such as "Space to
+  /// reveal · 1/2/3/4 to grade · Z to undo". Actions with no key are left out.
+  static String _keysHint(AppLocalizations l10n, ReviewShortcuts shortcuts) {
+    String? first(ReviewAction a) =>
+        shortcuts.keys[a]!.map(chordLabel).firstOrNull;
+    final grades = [
+      ReviewAction.again,
+      ReviewAction.hard,
+      ReviewAction.good,
+      ReviewAction.easy,
+    ].map(first).nonNulls;
+    return [
+      if (first(ReviewAction.primary) case final key?) l10n.studyKeyReveal(key),
+      if (grades.isNotEmpty) l10n.studyKeyGrade(grades.join('/')),
+      if (first(ReviewAction.undo) case final key?) l10n.studyKeyUndo(key),
+    ].join(' · ');
+  }
+
   void _primary() => _revealed ? _grade(Grade.good) : _reveal();
 
   @override
@@ -262,6 +280,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final queue = _queue;
     final shown = _shown;
     final deckName = _deckName ?? '';
+    final shortcuts = ref.watch(reviewShortcutsProvider);
     return Screen(
       title: widget.burned ? l10n.studyBurnedTitle(deckName) : deckName,
       actions: [
@@ -272,20 +291,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
       ],
       body: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.space): _primary,
-          const SingleActivator(LogicalKeyboardKey.enter): _primary,
-          const SingleActivator(LogicalKeyboardKey.digit1): () =>
-              _grade(Grade.again),
-          const SingleActivator(LogicalKeyboardKey.digit2): () =>
-              _grade(Grade.hard),
-          const SingleActivator(LogicalKeyboardKey.digit3): () =>
-              _grade(Grade.good),
-          const SingleActivator(LogicalKeyboardKey.digit4): () =>
-              _grade(Grade.easy),
-          const SingleActivator(LogicalKeyboardKey.keyZ): _undo,
-          const SingleActivator(LogicalKeyboardKey.keyR): _play,
-        },
+        bindings: shortcuts.bindings(
+          (action) => switch (action) {
+            ReviewAction.primary => _primary(),
+            ReviewAction.again => _grade(Grade.again),
+            ReviewAction.hard => _grade(Grade.hard),
+            ReviewAction.good => _grade(Grade.good),
+            ReviewAction.easy => _grade(Grade.easy),
+            ReviewAction.undo => _undo(),
+            ReviewAction.replay => _play(),
+          },
+        ),
         child: Focus(
           focusNode: _focus,
           autofocus: true,
@@ -311,6 +327,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   typedFocus: _typedFocus,
                   onReveal: _busy ? null : _reveal,
                   onGrade: _busy ? null : _grade,
+                  keysHint: _keysHint(l10n, shortcuts),
                 ),
         ),
       ),
@@ -330,6 +347,7 @@ class _Studying extends StatelessWidget {
     required this.typedFocus,
     required this.onReveal,
     required this.onGrade,
+    required this.keysHint,
   });
 
   /// Null in a session of burned cards, which counts [burnedLeft] instead.
@@ -341,6 +359,7 @@ class _Studying extends StatelessWidget {
   final FocusNode typedFocus;
   final VoidCallback? onReveal;
   final ValueChanged<Grade>? onGrade;
+  final String keysHint;
 
   @override
   Widget build(BuildContext context) {
@@ -483,7 +502,7 @@ class _Studying extends StatelessWidget {
                     ),
                   const SizedBox(height: Spacing.sm),
                   Text(
-                    l10n.studyKeysHint,
+                    keysHint,
                     textAlign: TextAlign.center,
                     style: context.type.caption.copyWith(
                       color: colors.textFaint,
