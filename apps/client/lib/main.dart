@@ -25,9 +25,10 @@ final _log = Logger('memuki.startup');
 Future<void> main() async {
   configureLogging();
   installErrorHandlers();
-  // Linux and Windows have no video_player of their own; the other platforms
-  // keep their system players, and no libmpv.
-  VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
+  // Linux has no video_player of its own; the other platforms keep their
+  // system players, and no libmpv. Windows needs a redistributable libmpv
+  // first; see docs/COMPLIANCE.md.
+  VideoPlayerMediaKit.ensureInitialized(linux: true);
 
   // Read first, so even a startup error appears in the chosen appearance.
   final prefs = await _openPreferences();
