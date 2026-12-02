@@ -1624,12 +1624,6 @@ abstract class AppLocalizations {
   /// **'(empty)'**
   String get browseUntitled;
 
-  /// Browser: how many notes or cards match.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 result} other{{count} results}}'**
-  String browseCount(int count);
-
   /// Browser sidebar: shows everything, clearing the filters.
   ///
   /// In en, this message translates to:
@@ -1695,6 +1689,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear search'**
   String get browseClearSearch;
+
+  /// Browser sidebar: screen reader label of the chevron that expands a deck or tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Show items under {name}'**
+  String browseExpand(String name);
+
+  /// Browser sidebar: screen reader label of the chevron that collapses a deck or tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide items under {name}'**
+  String browseCollapse(String name);
+
+  /// Browser: screen reader label of the handle between the sidebar and the table.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize sidebar'**
+  String get browseResizeSidebar;
+
+  /// Browser: screen reader label of the handle that resizes a table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize {column}'**
+  String browseResizeColumn(String column);
+
+  /// Browser: screen reader label of a column header, which sorts by it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by {column}'**
+  String browseSortBy(String column);
+
+  /// Browser: button and menu for choosing which table columns are shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get browseColumns;
+
+  /// Browser toolbar: clears the search and every filter; shown while any is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get browseClearAll;
+
+  /// Browser: shown beside the table when several notes are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note selected} other{{count} notes selected}}'**
+  String browseSelectedNotes(int count);
+
+  /// Browser: shown beside the table when several cards are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card selected} other{{count} cards selected}}'**
+  String browseSelectedCards(int count);
+
+  /// Browser: hint under the count of selected notes or cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl-click or Shift-click rows to change the selection. Select a single row to edit it.'**
+  String get browseSelectionHint;
+
+  /// Browser: deselects every selected row.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get browseClearSelection;
+
+  /// Browser toolbar: how many notes match, in notes mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note} other{{count} notes}}'**
+  String browseNoteCount(int count);
+
+  /// Browser toolbar: how many cards match, in cards mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card} other{{count} cards}}'**
+  String browseCardCount(int count);
 }
 
 class _AppLocalizationsDelegate

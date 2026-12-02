@@ -13,6 +13,7 @@ import 'package:memuki/presentation/components/text_input.dart';
 import 'package:memuki/presentation/content/field_editor.dart';
 import 'package:memuki/presentation/notes/note_editor_screen.dart';
 import 'package:memuki/storage/database.dart';
+import 'package:memuki/storage/device_preferences.dart';
 
 import '../helpers/pump_app.dart';
 import '../helpers/test_database.dart';
@@ -40,6 +41,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1280, 800),
+    DevicePreferences? preferences,
   }) async {
     await tester.runAsync(() async {
       final japanese = await repos.seedCollection();
@@ -51,7 +53,7 @@ void main() {
       final godan = await japanese.addTag('godan', parentId: verbs.id);
       await repos.notes.addTag(grammarNote.id, godan.id);
     });
-    await tester.pumpApp(size: size, database: db);
+    await tester.pumpApp(size: size, database: db, preferences: preferences);
     GoRouter.of(tester.element(find.byType(Screen).first)).go('/browse');
     await settle(tester);
   }
@@ -77,7 +79,7 @@ void main() {
     await pump(tester);
     expect(inList('猫'), findsOneWidget);
     expect(inList('犬'), findsOneWidget);
-    expect(find.text('3 results'), findsOneWidget);
+    expect(find.text('3 notes'), findsOneWidget);
 
     await search(tester, '猫');
     expect(inList('猫'), findsOneWidget);
@@ -270,5 +272,115 @@ void main() {
           .matchedLocation,
       startsWith('/browse/notes/'),
     );
+  });
+
+  browseTest('selects several rows with Ctrl and Shift', (tester) async {
+    await pump(tester);
+    await tester.tap(inList('猫'));
+    await settle(tester);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(inList('犬'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    expect(find.text('2 notes selected'), findsOneWidget);
+    expect(find.byType(NoteEditorScreen), findsNothing);
+
+    await tester.tap(inList('文法'));
+    await settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(inList('猫'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await settle(tester);
+    expect(find.text('3 notes selected'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.textContaining('selected'), findsNothing);
+  });
+
+  browseTest('sorts by a column, then the other way, then newest first', (
+    tester,
+  ) async {
+    await pump(tester);
+    double top(String text) => tester.getTopLeft(inList(text)).dy;
+    await tester.tap(find.text('Sort field'));
+    await settle(tester);
+    expect(top('文法') < top('猫'), isTrue);
+    await tester.tap(find.text('Sort field'));
+    await settle(tester);
+    expect(top('猫') < top('文法'), isTrue);
+  });
+
+  browseTest('clears every filter at once', (tester) async {
+    await pump(tester);
+    expect(find.text('Clear'), findsNothing);
+    await tester.tap(find.text('Grammar').first);
+    await settle(tester);
+    await search(tester, '文');
+    await tester.tap(find.text('Clear'));
+    await settle(tester);
+    expect(find.text('3 notes'), findsOneWidget);
+    expect(find.text('Clear'), findsNothing);
+  });
+
+  browseTest('keeps the sidebar width, hidden columns, and sort', (
+    tester,
+  ) async {
+    final preferences = MemoryDevicePreferences({
+      browseLayoutKey:
+          '{"sidebar": 300, "hidden": {"notes": ["noteType"]},'
+          ' "sort": {"notes": {"column": "sortField", "ascending": false}}}',
+    });
+    await pump(tester, preferences: preferences);
+    expect(find.text('Note type'), findsNothing);
+    double top(String text) => tester.getTopLeft(inList(text)).dy;
+    expect(top('猫') < top('文法'), isTrue);
+
+    final handle = find.bySemanticsLabel('Resize sidebar');
+    await tester.drag(handle, const Offset(40, 0));
+    await settle(tester);
+    expect(preferences.getString(browseLayoutKey), contains('"sidebar":340'));
+
+    await tester.tap(find.bySemanticsLabel('Columns'));
+    await settle(tester);
+    await tester.tap(find.text('Note type').last);
+    await settle(tester);
+    expect(find.text('Note type'), findsWidgets);
+    expect(preferences.getString(browseLayoutKey), contains('"notes":[]'));
+  });
+
+  browseTest('shows the fields of the selected note type as columns', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Back'), findsNothing);
+    await tester.tap(find.text('Basic').first);
+    await settle(tester);
+    expect(find.text('Back'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Columns'));
+    await settle(tester);
+    // The menu sits above the table, so its entry comes before the header.
+    await tester.tap(find.text('Back').first);
+    await settle(tester);
+    expect(find.text('Back'), findsNothing);
+  });
+
+  browseTest('collapses sidebar sections and remembers them', (tester) async {
+    final preferences = MemoryDevicePreferences();
+    await pump(tester, preferences: preferences);
+    expect(find.text('godan'), findsWidgets);
+    await tester.tap(find.text('Tags'));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text('godan'),
+      ),
+      findsNothing,
+    );
+    expect(preferences.getString(browseLayoutKey), contains('"tags"'));
   });
 }

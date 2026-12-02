@@ -208,7 +208,11 @@ class MenuChip<T> extends StatelessWidget {
     required this.semanticLabel,
     this.placeholder,
     this.tone,
+    this.height,
   });
+
+  /// A fixed height, to match the controls beside it in a toolbar.
+  final double? height;
 
   final List<Choice<T>> choices;
   final T selected;
@@ -248,9 +252,12 @@ class MenuChip<T> extends StatelessWidget {
         borderRadius: radius,
         builder: (context, state) => AnimatedContainer(
           duration: Motion.quick,
+          // Height only: the Row centres its contents within it, and the
+          // chip stays as wide as they are.
+          height: height,
           padding: EdgeInsets.symmetric(
             horizontal: Spacing.sm + 2,
-            vertical: context.layout.dense(Spacing.xs + 2),
+            vertical: height == null ? context.layout.dense(Spacing.xs + 2) : 0,
           ),
           decoration: BoxDecoration(
             color: state.hovered || state.pressed

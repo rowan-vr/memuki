@@ -147,4 +147,13 @@ void main() {
     await japanese.addNote('猫');
     await emitted;
   });
+
+  test('returns field text only when filtered by note type', () async {
+    await japanese.addNote('猫');
+    final front = japanese.noteType.fields.first.id;
+    expect((await browse.notes(query())).single.fields, isEmpty);
+    final byType = query(noteTypeId: japanese.noteType.id);
+    expect((await browse.notes(byType)).single.fields, {front: '猫'});
+    expect((await browse.cards(byType)).single.fields, {front: '猫'});
+  });
 }

@@ -916,17 +916,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseUntitled => '(empty)';
 
   @override
-  String browseCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count results',
-      one: '1 result',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get browseWholeCollection => 'Whole collection';
 
   @override
@@ -958,4 +947,84 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browseClearSearch => 'Clear search';
+
+  @override
+  String browseExpand(String name) {
+    return 'Show items under $name';
+  }
+
+  @override
+  String browseCollapse(String name) {
+    return 'Hide items under $name';
+  }
+
+  @override
+  String get browseResizeSidebar => 'Resize sidebar';
+
+  @override
+  String browseResizeColumn(String column) {
+    return 'Resize $column';
+  }
+
+  @override
+  String browseSortBy(String column) {
+    return 'Sort by $column';
+  }
+
+  @override
+  String get browseColumns => 'Columns';
+
+  @override
+  String get browseClearAll => 'Clear';
+
+  @override
+  String browseSelectedNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes selected',
+      one: '1 note selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseSelectedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards selected',
+      one: '1 card selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseSelectionHint =>
+      'Ctrl-click or Shift-click rows to change the selection. Select a single row to edit it.';
+
+  @override
+  String get browseClearSelection => 'Clear selection';
+
+  @override
+  String browseNoteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseCardCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0';
+  }
 }
