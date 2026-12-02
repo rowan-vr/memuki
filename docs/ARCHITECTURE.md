@@ -240,7 +240,7 @@ A template is content in the same format, whose marks place fields:
 - A card shows its front, then its back once revealed, and is graded Again, Hard, Good, or Easy. Each grade button shows when the card would next be due, previewed with the scheduler and settings that grading would use, without recording anything. The time from showing the card to grading it is recorded as the response time.
 - Undo takes back this session's grades, latest first, by recording an undo event, and shows that card again.
 - A card's sounds play as each side is shown: the front's when it appears, the back's when it is revealed, one after another; videos start muted. A preset setting turns this off. Playing a sound stops the one before, and the next card stops what is playing.
-- Keys: Space or Enter reveals, then grades Good; 1 to 4 grade; Z undoes; R plays the side's sounds again. They are fixed until shortcuts become configurable. While the typed answer box has focus, keys type into it, and Enter reveals.
+- Keys: by default, Space or Enter reveals, then grades Good; 1 to 4 grade; Z undoes; R plays the side's sounds again. Each action can have any number of keys, with Ctrl, Shift, Alt, or Meta held, chosen in the settings and kept per device. A key bound to one action is taken off any other. The hint under the buttons shows the first key of reveal, the grades, and undo. While the typed answer box has focus, keys type into it, and Enter reveals.
 - When nothing is left, the screen says so. If a learning card falls due later today, it shows when, and the next card appears once it is due.
 
 ### Browsing

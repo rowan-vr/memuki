@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../settings/review_shortcuts.dart' show KeyChord;
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -143,6 +145,51 @@ Future<Choice<T>?> choose<T>(
 
 /// A dialog with [title] over [body], and Cancel beside a button labelled
 /// [confirm] when there is one.
+/// Waits for a key press, with [title] and [message], and completes with the
+/// key and the modifiers held. Modifier keys alone are ignored; Esc cancels,
+/// and Tab is left to move focus.
+Future<KeyChord?> captureKey(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) => showDialog<KeyChord>(
+  context: context,
+  builder: (context) => Focus(
+    autofocus: true,
+    onKeyEvent: (node, event) {
+      final key = event.logicalKey;
+      if (event is! KeyDownEvent ||
+          key == LogicalKeyboardKey.escape ||
+          key == LogicalKeyboardKey.tab) {
+        return KeyEventResult.ignored;
+      }
+      if (LogicalKeyboardKey.collapseSynonyms({key}).any(_modifiers.contains)) {
+        return KeyEventResult.handled;
+      }
+      final keyboard = HardwareKeyboard.instance;
+      Navigator.of(context).pop((
+        key: key,
+        control: keyboard.isControlPressed,
+        shift: keyboard.isShiftPressed,
+        alt: keyboard.isAltPressed,
+        meta: keyboard.isMetaPressed,
+      ));
+      return KeyEventResult.handled;
+    },
+    child: _DialogFrame(
+      title: title,
+      body: Text(message, style: context.type.body),
+    ),
+  ),
+);
+
+final _modifiers = {
+  LogicalKeyboardKey.control,
+  LogicalKeyboardKey.shift,
+  LogicalKeyboardKey.alt,
+  LogicalKeyboardKey.meta,
+};
+
 class _DialogFrame extends StatelessWidget {
   const _DialogFrame({
     required this.title,

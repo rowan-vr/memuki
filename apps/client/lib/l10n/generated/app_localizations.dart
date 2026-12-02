@@ -1396,11 +1396,23 @@ abstract class AppLocalizations {
   /// **'Back to decks'**
   String get studyBackToDecks;
 
-  /// Review: the keyboard keys of the review screen.
+  /// Review: key hint for revealing the answer. key is a key name such as Space.
   ///
   /// In en, this message translates to:
-  /// **'Space to reveal · 1–4 to grade · Z to undo'**
-  String get studyKeysHint;
+  /// **'{key} to reveal'**
+  String studyKeyReveal(String key);
+
+  /// Review: key hint for grading. keys lists the four grade keys, such as 1/2/3/4.
+  ///
+  /// In en, this message translates to:
+  /// **'{keys} to grade'**
+  String studyKeyGrade(String keys);
+
+  /// Review: key hint for undoing the last grade. key is a key name such as Z.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} to undo'**
+  String studyKeyUndo(String key);
 
   /// Decks: opens the review screen for a deck, for screen readers.
   ///
@@ -2859,6 +2871,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sections'**
   String get presetSections;
+
+  /// Settings: entry to the review screen's keyboard shortcuts, and that screen's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get settingsShortcuts;
+
+  /// Keyboard shortcuts screen: explanation above the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys used on the review screen on this device.'**
+  String get shortcutsIntro;
+
+  /// Keyboard shortcuts: action that reveals the answer, or grades Good once revealed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal, then Good'**
+  String get shortcutPrimary;
+
+  /// Keyboard shortcuts: action that replays the audio of the side shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Play sounds again'**
+  String get shortcutReplay;
+
+  /// Keyboard shortcuts: button that adds a key to an action.
+  ///
+  /// In en, this message translates to:
+  /// **'Add key'**
+  String get shortcutAdd;
+
+  /// Keyboard shortcuts: screen-reader label of the button that removes a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {key}'**
+  String shortcutRemove(String key);
+
+  /// Keyboard shortcuts: shown for an action with no key.
+  ///
+  /// In en, this message translates to:
+  /// **'No key'**
+  String get shortcutNone;
+
+  /// Keyboard shortcuts: button that restores the default keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get shortcutReset;
+
+  /// Keyboard shortcuts: title of the dialog waiting for a key press.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a key for {action}'**
+  String shortcutCaptureTitle(String action);
+
+  /// Keyboard shortcuts: text of the dialog waiting for a key press.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Ctrl, Alt, or Shift with it if you like. Esc cancels.'**
+  String get shortcutCaptureBody;
+
+  /// Keyboard shortcuts: note after a key was taken from another action.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} moved from {action}'**
+  String shortcutMoved(String key, String action);
 }
 
 class _AppLocalizationsDelegate

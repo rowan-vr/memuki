@@ -800,7 +800,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyBackToDecks => 'Back to decks';
 
   @override
-  String get studyKeysHint => 'Space to reveal · 1–4 to grade · Z to undo';
+  String studyKeyReveal(String key) {
+    return '$key to reveal';
+  }
+
+  @override
+  String studyKeyGrade(String keys) {
+    return '$keys to grade';
+  }
+
+  @override
+  String studyKeyUndo(String key) {
+    return '$key to undo';
+  }
 
   @override
   String decksStudy(String name) {
@@ -1898,4 +1910,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetSections => 'Sections';
+
+  @override
+  String get settingsShortcuts => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsIntro => 'Keys used on the review screen on this device.';
+
+  @override
+  String get shortcutPrimary => 'Reveal, then Good';
+
+  @override
+  String get shortcutReplay => 'Play sounds again';
+
+  @override
+  String get shortcutAdd => 'Add key';
+
+  @override
+  String shortcutRemove(String key) {
+    return 'Remove $key';
+  }
+
+  @override
+  String get shortcutNone => 'No key';
+
+  @override
+  String get shortcutReset => 'Reset to defaults';
+
+  @override
+  String shortcutCaptureTitle(String action) {
+    return 'Press a key for $action';
+  }
+
+  @override
+  String get shortcutCaptureBody =>
+      'Hold Ctrl, Alt, or Shift with it if you like. Esc cancels.';
+
+  @override
+  String shortcutMoved(String key, String action) {
+    return '$key moved from $action';
+  }
 }
