@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:memuki/domain/collection.dart';
 import 'package:memuki/domain/ids.dart';
+import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
+import 'package:memuki/domain/review.dart';
 import 'package:memuki/domain/study_card.dart';
-import 'package:memuki/presentation/browse/browse_note_list.dart';
+import 'package:memuki/presentation/browse/basic_browse_view.dart';
 import 'package:memuki/presentation/browse/browse_screen.dart';
 import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/menu.dart';
+import 'package:memuki/presentation/components/navigation.dart';
 import 'package:memuki/presentation/components/pressable.dart';
 import 'package:memuki/presentation/components/screen.dart';
 import 'package:memuki/presentation/components/segmented_choice.dart';
@@ -40,47 +44,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Seeds notes 猫 and 犬, and 文法 in deck Grammar tagged verbs › godan, and opens the browser in a window of [size].
-  Future<void> pump(
-    WidgetTester tester, {
-    Size size = const Size(1280, 800),
-    DevicePreferences? preferences,
-  }) async {
-    await tester.runAsync(() async {
-      final japanese = await repos.seedCollection();
-      await japanese.addNote('猫');
-      await japanese.addNote('犬');
-      final grammar = await japanese.addDeck('Grammar');
-      final (grammarNote, _) = await japanese.addNote('文法', deckId: grammar.id);
-      final verbs = await japanese.addTag('verbs');
-      final godan = await japanese.addTag('godan', parentId: verbs.id);
-      await repos.notes.addTag(grammarNote.id, godan.id);
-    });
-    await tester.pumpApp(
-      size: size,
-      database: db,
-      // Most tests are of the Advanced view; Basic ones pass their own.
-      preferences:
-          preferences ?? MemoryDevicePreferences({browseModeKey: 'advanced'}),
-    );
-    GoRouter.of(tester.element(find.byType(Screen).first)).go('/browse');
-    await settle(tester);
-  }
-
-  void browseTest(String description, WidgetTesterCallback body) =>
-      testWidgets(description, (tester) async {
-        await body(tester);
-        await tester.pumpWidget(const SizedBox());
-        await settle(tester);
-      });
-
-  /// Types [text] into the search box and waits out the typing delay.
-  Future<void> search(WidgetTester tester, String text) async {
-    await tester.enterText(find.byType(TextInput), text);
-    await tester.pump(const Duration(milliseconds: 300));
-    await settle(tester);
-  }
-
   /// Picks the Basic or Advanced view, from the switch or, where the
   /// toolbar is narrow, its menu.
   Future<void> view(WidgetTester tester, String label) async {
@@ -103,8 +66,82 @@ void main() {
     await settle(tester);
   }
 
-  Finder inList(String text) =>
-      find.descendant(of: find.byType(ListView), matching: find.text(text));
+  /// Seeds notes 猫 and 犬, and 文法 in deck Grammar tagged verbs › godan, and opens the browser in a window of [size]: Advanced, as most tests are of it, or Basic.
+  Future<void> pump(
+    WidgetTester tester, {
+    bool advanced = true,
+    Size size = const Size(1280, 800),
+    DevicePreferences? preferences,
+    Future<void> Function(SeededCollection collection)? seed,
+  }) async {
+    await tester.runAsync(() async {
+      final japanese = await repos.seedCollection();
+      await seed?.call(japanese);
+      await japanese.addNote('猫');
+      await japanese.addNote('犬');
+      final grammar = await japanese.addDeck('Grammar');
+      final (grammarNote, _) = await japanese.addNote('文法', deckId: grammar.id);
+      final verbs = await japanese.addTag('verbs');
+      final godan = await japanese.addTag('godan', parentId: verbs.id);
+      await repos.notes.addTag(grammarNote.id, godan.id);
+    });
+    await tester.pumpApp(
+      size: size,
+      database: db,
+      preferences: preferences ?? MemoryDevicePreferences(),
+    );
+    GoRouter.of(tester.element(find.byType(Screen).first)).go('/browse');
+    await settle(tester);
+    if (advanced) await view(tester, 'Advanced');
+  }
+
+  void browseTest(String description, WidgetTesterCallback body) =>
+      testWidgets(description, (tester) async {
+        // Unmounted even when the test fails, or the open database watches
+        // keep the run from finishing.
+        try {
+          await body(tester);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await settle(tester);
+        }
+      });
+
+  /// Types [text] into the search box and waits out the typing delay.
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextInput), text);
+    await tester.pump(const Duration(milliseconds: 300));
+    await settle(tester);
+  }
+
+  /// Shows notes or cards, from the accented switch or, where the toolbar
+  /// is narrow, its menu.
+  Future<void> rowKind(WidgetTester tester, String label) async {
+    final menu = find.bySemanticsLabel(RegExp('^Show: '));
+    if (menu.evaluate().isNotEmpty) {
+      await tester.tap(menu);
+      await settle(tester);
+      await tester.tap(
+        find.descendant(of: find.byType(Menu), matching: find.text(label)).last,
+      );
+    } else {
+      // Advanced's switch, or Basic's tabs, which come first.
+      final segment = find.descendant(
+        of: find.byType(SegmentedChoice<bool>).first,
+        matching: find.text(label),
+      );
+      await tester.tap(
+        segment.evaluate().isNotEmpty ? segment : find.text(label).first,
+      );
+    }
+    await settle(tester);
+  }
+
+  /// [text] in the notes, whether a list, grid, or table, or the sidebar.
+  Finder inList(String text) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is BoxScrollView),
+    matching: find.text(text),
+  );
 
   browseTest('lists notes and narrows them by search', (tester) async {
     await pump(tester);
@@ -160,14 +197,21 @@ void main() {
     expect(find.text('All decks'), findsOneWidget);
   });
 
-  browseTest('opens over the whole window from the navigation', (tester) async {
+  browseTest('opens Basic in the shell from the navigation, and Advanced '
+      'over the whole window', (tester) async {
     await tester.pumpApp(database: db);
     await tester.tap(find.text('Browse'));
     await settle(tester);
     expect(find.byType(BrowseScreen), findsOneWidget);
+    expect(find.byType(NavRail), findsOneWidget);
+    expect(find.byIcon(MemukiIcons.back), findsNothing);
+
+    await view(tester, 'Advanced');
+    expect(find.byType(NavRail), findsNothing);
     await tester.tap(find.byIcon(MemukiIcons.back));
     await settle(tester);
-    expect(find.byType(BrowseScreen), findsNothing);
+    expect(find.byType(BrowseScreen), findsOneWidget);
+    expect(find.byType(NavRail), findsOneWidget);
   });
 
   browseTest('asks before switching away from unsaved edits', (tester) async {
@@ -301,7 +345,7 @@ void main() {
       GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
           .state
           .matchedLocation,
-      startsWith('/browse/notes/'),
+      startsWith('/browse/advanced/notes/'),
     );
   });
 
@@ -360,7 +404,6 @@ void main() {
     tester,
   ) async {
     final preferences = MemoryDevicePreferences({
-      browseModeKey: 'advanced',
       browseLayoutKey:
           '{"sidebar": 300, "hidden": {"notes": ["noteType"]},'
           ' "sort": {"notes": {"column": "sortField", "ascending": false}}}',
@@ -401,7 +444,7 @@ void main() {
   });
 
   browseTest('collapses sidebar sections and remembers them', (tester) async {
-    final preferences = MemoryDevicePreferences({browseModeKey: 'advanced'});
+    final preferences = MemoryDevicePreferences();
     await pump(tester, preferences: preferences);
     expect(find.text('godan'), findsWidgets);
     await tester.tap(find.text('Tags'));
@@ -419,7 +462,7 @@ void main() {
   group('Basic view', () {
     Future<MemoryDevicePreferences> basic(WidgetTester tester) async {
       final preferences = MemoryDevicePreferences();
-      await pump(tester, preferences: preferences);
+      await pump(tester, advanced: false, preferences: preferences);
       return preferences;
     }
 
@@ -429,24 +472,134 @@ void main() {
       await basic(tester);
       expect(inList('猫'), findsOneWidget);
       expect(find.text('3 notes'), findsOneWidget);
-      expect(find.text('All notes'), findsOneWidget);
-      expect(find.text('Cards'), findsNothing);
+      // No sidebar: the deck is picked from a chip.
+      expect(find.text('Whole collection'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('^Deck: ')), findsOneWidget);
       expect(find.text('Card states'), findsNothing);
       expect(find.text('Note types'), findsNothing);
       expect(find.bySemanticsLabel('Columns'), findsNothing);
       // The deck of 文法 is named beside it.
       expect(
         find.descendant(
-          of: find.byType(BrowseNoteList),
+          of: find.byType(BasicBrowseView),
           matching: find.text('Grammar'),
         ),
         findsOneWidget,
       );
     });
 
+    browseTest("names each note's cards, and filters by tag from Filters", (
+      tester,
+    ) async {
+      await basic(tester);
+      expect(
+        find.descendant(
+          of: find.byType(BasicBrowseView),
+          matching: find.text('Card 1'),
+        ),
+        findsNWidgets(3),
+      );
+      // Tags are in Filters, not the sidebar.
+      expect(find.text('verbs'), findsNothing);
+      await tester.tap(find.text('Filters'));
+      await settle(tester);
+      await tester.tap(find.textContaining('verbs').last);
+      await settle(tester);
+      expect(find.text('1 note'), findsOneWidget);
+      expect(inList('文法'), findsOneWidget);
+    });
+
+    browseTest('names the note type, and every deck a note\'s cards are in', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        advanced: false,
+        seed: (c) async {
+          final collection = c.collection.id;
+          final decks = [
+            for (final name in ['Vocab', 'Reading'])
+              Deck(id: DeckId.generate(), collectionId: collection, name: name),
+          ];
+          for (final deck in decks) {
+            await repos.collections.createDeck(deck);
+          }
+          final type = NoteType(
+            id: NoteTypeId.generate(),
+            collectionId: collection,
+            name: 'Kanji sheet',
+            fields: [
+              FieldDefinition(id: FieldDefinitionId.generate(), name: 'K'),
+            ],
+            templates: [
+              StudyCardTemplate(
+                id: StudyCardTemplateId.generate(),
+                name: 'Recognition',
+              ),
+              StudyCardTemplate(
+                id: StudyCardTemplateId.generate(),
+                name: 'Recall',
+              ),
+            ],
+          );
+          await repos.noteTypes.createNoteType(type);
+          final note = Note(
+            id: NoteId.generate(),
+            collectionId: collection,
+            noteTypeId: type.id,
+            fields: {type.fields.single.id: '薔薇'},
+          );
+          await repos.notes.createNote(note);
+          for (final (template, deck) in [
+            (type.templates.first, decks.first),
+            (type.templates.last, decks.last),
+          ]) {
+            await repos.cards.createCard(
+              StudyCard(
+                noteId: note.id,
+                templateId: template.id,
+                deckId: deck.id,
+              ),
+            );
+          }
+        },
+      );
+      final list = find.byType(BasicBrowseView);
+      expect(
+        find.descendant(of: list, matching: find.text('Kanji sheet')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: list, matching: find.text('Vocab · Reading')),
+        findsOneWidget,
+      );
+      // Each card says which of them it is in.
+      expect(
+        find.bySemanticsLabel(RegExp('Recall: New · Reading')),
+        findsOneWidget,
+      );
+    });
+
+    browseTest('filters by deck from the deck chip', (tester) async {
+      await basic(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Deck: ')));
+      await settle(tester);
+      await tester.tap(
+        find.descendant(of: find.byType(Menu), matching: find.text('Grammar')),
+      );
+      await settle(tester);
+      expect(find.text('1 note'), findsOneWidget);
+      expect(inList('文法'), findsOneWidget);
+    });
+
     browseTest('sorts from the sort menu, and remembers it', (tester) async {
       final preferences = await basic(tester);
-      double top(String text) => tester.getTopLeft(inList(text)).dy;
+      // Reading order: down the rows, and along each row of the grid.
+      double top(String text) {
+        final at = tester.getTopLeft(inList(text));
+        return at.dy * 10000 + at.dx;
+      }
+
       expect(top('文法') < top('猫'), isTrue);
       await tester.tap(find.text('Newest first'));
       await settle(tester);
@@ -456,26 +609,95 @@ void main() {
       expect(preferences.getString(browseBasicSortKey), 'oldest');
     });
 
-    browseTest('switches to Advanced and back, keeping the selection and '
-        'remembering the view', (tester) async {
-      final preferences = await basic(tester);
+    browseTest('shows cards with their progress, sorts them by it, and opens '
+        'the note on the card', (tester) async {
+      await pump(
+        tester,
+        advanced: false,
+        seed: (c) async {
+          // 猫 reviewed six times, forgotten once in the fourth.
+          final (_, card) = await c.addNote('猫');
+          final now = DateTime.now().toUtc();
+          await repos.cards.saveSchedulingState(
+            SchedulingState(
+              studyCardId: card.id,
+              state: StudyCardState.review,
+              due: now.add(const Duration(days: 3)),
+              interval: const Duration(days: 3),
+              ease: 2.5,
+              reviewCount: 6,
+              lapses: 1,
+            ),
+          );
+          for (final (i, grade) in [
+            Grade.good,
+            Grade.good,
+            Grade.good,
+            Grade.again,
+            Grade.good,
+            Grade.easy,
+          ].indexed) {
+            await repos.reviews.append(
+              ReviewEvent(
+                id: ReviewEventId.generate(),
+                studyCardId: card.id,
+                kind: ReviewEventKind.review,
+                at: now.subtract(Duration(days: 10 - i)),
+                utcOffset: Duration.zero,
+                stateBefore: StudyCardState.review,
+                grade: grade,
+                schedulerId: 'sm2',
+                schedulerVersion: 1,
+                presetVersionId: c.preset.version.id,
+              ),
+            );
+          }
+        },
+      );
+      await rowKind(tester, 'Cards');
+      expect(find.text('4 cards'), findsOneWidget);
+      expect(find.textContaining('Due in 3 days'), findsOneWidget);
+      expect(find.text('83% remembered · Forgotten once'), findsOneWidget);
+      expect(find.textContaining('Not studied yet'), findsNWidgets(3));
+
+      await tester.tap(find.text('Newest first'));
+      await settle(tester);
+      await tester.tap(find.text('Most reviewed').last);
+      await settle(tester);
+      double at(String text) => tester.getTopLeft(inList(text).first).dy;
+      expect(at('猫') <= at('文法'), isTrue);
+
+      await tester.tap(inList('犬'));
+      await settle(tester);
+      final editor = tester.widget<NoteEditorScreen>(
+        find.byType(NoteEditorScreen),
+      );
+      expect(editor.card?.$2, 0);
+      expect(editor.card?.$1, isNotNull);
+    });
+
+    browseTest('opens Advanced over the shell and back, keeping the '
+        'selection', (tester) async {
+      await basic(tester);
+      expect(find.byType(NavRail), findsOneWidget);
       await tester.tap(inList('猫'));
       await settle(tester);
       expect(find.byType(NoteEditorScreen), findsOneWidget);
+      // The deck panel steps aside for the editor.
+      expect(find.text('All notes'), findsNothing);
 
       await view(tester, 'Advanced');
-      expect(preferences.getString(browseModeKey), 'advanced');
+      expect(find.byType(NavRail), findsNothing);
       expect(find.text('Cards'), findsWidgets);
       expect(find.byType(NoteEditorScreen), findsOneWidget);
 
-      // A card selected in Advanced becomes its note in Basic.
-      await tester.tap(find.text('Cards').first);
-      await settle(tester);
+      // Cards stay cards, and the selected one stays selected, in Basic.
+      await rowKind(tester, 'Cards');
       await tester.tap(inList('犬'));
       await settle(tester);
       await view(tester, 'Basic');
-      expect(preferences.getString(browseModeKey), 'basic');
-      expect(find.text('3 notes'), findsOneWidget);
+      expect(find.byType(NavRail), findsOneWidget);
+      expect(find.text('3 cards'), findsOneWidget);
       final editor = tester.widget<NoteEditorScreen>(
         find.byType(NoteEditorScreen),
       );
@@ -485,12 +707,32 @@ void main() {
       );
     });
 
-    browseTest('ignores filters only Advanced shows', (tester) async {
-      await pump(
-        tester,
-        preferences: MemoryDevicePreferences({browseModeKey: 'advanced'}),
-      );
-      await tester.tap(find.text('Suspended'));
+    browseTest('ignores the note type filter only Advanced shows', (
+      tester,
+    ) async {
+      await pump(tester, preferences: MemoryDevicePreferences());
+      // A second note type, with no notes.
+      await tester.runAsync(() async {
+        final collection = (await repos.collections.collections()).single;
+        await repos.noteTypes.createNoteType(
+          NoteType(
+            id: NoteTypeId.generate(),
+            collectionId: collection.id,
+            name: 'Kanji',
+            fields: [
+              FieldDefinition(id: FieldDefinitionId.generate(), name: 'Kanji'),
+            ],
+            templates: [
+              StudyCardTemplate(
+                id: StudyCardTemplateId.generate(),
+                name: 'Recognition',
+              ),
+            ],
+          ),
+        );
+      });
+      await settle(tester);
+      await tester.tap(find.text('Kanji'));
       await settle(tester);
       expect(find.text('0 notes'), findsOneWidget);
       await view(tester, 'Basic');
@@ -498,6 +740,38 @@ void main() {
       await view(tester, 'Advanced');
       // Kept for Advanced.
       expect(find.text('0 notes'), findsOneWidget);
+    });
+
+    browseTest('shows each note\'s card states, and filters by state', (
+      tester,
+    ) async {
+      final preferences = MemoryDevicePreferences();
+      await pump(tester, advanced: false, preferences: preferences);
+      // Each card's label is tinted by, and named with, its state.
+      expect(find.bySemanticsLabel(RegExp('Card 1: New')), findsNWidgets(3));
+      await tester.runAsync(() async {
+        final note = (await db.select(db.notes).get()).first;
+        final cards = await repos.cards.cardsOfNote(note.id);
+        await repos.cards.setSuspended([cards.single.id], true);
+      });
+      await settle(tester);
+      expect(
+        find.bySemanticsLabel(RegExp('Card 1: Suspended')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Any state'));
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Menu),
+          matching: find.text('Suspended'),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('1 note'), findsOneWidget);
+      // Shared with Advanced, as the deck and tag are.
+      await view(tester, 'Advanced');
+      expect(find.text('1 note'), findsOneWidget);
     });
   });
 }

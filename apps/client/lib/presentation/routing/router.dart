@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/ids.dart';
+import '../../storage/repositories/browse_repository.dart' show CardFilter;
 import '../browse/browse_screen.dart';
 import '../catalogue/catalogue_screen.dart';
 import '../catalogue/concepts/concepts_screen.dart';
@@ -21,8 +22,11 @@ import '../study/review_screen.dart';
 
 part 'router.g.dart';
 
+/// The navigator above the shell, for pages that cover the whole window.
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = GoRouter(routes: $appRoutes);
+  final router = GoRouter(navigatorKey: rootNavigatorKey, routes: $appRoutes);
   ref.onDispose(router.dispose);
   return router;
 });
@@ -47,6 +51,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     TypedStatefulShellBranch<DecksBranchData>(
       routes: [TypedGoRoute<DecksRoute>(path: '/decks')],
+    ),
+    TypedStatefulShellBranch<BrowseBranchData>(
+      routes: [
+        TypedGoRoute<BrowseRoute>(
+          path: '/browse',
+          routes: [
+            TypedGoRoute<BrowseNoteRoute>(path: 'notes/:id'),
+            TypedGoRoute<AdvancedBrowseRoute>(
+              path: 'advanced',
+              routes: [
+                TypedGoRoute<AdvancedBrowseNoteRoute>(path: 'notes/:id'),
+              ],
+            ),
+          ],
+        ),
+      ],
     ),
     TypedStatefulShellBranch<SettingsBranchData>(
       routes: [
@@ -95,6 +115,10 @@ class DecksBranchData extends StatefulShellBranchData {
   const DecksBranchData();
 }
 
+class BrowseBranchData extends StatefulShellBranchData {
+  const BrowseBranchData();
+}
+
 class SettingsBranchData extends StatefulShellBranchData {
   const SettingsBranchData();
 }
@@ -120,12 +144,7 @@ class DecksRoute extends GoRouteData with $DecksRoute {
       const DecksScreen();
 }
 
-/// The note and card browser. Outside the shell, so the whole window is
-/// left for its sidebar, table, and editor.
-@TypedGoRoute<BrowseRoute>(
-  path: '/browse',
-  routes: [TypedGoRoute<BrowseNoteRoute>(path: 'notes/:id')],
-)
+/// The Basic browser, in the shell.
 class BrowseRoute extends GoRouteData with $BrowseRoute {
   const BrowseRoute();
 
@@ -134,19 +153,72 @@ class BrowseRoute extends GoRouteData with $BrowseRoute {
       const BrowseScreen();
 }
 
-/// The note editor opened from the browser when there is no room beside the
-/// table.
+/// The note editor opened from the Basic browser when there is no room
+/// beside the grid.
 class BrowseNoteRoute extends GoRouteData with $BrowseNoteRoute {
-  const BrowseNoteRoute({required this.id});
+  const BrowseNoteRoute({required this.id, this.template, this.cloze = 0});
 
   final String id;
 
+  /// The card to preview first, when the note was opened from one of its
+  /// cards.
+  final String? template;
+  final int cloze;
+
   @override
-  Widget build(BuildContext context, GoRouterState state) => NoteEditorScreen(
-    id: NoteId.parse(id),
-    onDeleted: () => const BrowseRoute().go(context),
-  );
+  Widget build(BuildContext context, GoRouterState state) =>
+      _browseNote(id, template, cloze, () => const BrowseRoute().go(context));
 }
+
+/// The Advanced browser, over the whole window so its sidebar, table, and
+/// editor have room. Starts from [$extra], what Basic showed, and hands
+/// back what it shows when it closes.
+class AdvancedBrowseRoute extends GoRouteData with $AdvancedBrowseRoute {
+  const AdvancedBrowseRoute({this.$extra});
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final BrowseSession? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BrowseScreen(advanced: true, session: $extra);
+}
+
+/// The note editor opened from the Advanced browser when there is no room
+/// beside the table.
+class AdvancedBrowseNoteRoute extends GoRouteData
+    with $AdvancedBrowseNoteRoute {
+  const AdvancedBrowseNoteRoute({
+    required this.id,
+    this.template,
+    this.cloze = 0,
+  });
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String id;
+  final String? template;
+  final int cloze;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      _browseNote(id, template, cloze, context.pop);
+}
+
+Widget _browseNote(
+  String id,
+  String? template,
+  int cloze,
+  VoidCallback onDeleted,
+) => NoteEditorScreen(
+  id: NoteId.parse(id),
+  card: switch (template) {
+    final t? => (StudyCardTemplateId.parse(t), cloze),
+    null => null,
+  },
+  onDeleted: onDeleted,
+);
 
 /// The review screen, studying the deck with [id] and the decks below it.
 /// Outside the shell, so nothing but the card is on screen.

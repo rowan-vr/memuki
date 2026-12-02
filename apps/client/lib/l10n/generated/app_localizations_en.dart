@@ -1050,5 +1050,97 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSortAlphabetical => 'A to Z';
 
   @override
-  String get browseAllNotes => 'All notes';
+  String get browseFilters => 'Filters';
+
+  @override
+  String get browseAnyTag => 'Any tag';
+
+  @override
+  String get browseSortNextReview => 'Next review';
+
+  @override
+  String get browseSortMostReviewed => 'Most reviewed';
+
+  @override
+  String get browseSortMostForgotten => 'Most forgotten';
+
+  @override
+  String get browseNotStudied => 'Not studied yet';
+
+  @override
+  String get browseBurnedNote => 'No more reviews';
+
+  @override
+  String get browseSuspendedNote => 'Left out of reviews';
+
+  @override
+  String browseBuriedUntil(String date) {
+    return 'Back $date';
+  }
+
+  @override
+  String get browseDueNow => 'Due now';
+
+  @override
+  String browseOverdue(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Overdue by $days days',
+      one: 'Overdue since yesterday',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDueInMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Due in $minutes minutes',
+      one: 'Due in a minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseDueInHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'Due in $hours hours',
+      one: 'Due in an hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseDueTomorrow => 'Due tomorrow';
+
+  @override
+  String browseDueInDays(int days) {
+    return 'Due in $days days';
+  }
+
+  @override
+  String browseDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String browseRecalled(int percent) {
+    return '$percent% remembered';
+  }
+
+  @override
+  String browseForgotten(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Forgotten $count times',
+      two: 'Forgotten twice',
+      one: 'Forgotten once',
+    );
+    return '$_temp0';
+  }
 }

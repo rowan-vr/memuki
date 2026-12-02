@@ -778,6 +778,34 @@ List<Widget> _indicators(BuildContext context) {
         ],
       ),
     ),
+    _Specimen(
+      name: 'Skeleton',
+      note:
+          'Pulses in place of content while it loads, built of '
+          'SkeletonBars in its shape. Still when animations are off.',
+      child: Skeleton(
+        child: Container(
+          padding: const EdgeInsets.all(Spacing.md),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.sm),
+            border: Border.all(color: c.border),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBar(width: 0.4, height: 22),
+              SizedBox(height: Spacing.sm),
+              SkeletonBar(width: 0.6),
+              SizedBox(height: Spacing.lg),
+              SkeletonBar(width: 0.25, height: 18),
+              SizedBox(height: Spacing.sm),
+              SkeletonBar(width: 0.2, height: 12),
+            ],
+          ),
+        ),
+      ),
+    ),
   ];
 }
 

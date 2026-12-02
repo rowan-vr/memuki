@@ -6,7 +6,7 @@ part of 'router.dart';
 // GoRouterGenerator
 // **************************************************************************
 
-List<RouteBase> get $appRoutes => [$shellRouteData, $browseRoute, $studyRoute];
+List<RouteBase> get $appRoutes => [$shellRouteData, $studyRoute];
 
 RouteBase get $shellRouteData => StatefulShellRouteData.$route(
   factory: $ShellRouteDataExtension._fromState,
@@ -38,6 +38,37 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
           path: '/decks',
           hasOverriddenOnExit: false,
           factory: $DecksRoute._fromState,
+        ),
+      ],
+    ),
+    StatefulShellBranchData.$branch(
+      routes: [
+        GoRouteData.$route(
+          path: '/browse',
+          hasOverriddenOnExit: false,
+          factory: $BrowseRoute._fromState,
+          routes: [
+            GoRouteData.$route(
+              path: 'notes/:id',
+              hasOverriddenOnExit: false,
+              factory: $BrowseNoteRoute._fromState,
+            ),
+            GoRouteData.$route(
+              path: 'advanced',
+              hasOverriddenOnExit: false,
+              parentNavigatorKey: AdvancedBrowseRoute.$parentNavigatorKey,
+              factory: $AdvancedBrowseRoute._fromState,
+              routes: [
+                GoRouteData.$route(
+                  path: 'notes/:id',
+                  hasOverriddenOnExit: false,
+                  parentNavigatorKey:
+                      AdvancedBrowseNoteRoute.$parentNavigatorKey,
+                  factory: $AdvancedBrowseNoteRoute._fromState,
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     ),
@@ -172,6 +203,133 @@ mixin $DecksRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/decks');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $BrowseRoute on GoRouteData {
+  static BrowseRoute _fromState(GoRouterState state) => const BrowseRoute();
+
+  @override
+  String get location => GoRouteData.$location('/browse');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $BrowseNoteRoute on GoRouteData {
+  static BrowseNoteRoute _fromState(GoRouterState state) => BrowseNoteRoute(
+    id: state.pathParameters['id']!,
+    template: state.uri.queryParameters['template'],
+    cloze:
+        _$convertMapValue('cloze', state.uri.queryParameters, int.parse) ?? 0,
+  );
+
+  BrowseNoteRoute get _self => this as BrowseNoteRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/browse/notes/${Uri.encodeComponent(_self.id)}',
+    queryParams: {
+      if (_self.template != null) 'template': _self.template,
+      if (_self.cloze != 0) 'cloze': _self.cloze.toString(),
+    },
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $AdvancedBrowseRoute on GoRouteData {
+  static AdvancedBrowseRoute _fromState(GoRouterState state) =>
+      AdvancedBrowseRoute(
+        $extra:
+            state.extra
+                as ({
+                  CardFilter? cardFilter,
+                  bool cards,
+                  Object? cursor,
+                  DeckId? deckId,
+                  NoteId? editing,
+                  NoteTypeId? noteTypeId,
+                  Set<Object> selection,
+                  TagId? tagId,
+                  String text,
+                })?,
+      );
+
+  AdvancedBrowseRoute get _self => this as AdvancedBrowseRoute;
+
+  @override
+  String get location => GoRouteData.$location('/browse/advanced');
+
+  @override
+  void go(BuildContext context) => context.go(location, extra: _self.$extra);
+
+  @override
+  Future<T?> push<T>(BuildContext context) =>
+      context.push<T>(location, extra: _self.$extra);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location, extra: _self.$extra);
+
+  @override
+  void replace(BuildContext context) =>
+      context.replace(location, extra: _self.$extra);
+}
+
+mixin $AdvancedBrowseNoteRoute on GoRouteData {
+  static AdvancedBrowseNoteRoute _fromState(GoRouterState state) =>
+      AdvancedBrowseNoteRoute(
+        id: state.pathParameters['id']!,
+        template: state.uri.queryParameters['template'],
+        cloze:
+            _$convertMapValue('cloze', state.uri.queryParameters, int.parse) ??
+            0,
+      );
+
+  AdvancedBrowseNoteRoute get _self => this as AdvancedBrowseNoteRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/browse/advanced/notes/${Uri.encodeComponent(_self.id)}',
+    queryParams: {
+      if (_self.template != null) 'template': _self.template,
+      if (_self.cloze != 0) 'cloze': _self.cloze.toString(),
+    },
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -357,61 +515,13 @@ mixin $ContentPlaygroundRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
-RouteBase get $browseRoute => GoRouteData.$route(
-  path: '/browse',
-  hasOverriddenOnExit: false,
-  factory: $BrowseRoute._fromState,
-  routes: [
-    GoRouteData.$route(
-      path: 'notes/:id',
-      hasOverriddenOnExit: false,
-      factory: $BrowseNoteRoute._fromState,
-    ),
-  ],
-);
-
-mixin $BrowseRoute on GoRouteData {
-  static BrowseRoute _fromState(GoRouterState state) => const BrowseRoute();
-
-  @override
-  String get location => GoRouteData.$location('/browse');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-mixin $BrowseNoteRoute on GoRouteData {
-  static BrowseNoteRoute _fromState(GoRouterState state) =>
-      BrowseNoteRoute(id: state.pathParameters['id']!);
-
-  BrowseNoteRoute get _self => this as BrowseNoteRoute;
-
-  @override
-  String get location =>
-      GoRouteData.$location('/browse/notes/${Uri.encodeComponent(_self.id)}');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
+T? _$convertMapValue<T>(
+  String key,
+  Map<String, String> map,
+  T? Function(String) converter,
+) {
+  final value = map[key];
+  return value == null ? null : converter(value);
 }
 
 RouteBase get $studyRoute => GoRouteData.$route(

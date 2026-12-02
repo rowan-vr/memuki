@@ -25,17 +25,29 @@ typedef BrowseQuery = ({
 
 /// A note in the browser. [sortText] is the plain text of its first field,
 /// and [previewText] that of the first non-empty field after it, whatever
-/// the note type's fields are. [deckId] is the deck of one of its cards.
-/// [fields] has the plain text of every field, only when the query is
-/// filtered by note type, so they can be shown as columns.
+/// the note type's fields are.
+/// [cards] are the template, deck, cloze number, and state of each of its
+/// cards,
+/// in no particular order. [fields] has the plain text of every field, only when
+/// the query is filtered by note type, so they can be shown as columns.
 typedef BrowsedNote = ({
   NoteId id,
   NoteTypeId noteTypeId,
   String sortText,
   String previewText,
-  DeckId? deckId,
   int cardCount,
+  List<BrowsedNoteCard> cards,
   Map<FieldDefinitionId, String> fields,
+});
+
+/// One of a [BrowsedNote]'s cards.
+typedef BrowsedNoteCard = ({
+  StudyCardTemplateId template,
+  DeckId deck,
+  int cloze,
+  StudyCardState state,
+  bool suspended,
+  DateTime? buriedUntil,
 });
 
 /// A card in the browser, with its note's [sortText] and, as for
@@ -44,6 +56,11 @@ typedef BrowsedCard = ({
   StudyCard card,
   StudyCardState state,
   DateTime? due,
+
+  /// From its scheduling state, which replays its review events: undone
+  /// reviews do not count.
+  int reviewCount,
+  int lapses,
   String sortText,
   Map<FieldDefinitionId, String> fields,
 });
@@ -75,8 +92,8 @@ class BrowseRepository {
   Stream<List<BrowsedCard>> watchCards(BrowseQuery query) =>
       watchTables(_db, _sources, () => cards(query));
 
-  // shortcut: loads every match, about 0.55 s for 30,000 notes (mostly the
-  // per-row visibility checks, then the sort and preview text); page, or
+  // shortcut: loads every match, about 0.6 s for 30,000 notes (mostly the
+  // per-row visibility checks, then the preview and card names); page, or
   // cache visibility, if the #59 baselines call for it.
   Future<List<BrowsedNote>> notes(BrowseQuery query) async {
     final (noteWhere, cardWhere, variables) = await _filters(query);
@@ -88,13 +105,16 @@ class BrowseRepository {
           'GROUP BY note_type_id) '
           'SELECT n.id, n.note_type_id, $_sortText AS sort_text, '
           '$_previewText AS preview_text, '
-          // Any live card's deck: a deck that is itself deleted has no
-          // name to show, and ordering by template here doubled the time.
-          '(SELECT c.deck_id FROM study_cards c '
-          'WHERE c.note_id = n.id AND c.deleted = 0 LIMIT 1) AS deck_id, '
-          '(SELECT count(*) FROM study_cards c WHERE c.note_id = n.id '
+          // Its cards as "template:deck:cloze:state:suspended:buried"
+          // items, the ids in hex.
+          "(SELECT group_concat(hex(c.template_id) || ':' || hex(c.deck_id) "
+          "|| ':' || c.cloze || ':' "
+          "|| coalesce(s.state, '') || ':' || c.suspended || ':' "
+          "|| coalesce(c.buried_until, '')) "
+          'FROM study_cards c LEFT JOIN scheduling_states s '
+          'ON s.study_card_id = c.id WHERE c.note_id = n.id '
           'AND EXISTS (SELECT 1 FROM visible_study_cards v WHERE v.id = c.id)'
-          ') AS card_count '
+          ') AS cards '
           'FROM notes n WHERE $noteWhere '
           '${cardWhere.isEmpty ? '' : 'AND EXISTS (SELECT 1 FROM study_cards c '
                     'WHERE c.note_id = n.id AND $cardWhere)'} '
@@ -106,27 +126,62 @@ class BrowseRepository {
     final fields = await _fields(query, noteWhere, variables);
     return [
       for (final r in rows)
-        (
-          id: noteIdConverter.fromSql(r.read('id')),
-          noteTypeId: noteTypeIdConverter.fromSql(r.read('note_type_id')),
-          sortText: r.read<String?>('sort_text') ?? '',
-          previewText: r.read<String?>('preview_text') ?? '',
-          deckId: switch (r.read<Uint8List?>('deck_id')) {
-            final id? => deckIdConverter.fromSql(id),
-            null => null,
-          },
-          cardCount: r.read<int>('card_count'),
-          fields: fields[noteIdConverter.fromSql(r.read('id'))] ?? const {},
-        ),
+        if (_cards(r.read<String?>('cards')) case final cards)
+          (
+            id: noteIdConverter.fromSql(r.read('id')),
+            noteTypeId: noteTypeIdConverter.fromSql(r.read('note_type_id')),
+            sortText: r.read<String?>('sort_text') ?? '',
+            previewText: r.read<String?>('preview_text') ?? '',
+            cardCount: cards.length,
+            cards: cards,
+            fields: fields[noteIdConverter.fromSql(r.read('id'))] ?? const {},
+          ),
     ];
   }
+
+  /// Template and deck ids by their hex: a collection has few, and each
+  /// appears on many notes.
+  final _templateIds = <String, StudyCardTemplateId>{};
+  final _deckIds = <String, DeckId>{};
+
+  static Uint8List _bytes(String hex) => Uint8List.fromList([
+    for (var i = 0; i < hex.length; i += 2)
+      int.parse(hex.substring(i, i + 2), radix: 16),
+  ]);
+
+  List<BrowsedNoteCard> _cards(String? items) => [
+    if (items != null)
+      for (final item in items.split(','))
+        if (item.split(':') case [
+          final template,
+          final deck,
+          final cloze,
+          final state,
+          final suspended,
+          final buried,
+        ])
+          (
+            template: _templateIds[template] ??= studyCardTemplateIdConverter
+                .fromSql(_bytes(template)),
+            deck: _deckIds[deck] ??= deckIdConverter.fromSql(_bytes(deck)),
+            cloze: int.parse(cloze),
+            state: state.isEmpty
+                ? StudyCardState.newCard
+                : StudyCardState.values.byName(state),
+            suspended: suspended == '1',
+            buriedUntil: buried.isEmpty
+                ? null
+                : const UtcMillisConverter().fromSql(int.parse(buried)),
+          ),
+  ];
 
   Future<List<BrowsedCard>> cards(BrowseQuery query) async {
     final (noteWhere, cardWhere, variables) = await _filters(query);
     final rows = await _db
         .customSelect(
           'SELECT c.note_id, c.template_id, c.deck_id, c.cloze, c.suspended, '
-          'c.buried_until, s.state, s.due, $_sortText AS sort_text '
+          'c.buried_until, s.state, s.due, s.review_count, s.lapses, '
+          '$_sortText AS sort_text '
           'FROM study_cards c JOIN notes n ON n.id = c.note_id '
           'JOIN study_card_templates t ON t.id = c.template_id '
           'LEFT JOIN scheduling_states s ON s.study_card_id = c.id '
@@ -159,6 +214,8 @@ class BrowseRepository {
             null => StudyCardState.newCard,
           },
           due: time(r, 'due'),
+          reviewCount: r.read<int?>('review_count') ?? 0,
+          lapses: r.read<int?>('lapses') ?? 0,
           sortText: r.read<String?>('sort_text') ?? '',
           fields:
               fields[noteIdConverter.fromSql(r.read('note_id'))] ?? const {},

@@ -45,6 +45,14 @@ void main() {
       final notes = await browse.notes(query());
       expect(notes.map((n) => n.sortText), ['犬', '猫']);
       expect(notes.first.cardCount, 1);
+      expect(notes.first.cards.single, (
+        template: japanese.noteType.templates.single.id,
+        deck: japanese.deck.id,
+        cloze: 0,
+        state: StudyCardState.newCard,
+        suspended: false,
+        buriedUntil: null,
+      ));
       expect(notes.first.noteTypeId, japanese.noteType.id);
     },
   );
@@ -162,7 +170,7 @@ void main() {
     final back = japanese.noteType.fields[1].id;
     final (note, card) = await japanese.addNote('猫');
     expect((await browse.notes(query())).single.previewText, '');
-    expect((await browse.notes(query())).single.deckId, card.deckId);
+    expect((await browse.notes(query())).single.cards.single.deck, card.deckId);
     await repos.notes.updateNote(
       note.copyWith(fields: {front: '猫', back: 'cat'}),
     );
