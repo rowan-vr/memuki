@@ -6,6 +6,8 @@ import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
 import 'package:memuki/domain/study_card.dart';
+import 'package:memuki/presentation/components/menu.dart';
+import 'package:memuki/presentation/components/navigation.dart';
 import 'package:memuki/services/providers.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
@@ -56,9 +58,12 @@ void main() {
   /// database's streams close before the test does.
   void decksTest(String description, WidgetTesterCallback body) =>
       testWidgets(description, (tester) async {
-        await body(tester);
-        await tester.pumpWidget(const SizedBox());
-        await settle(tester);
+        try {
+          await body(tester);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await settle(tester);
+        }
       });
 
   Future<void> pump(WidgetTester tester) async {
@@ -89,7 +94,10 @@ void main() {
     String action,
   ) async {
     await tap(tester, find.bySemanticsLabel('Actions for $deck'));
-    await tap(tester, find.text(action).last);
+    await tap(
+      tester,
+      find.descendant(of: find.byType(Menu), matching: find.text(action)).last,
+    );
   }
 
   Future<List<Deck>> decks(WidgetTester tester) async =>
@@ -251,5 +259,28 @@ void main() {
     await tap(tester, find.text('Delete').last);
     expect(find.text('Hangul'), findsOneWidget);
     expect(prefs.getString(activeCollectionKey), korean.id.value);
+  });
+
+  decksTest('a deck opens the browser filtered to it, and again after '
+      'clearing the filter', (tester) async {
+    await seed(tester, [deck('Vocab'), deck('Grammar')]);
+    await pump(tester);
+
+    await deckAction(tester, 'Vocab', 'Browse');
+    expect(find.bySemanticsLabel(RegExp('^Deck: Vocab')), findsOneWidget);
+    expect(find.text('All decks'), findsNothing);
+
+    await tap(tester, find.bySemanticsLabel(RegExp('^Deck: Vocab')));
+    await tap(
+      tester,
+      find.descendant(of: find.byType(Menu), matching: find.text('All decks')),
+    );
+    expect(find.bySemanticsLabel(RegExp('^Deck: All decks')), findsOneWidget);
+    await tap(
+      tester,
+      find.descendant(of: find.byType(NavRail), matching: find.text('Decks')),
+    );
+    await deckAction(tester, 'Vocab', 'Browse');
+    expect(find.bySemanticsLabel(RegExp('^Deck: Vocab')), findsOneWidget);
   });
 }

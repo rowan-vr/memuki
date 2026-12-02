@@ -847,6 +847,10 @@
   "@decksRenameTitle": {
     "description": "Decks: title of the dialog renaming a deck."
   },
+  "decksBrowse": "Browse",
+  "@decksBrowse": {
+    "description": "Decks: menu entry to open the browser filtered to a deck."
+  },
   "decksMove": "Move",
   "@decksMove": {
     "description": "Decks: menu entry to move a deck below another."

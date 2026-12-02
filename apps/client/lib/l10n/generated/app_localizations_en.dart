@@ -649,6 +649,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get decksRenameTitle => 'Rename deck';
 
   @override
+  String get decksBrowse => 'Browse';
+
+  @override
   String get decksMove => 'Move';
 
   @override

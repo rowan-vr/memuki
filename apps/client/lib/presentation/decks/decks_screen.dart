@@ -9,6 +9,7 @@ import '../../scheduler/study_queue.dart';
 import '../../services/built_in_note_types.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
+import '../browse/browse_screen.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
@@ -249,6 +250,12 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
                                 _collapsed.add(deck.id);
                               }
                             }),
+                            onBrowse: () {
+                              ref
+                                  .read(browseDeckProvider.notifier)
+                                  .set(deck.id);
+                              const BrowseRoute().go(context);
+                            },
                             onAddSubdeck: () =>
                                 _addDeck(deck.collectionId, parent: deck),
                             onRename: () => _renameDeck(deck),
@@ -392,6 +399,7 @@ class _DeckRow extends StatelessWidget {
     required this.queue,
     required this.collapsed,
     required this.onToggle,
+    required this.onBrowse,
     required this.onAddSubdeck,
     required this.onRename,
     required this.onMove,
@@ -403,6 +411,7 @@ class _DeckRow extends StatelessWidget {
   final StudyQueue? queue;
   final bool? collapsed;
   final VoidCallback onToggle;
+  final VoidCallback onBrowse;
   final VoidCallback onAddSubdeck;
   final VoidCallback onRename;
   final VoidCallback onMove;
@@ -468,6 +477,11 @@ class _DeckRow extends StatelessWidget {
           const SizedBox(width: Spacing.xs),
           Menu(
             items: [
+              MenuItem(
+                label: l10n.decksBrowse,
+                icon: MemukiIcons.search,
+                onPressed: onBrowse,
+              ),
               MenuItem(
                 label: l10n.decksAddSubdeck,
                 icon: MemukiIcons.add,

@@ -1204,6 +1204,12 @@ abstract class AppLocalizations {
   /// **'Rename deck'**
   String get decksRenameTitle;
 
+  /// Decks: menu entry to open the browser filtered to a deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get decksBrowse;
+
   /// Decks: menu entry to move a deck below another.
   ///
   /// In en, this message translates to:
