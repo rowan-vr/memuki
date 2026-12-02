@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -457,6 +458,130 @@ void main() {
       findsNothing,
     );
     expect(preferences.getString(browseLayoutKey), contains('"tags"'));
+  });
+
+  group('actions on a selection', () {
+    /// The note whose first field is [text], and its first card.
+    Future<(Note, StudyCard)> noteOf(WidgetTester tester, String text) async =>
+        (await tester.runAsync(() async {
+          final collection = (await repos.collections.collections()).single;
+          for (final note in await repos.notes.notes(collection.id)) {
+            if (note.fields.values.first == text) {
+              return (note, (await repos.cards.cardsOfNote(note.id)).first);
+            }
+          }
+          throw StateError('No note $text');
+        }))!;
+
+    Future<void> rightClick(WidgetTester tester, String text) async {
+      await tester.tap(inList(text).first, buttons: kSecondaryButton);
+      await settle(tester);
+    }
+
+    Future<void> pick(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label).last);
+      await settle(tester);
+    }
+
+    browseTest('right-click suspends a row, then offers to unsuspend', (
+      tester,
+    ) async {
+      await pump(tester);
+      await rightClick(tester, '猫');
+      expect(find.text('Unsuspend'), findsNothing);
+      await pick(tester, 'Suspend');
+
+      final (_, card) = await noteOf(tester, '猫');
+      expect(card.suspended, isTrue);
+      final (_, other) = await noteOf(tester, '犬');
+      expect(other.suspended, isFalse);
+
+      await rightClick(tester, '猫');
+      expect(find.text('Suspend'), findsNothing);
+      await pick(tester, 'Unsuspend');
+      expect((await noteOf(tester, '猫')).$2.suspended, isFalse);
+    });
+
+    browseTest('the keyboard opens the menu on the selected row', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(inList('猫'));
+      await settle(tester);
+      // The editor beside the table takes focus; the table gets it back.
+      await tester.tap(find.text('3 notes'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await settle(tester);
+      expect(find.text('Bury until tomorrow'), findsOneWidget);
+    });
+
+    browseTest('moves a card to a picked deck', (tester) async {
+      await pump(tester);
+      await rightClick(tester, '猫');
+      await pick(tester, 'Move to deck…');
+      await pick(tester, 'Grammar');
+      final (_, card) = await noteOf(tester, '猫');
+      final grammar = await tester.runAsync(
+        () async => (await repos.collections.decks(
+          (await repos.collections.collections()).single.id,
+        )).firstWhere((d) => d.name == 'Grammar'),
+      );
+      expect(card.deckId, grammar!.id);
+    });
+
+    browseTest('the summary burns every selected note and adds a new tag', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(inList('猫'));
+      await tester.tap(find.text('3 notes'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await settle(tester);
+      expect(find.text('3 notes selected'), findsOneWidget);
+
+      await pick(tester, 'Burn');
+      for (final text in ['猫', '犬', '文法']) {
+        final (_, card) = await noteOf(tester, text);
+        final state = await tester.runAsync(
+          () => repos.cards.schedulingState(card.id),
+        );
+        expect(state!.state, StudyCardState.burned);
+      }
+      expect(find.text('Burn'), findsNothing);
+      expect(find.text('Unburn'), findsOneWidget);
+
+      await pick(tester, 'Add tag…');
+      await pick(tester, 'New tag…');
+      await tester.enterText(find.byType(TextField).last, 'animals');
+      await tester.pump();
+      await pick(tester, 'Add');
+      for (final text in ['猫', '犬', '文法']) {
+        final (note, _) = await noteOf(tester, text);
+        final tags = await tester.runAsync(() => repos.notes.tagIds(note.id));
+        expect(tags, hasLength(text == '文法' ? 2 : 1));
+      }
+
+      await pick(tester, 'Remove tag…');
+      expect(find.text('godan'), findsWidgets);
+      await pick(tester, 'animals');
+      final (note, _) = await noteOf(tester, '猫');
+      expect(await tester.runAsync(() => repos.notes.tagIds(note.id)), isEmpty);
+    });
+
+    browseTest('deletes the selected notes after asking', (tester) async {
+      await pump(tester);
+      await rightClick(tester, '犬');
+      await pick(tester, 'Delete note…');
+      expect(find.text('Delete 1 note?'), findsOneWidget);
+      await pick(tester, 'Delete');
+      expect(inList('犬'), findsNothing);
+      expect(inList('猫'), findsOneWidget);
+      expect(find.byType(NoteEditorScreen), findsNothing);
+    });
   });
 
   group('Basic view', () {

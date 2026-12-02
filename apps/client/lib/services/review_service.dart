@@ -103,34 +103,56 @@ class ReviewService {
 
   /// Burns a card manually. Throws [InvalidReviewEventException] if it is
   /// burned already.
-  Future<SchedulingState> burn(StudyCardId cardId) => _db.transaction(() async {
+  Future<SchedulingState> burn(StudyCardId cardId) =>
+      _db.transaction(() => _burn(cardId, burned: false, strict: true));
+
+  /// Returns a burned card to reviews, due today. Throws
+  /// [InvalidReviewEventException] if it is not burned.
+  Future<SchedulingState> unburn(StudyCardId cardId) =>
+      _db.transaction(() => _burn(cardId, burned: true, strict: true));
+
+  /// Burns cards manually in one transaction, skipping those burned
+  /// already.
+  Future<void> burnAll(Iterable<StudyCardId> cardIds) =>
+      _db.transaction(() async {
+        for (final id in cardIds) {
+          await _burn(id, burned: false, strict: false);
+        }
+      });
+
+  /// Returns burned cards to reviews in one transaction, skipping those not
+  /// burned.
+  Future<void> unburnAll(Iterable<StudyCardId> cardIds) =>
+      _db.transaction(() async {
+        for (final id in cardIds) {
+          await _burn(id, burned: true, strict: false);
+        }
+      });
+
+  /// Burns the card, or unburns it when it is [burned]. A card in the other
+  /// state throws when [strict], and is left as it is otherwise.
+  Future<SchedulingState> _burn(
+    StudyCardId cardId, {
+    required bool burned,
+    required bool strict,
+  }) async {
     final target = await _target(cardId);
-    if (target.before.state == StudyCardState.burned) {
-      throw InvalidReviewEventException('Card $cardId is burned already');
+    if ((target.before.state == StudyCardState.burned) != burned) {
+      if (!strict) return target.before;
+      throw InvalidReviewEventException(
+        'Card $cardId is ${burned ? 'not burned' : 'burned already'}',
+      );
     }
-    final event = _event(target, ReviewEventKind.burn);
+    final event = _event(
+      target,
+      burned ? ReviewEventKind.unburn : ReviewEventKind.burn,
+    );
     return _record(
       target,
       event,
       _engine.apply(target.before, event, target.settings),
     );
-  });
-
-  /// Returns a burned card to reviews, due today. Throws
-  /// [InvalidReviewEventException] if it is not burned.
-  Future<SchedulingState> unburn(StudyCardId cardId) =>
-      _db.transaction(() async {
-        final target = await _target(cardId);
-        if (target.before.state != StudyCardState.burned) {
-          throw InvalidReviewEventException('Card $cardId is not burned');
-        }
-        final event = _event(target, ReviewEventKind.unburn);
-        return _record(
-          target,
-          event,
-          _engine.apply(target.before, event, target.settings),
-        );
-      });
+  }
 
   /// Undoes the card's latest review, burn, or unburn that is in effect.
   /// Throws [InvalidReviewEventException] if there is none.

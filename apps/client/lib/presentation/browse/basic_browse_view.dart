@@ -41,6 +41,7 @@ class BasicBrowseView extends StatelessWidget {
     required this.cursor,
     required this.cursorKey,
     required this.onTap,
+    required this.onContextMenu,
     this.empty,
   });
 
@@ -58,6 +59,9 @@ class BasicBrowseView extends StatelessWidget {
   final int cursor;
   final GlobalKey cursorKey;
   final ValueChanged<int> onTap;
+
+  /// Called with an entry and where, globally, it was right-clicked.
+  final void Function(int index, Offset position) onContextMenu;
 
   /// Shown in place of the entries when there are none.
   final Widget? empty;
@@ -128,10 +132,21 @@ class BasicBrowseView extends StatelessWidget {
           ),
   );
 
-  Widget _item(BuildContext context, int i, {required bool grid}) {
+  Widget _item(BuildContext context, int i, {required bool grid}) =>
+      GestureDetector(
+        key: i == cursor
+            ? cursorKey
+            : ValueKey(switch (rows[i]) {
+                final BrowsedCard c => c.card.id,
+                final r => (r as BrowsedNote).id,
+              }),
+        onSecondaryTapUp: (details) => onContextMenu(i, details.globalPosition),
+        child: _entry(i, grid: grid),
+      );
+
+  Widget _entry(int i, {required bool grid}) {
     if (rows[i] case final BrowsedCard card) {
       return _CardTile(
-        key: i == cursor ? cursorKey : ValueKey(card.card.id),
         card: card,
         cells: cells,
         // Reloaded rows refetch what tiles show, so edits appear.
@@ -142,9 +157,7 @@ class BasicBrowseView extends StatelessWidget {
       );
     }
     final note = rows[i] as BrowsedNote;
-    final key = i == cursor ? cursorKey : ValueKey(note.id);
     return _Note(
-      key: key,
       grid: grid,
       note: note,
       noteType: cells.text(note, BrowseColumn.noteType),
@@ -179,7 +192,6 @@ Color _secondary(MemukiColors colors) =>
 /// otherwise an entry of the phone list, with it at the end.
 class _Note extends StatelessWidget {
   const _Note({
-    super.key,
     required this.grid,
     required this.note,
     required this.noteType,
@@ -596,7 +608,6 @@ const _recallFrom = 5;
 /// its state, when it comes back, and its review record.
 class _CardTile extends ConsumerWidget {
   const _CardTile({
-    super.key,
     required this.card,
     required this.cells,
     required this.generation,

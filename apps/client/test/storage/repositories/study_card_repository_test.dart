@@ -53,6 +53,33 @@ void main() {
     );
   });
 
+  test('moves several cards, or none if one is missing', () async {
+    final other = await japanese.addDeck('Other');
+    final (_, cat) = await japanese.addNote('猫');
+    final (_, dog) = await japanese.addNote('犬');
+    final (_, gone) = await japanese.addNote('鳥');
+    await repos.cards.deleteCard(gone.id);
+    await expectLater(
+      repos.cards.moveCards([cat.id, gone.id], other.id),
+      throwsA(isA<EntityNotFoundException>()),
+    );
+    expect((await repos.cards.card(cat.id))!.deckId, japanese.deck.id);
+
+    await repos.cards.moveCards([cat.id, dog.id], other.id);
+    expect((await repos.cards.card(cat.id))!.deckId, other.id);
+    expect((await repos.cards.card(dog.id))!.deckId, other.id);
+  });
+
+  test('cardIdsOfNotes lists the cards of the notes', () async {
+    final (cat, catCard) = await japanese.addNote('猫');
+    final (dog, dogCard) = await japanese.addNote('犬');
+    await japanese.addNote('鳥');
+    expect(
+      await repos.cards.cardIdsOfNotes([cat.id, dog.id]),
+      unorderedEquals([catCard.id, dogCard.id]),
+    );
+  });
+
   test('cardsInDeck can include subdecks', () async {
     final child = await japanese.addDeck('Child', parentId: japanese.deck.id);
     final (_, top) = await japanese.addNote('top');

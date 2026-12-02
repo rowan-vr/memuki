@@ -288,6 +288,26 @@ void main() {
         expect(await repos.reviews.history(card.id), hasLength(1));
       },
     );
+
+    test('burns and unburns several, skipping those already so', () async {
+      final (_, burned) = await japanese.addNote('猫');
+      final (_, fresh) = await japanese.addNote('犬');
+      await service.burn(burned.id);
+
+      await service.burnAll([burned.id, fresh.id]);
+      expect(await repos.reviews.history(burned.id), hasLength(1));
+      expect(
+        (await repos.cards.schedulingState(fresh.id))!.state,
+        StudyCardState.burned,
+      );
+
+      await service.unburnAll([burned.id, fresh.id]);
+      for (final id in [burned.id, fresh.id]) {
+        final history = await repos.reviews.history(id);
+        expect(history.last.kind, ReviewEventKind.unburn);
+        expect(history, hasLength(2));
+      }
+    });
   });
 
   group('undo', () {

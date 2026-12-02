@@ -11,6 +11,72 @@ import 'panel.dart';
 import 'pressable.dart';
 import 'segmented_choice.dart';
 
+/// Opens a menu of [items] at [position], in global coordinates, as a
+/// right-click does. It opens towards the room there is, and closes as a
+/// [Menu] does.
+void showMenuAt(BuildContext context, Offset position, List<MenuItem> items) {
+  final overlay = Overlay.of(context);
+  final scope = FocusScopeNode(debugLabel: 'Context menu');
+  late final OverlayEntry entry;
+  void close() {
+    if (!entry.mounted) return;
+    scope.unfocus();
+    entry.remove();
+    entry.dispose();
+    scope.dispose();
+  }
+
+  final box = overlay.context.findRenderObject()! as RenderBox;
+  entry = OverlayEntry(
+    // The overlay sits above any text style, so it gets one: without it
+    // text falls back to the yellow-underlined debug style.
+    builder: (context) => DefaultTextStyle(
+      style: context.type.body.copyWith(color: context.colors.text),
+      child: CustomSingleChildLayout(
+        delegate: _AtPoint(box.globalToLocal(position)),
+        child: _MenuPanel(
+          items: items,
+          scope: scope,
+          onClose: close,
+          maxWidth: _MenuState._maxWidth,
+          // Room for every action rather than a scroll, within the window.
+          maxHeight: box.size.height - 2 * Spacing.sm,
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+/// Places a menu with its corner at [point], flipped to the other side of
+/// it where it would run off the overlay.
+class _AtPoint extends SingleChildLayoutDelegate {
+  _AtPoint(this.point);
+
+  final Offset point;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final x = point.dx + child.width > size.width
+        ? point.dx - child.width
+        : point.dx;
+    final y = point.dy + child.height > size.height
+        ? point.dy - child.height
+        : point.dy;
+    return Offset(
+      x.clamp(0, (size.width - child.width).clamp(0, size.width)),
+      y.clamp(0, (size.height - child.height).clamp(0, size.height)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_AtPoint old) => old.point != point;
+}
+
 /// An entry of a [Menu]. Disabled when [onPressed] is null.
 @immutable
 class MenuItem {
@@ -20,7 +86,29 @@ class MenuItem {
     this.icon,
     this.description,
     this.selected = false,
-  });
+    this.destructive = false,
+  }) : _kind = _MenuItemKind.entry;
+
+  /// A thin line between groups of entries.
+  const MenuItem.separator()
+    : label = '',
+      onPressed = null,
+      icon = null,
+      description = null,
+      selected = false,
+      destructive = false,
+      _kind = _MenuItemKind.separator;
+
+  /// A caption over the entries, such as what they act on.
+  const MenuItem.heading(this.label)
+    : onPressed = null,
+      icon = null,
+      description = null,
+      selected = false,
+      destructive = false,
+      _kind = _MenuItemKind.heading;
+
+  final _MenuItemKind _kind;
 
   final String label;
   final VoidCallback? onPressed;
@@ -31,7 +119,12 @@ class MenuItem {
 
   /// Marked with a check, for the current choice of a [MenuChip].
   final bool selected;
+
+  /// In the danger colour, for an entry that deletes something.
+  final bool destructive;
 }
+
+enum _MenuItemKind { entry, separator, heading }
 
 /// A menu of [items] that opens under the control [builder] draws, when the
 /// control calls the toggle it is given. It closes when an item is picked,
@@ -101,39 +194,72 @@ class _MenuState extends State<Menu> {
       targetAnchor: _alignEnd ? Alignment.bottomRight : Alignment.bottomLeft,
       followerAnchor: _alignEnd ? Alignment.topRight : Alignment.topLeft,
       offset: const Offset(0, Spacing.xs),
-      child: TapRegion(
-        onTapOutside: (_) => _hide(),
-        child: CallbackShortcuts(
-          bindings: {const SingleActivator(LogicalKeyboardKey.escape): _hide},
-          child: FocusScope(
-            node: _scope,
-            autofocus: true,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: 160,
-                maxWidth: _maxWidth,
-                maxHeight: 360,
-              ),
-              child: Panel(
-                padding: const EdgeInsets.all(Spacing.xs),
-                child: SingleChildScrollView(
-                  child: IntrinsicWidth(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final item in widget.items)
-                          _Item(
-                            item: item,
-                            onPressed: item.onPressed == null
-                                ? null
-                                : () {
-                                    _hide();
-                                    item.onPressed!();
-                                  },
-                          ),
-                      ],
-                    ),
-                  ),
+      child: _MenuPanel(
+        items: widget.items,
+        scope: _scope,
+        onClose: _hide,
+        maxWidth: _maxWidth,
+      ),
+    ),
+  );
+}
+
+/// A menu's list of [items], closed with [onClose] when one is picked, on a
+/// tap outside it, and with Escape.
+class _MenuPanel extends StatelessWidget {
+  const _MenuPanel({
+    required this.items,
+    required this.scope,
+    required this.onClose,
+    required this.maxWidth,
+    this.maxHeight = 360,
+  });
+
+  final List<MenuItem> items;
+
+  /// Unfocused before the menu hides: a focused node that just leaves the
+  /// tree never tells its ancestors.
+  final FocusScopeNode scope;
+  final VoidCallback onClose;
+  final double maxWidth;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) => TapRegion(
+    onTapOutside: (_) => onClose(),
+    child: CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+      child: FocusScope(
+        node: scope,
+        autofocus: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 160,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          ),
+          child: Panel(
+            padding: const EdgeInsets.all(Spacing.xs),
+            child: SingleChildScrollView(
+              child: IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final item in items)
+                      switch (item._kind) {
+                        _MenuItemKind.separator => const MenuSeparator(),
+                        _MenuItemKind.heading => MenuHeading(item.label),
+                        _MenuItemKind.entry => MenuEntry(
+                          item: item,
+                          onPressed: item.onPressed == null
+                              ? null
+                              : () {
+                                  onClose();
+                                  item.onPressed!();
+                                },
+                        ),
+                      },
+                  ],
                 ),
               ),
             ),
@@ -144,8 +270,42 @@ class _MenuState extends State<Menu> {
   );
 }
 
-class _Item extends StatelessWidget {
-  const _Item({required this.item, required this.onPressed});
+/// A thin line between groups of a menu's entries.
+class MenuSeparator extends StatelessWidget {
+  const MenuSeparator({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Spacing.xs),
+    child: SizedBox(height: 1, child: ColoredBox(color: context.colors.border)),
+  );
+}
+
+/// A muted caption over a group of a menu's entries.
+class MenuHeading extends StatelessWidget {
+  const MenuHeading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Spacing.sm,
+      Spacing.xs,
+      Spacing.sm,
+      Spacing.xs,
+    ),
+    child: Text(
+      label,
+      style: context.type.caption.copyWith(color: context.colors.textMuted),
+    ),
+  );
+}
+
+/// One entry of a menu, or of a list of actions styled as one: its icon,
+/// label, and description, tinted on hover and ringed on keyboard focus.
+class MenuEntry extends StatelessWidget {
+  const MenuEntry({super.key, required this.item, required this.onPressed});
 
   final MenuItem item;
   final VoidCallback? onPressed;
@@ -174,10 +334,18 @@ class _Item extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (item.icon case final icon?) ...[
-              Icon(
-                icon,
-                size: 18,
-                color: enabled ? colors.textMuted : colors.textFaint,
+              Padding(
+                // Centred on the label's first line.
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: !enabled
+                      ? colors.textFaint
+                      : item.destructive
+                      ? colors.danger
+                      : colors.textMuted,
+                ),
               ),
               const SizedBox(width: Spacing.sm),
             ],
@@ -188,7 +356,11 @@ class _Item extends StatelessWidget {
                   Text(
                     item.label,
                     style: type.label.copyWith(
-                      color: enabled ? colors.text : colors.textFaint,
+                      color: !enabled
+                          ? colors.textFaint
+                          : item.destructive
+                          ? colors.danger
+                          : colors.text,
                     ),
                   ),
                   if (item.description case final description?)

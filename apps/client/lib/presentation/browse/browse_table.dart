@@ -257,6 +257,7 @@ class BrowseTable extends StatelessWidget {
     required this.cursor,
     required this.cursorKey,
     required this.onTap,
+    required this.onContextMenu,
     required this.onSort,
     required this.onResize,
     required this.onResized,
@@ -280,6 +281,9 @@ class BrowseTable extends StatelessWidget {
   final int cursor;
   final GlobalKey cursorKey;
   final ValueChanged<int> onTap;
+
+  /// Called with a row and where, globally, it was right-clicked.
+  final void Function(int index, Offset position) onContextMenu;
   final ValueChanged<TableColumn> onSort;
 
   /// Called with the width a column is dragged to.
@@ -440,12 +444,15 @@ class BrowseTable extends StatelessWidget {
       ),
     );
 
-    Widget row(int i, {Key? key}) => _Row(
+    Widget row(int i, {Key? key}) => GestureDetector(
       key: key,
-      odd: i.isOdd,
-      selected: isSelected(i),
-      onTap: () => onTap(i),
-      children: layout((c) => _Cell(row: rows[i], column: c, cells: cells)),
+      onSecondaryTapUp: (details) => onContextMenu(i, details.globalPosition),
+      child: _Row(
+        odd: i.isOdd,
+        selected: isSelected(i),
+        onTap: () => onTap(i),
+        children: layout((c) => _Cell(row: rows[i], column: c, cells: cells)),
+      ),
     );
 
     return Column(
@@ -579,7 +586,6 @@ class BrowseColumnsMenu extends StatelessWidget {
 /// block, with the accent bar along it as well as the tint.
 class _Row extends StatelessWidget {
   const _Row({
-    super.key,
     required this.selected,
     required this.onTap,
     required this.children,

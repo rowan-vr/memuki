@@ -159,11 +159,17 @@ class NoteRepository {
 
   /// Deletes a note. Its cards are hidden with it; their review history is
   /// kept.
-  Future<void> deleteNote(NoteId id) => _changes.write((hlc) async {
-    if (await _noteRow(id) == null) throw _notFound(id);
-    await (_db.update(_db.notes)..where((n) => n.id.equalsValue(id))).write(
-      NotesCompanion(deleted: const Value(true), hlc: Value(hlc)),
-    );
+  Future<void> deleteNote(NoteId id) => deleteNotes([id]);
+
+  /// Deletes notes as [deleteNote] does. Throws if any of them does not
+  /// exist, deleting none.
+  Future<void> deleteNotes(Iterable<NoteId> ids) => _changes.write((hlc) async {
+    for (final id in ids) {
+      if (await _noteRow(id) == null) throw _notFound(id);
+      await (_db.update(_db.notes)..where((n) => n.id.equalsValue(id))).write(
+        NotesCompanion(deleted: const Value(true), hlc: Value(hlc)),
+      );
+    }
   });
 
   // Tags
@@ -175,50 +181,86 @@ class NoteRepository {
     return {for (final r in rows) r.tagId};
   }
 
+  /// The tags of each of [noteIds] that has any.
+  Future<Map<NoteId, Set<TagId>>> tagsOfNotes(Iterable<NoteId> noteIds) async {
+    final rows = await (_db.select(
+      _db.visibleNoteTags,
+    )..where((t) => t.noteId.isInValues(noteIds))).get();
+    final tags = <NoteId, Set<TagId>>{};
+    for (final r in rows) {
+      (tags[r.noteId] ??= {}).add(r.tagId);
+    }
+    return tags;
+  }
+
   /// Attaches a tag of the note's collection. Does nothing if it is
   /// attached already.
-  Future<void> addTag(NoteId noteId, TagId tagId) => _changes.write((
-    hlc,
-  ) async {
-    final note = await _noteRow(noteId);
-    if (note == null) throw _notFound(noteId);
-    final tag =
-        await (_db.select(_db.tags)
-              ..where((t) => t.id.equalsValue(tagId) & _db.isVisibleTag(t.id)))
-            .getSingleOrNull();
-    if (tag == null) throw EntityNotFoundException('Tag $tagId does not exist');
-    if (tag.collectionId != note.collectionId) {
-      throw CrossCollectionException(
-        'Tag $tagId is in another collection than note $noteId',
-      );
-    }
-    if ((await tagIds(noteId)).contains(tagId)) return;
-    // Re-adding a removed tag revives its tombstone.
-    await _db
-        .into(_db.noteTags)
-        .insertOnConflictUpdate(
-          NoteTagsCompanion.insert(
-            collectionId: note.collectionId,
-            noteId: noteId,
-            tagId: tagId,
-            hlc: hlc,
-            deleted: const Value(false),
-          ),
-        );
-  });
+  Future<void> addTag(NoteId noteId, TagId tagId) =>
+      addTagToNotes([noteId], tagId);
 
-  Future<void> removeTag(NoteId noteId, TagId tagId) => _changes.write(
-    (hlc) =>
-        (_db.update(_db.noteTags)..where(
-              (t) =>
-                  t.noteId.equalsValue(noteId) &
-                  t.tagId.equalsValue(tagId) &
-                  t.deleted.equals(false),
-            ))
-            .write(
-              NoteTagsCompanion(deleted: const Value(true), hlc: Value(hlc)),
-            ),
-  );
+  /// Attaches a tag to notes of its collection, as [addTag] does. Throws if
+  /// any of them does not exist or is in another collection, changing none.
+  Future<void> addTagToNotes(Iterable<NoteId> noteIds, TagId tagId) =>
+      _changes.write((hlc) async {
+        final tag =
+            await (_db.select(_db.tags)..where(
+                  (t) => t.id.equalsValue(tagId) & _db.isVisibleTag(t.id),
+                ))
+                .getSingleOrNull();
+        if (tag == null) {
+          throw EntityNotFoundException('Tag $tagId does not exist');
+        }
+        final tagged =
+            await (_db.select(_db.visibleNoteTags)..where(
+                  (t) =>
+                      t.tagId.equalsValue(tagId) & t.noteId.isInValues(noteIds),
+                ))
+                .map((r) => r.noteId)
+                .get();
+        for (final noteId in noteIds) {
+          final note = await _noteRow(noteId);
+          if (note == null) throw _notFound(noteId);
+          if (tag.collectionId != note.collectionId) {
+            throw CrossCollectionException(
+              'Tag $tagId is in another collection than note $noteId',
+            );
+          }
+          if (tagged.contains(noteId)) continue;
+          // Re-adding a removed tag revives its tombstone.
+          await _db
+              .into(_db.noteTags)
+              .insertOnConflictUpdate(
+                NoteTagsCompanion.insert(
+                  collectionId: note.collectionId,
+                  noteId: noteId,
+                  tagId: tagId,
+                  hlc: hlc,
+                  deleted: const Value(false),
+                ),
+              );
+        }
+      });
+
+  Future<void> removeTag(NoteId noteId, TagId tagId) =>
+      removeTagFromNotes([noteId], tagId);
+
+  /// Removes a tag from those of [noteIds] that have it.
+  Future<void> removeTagFromNotes(Iterable<NoteId> noteIds, TagId tagId) =>
+      _changes.write(
+        (hlc) =>
+            (_db.update(_db.noteTags)..where(
+                  (t) =>
+                      t.noteId.isInValues(noteIds) &
+                      t.tagId.equalsValue(tagId) &
+                      t.deleted.equals(false),
+                ))
+                .write(
+                  NoteTagsCompanion(
+                    deleted: const Value(true),
+                    hlc: Value(hlc),
+                  ),
+                ),
+      );
 
   Future<NoteRow?> _noteRow(NoteId id) =>
       (_db.select(_db.notes)
