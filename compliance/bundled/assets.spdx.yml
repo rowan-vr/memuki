@@ -31,6 +31,7 @@ packages:
   - SPDXID: "SPDXRef-Package-noto-sans-jp"
     name: "noto-sans-jp"
     versionInfo: "variable"
+    originator: "Organization: Adobe"
     supplier: "Organization: Google"
     downloadLocation: "https://github.com/notofonts/noto-cjk"
     filesAnalyzed: false
@@ -42,6 +43,7 @@ packages:
   - SPDXID: "SPDXRef-Package-zen-maru-gothic"
     name: "zen-maru-gothic"
     versionInfo: "bold"
+    originator: "Organization: The Zen Maru Gothic Project Authors"
     downloadLocation: "https://github.com/googlefonts/zen-marugothic"
     filesAnalyzed: false
     licenseDeclared: "OFL-1.1"
@@ -52,6 +54,7 @@ packages:
   - SPDXID: "SPDXRef-Package-material-icons"
     name: "material-icons"
     versionInfo: "flutter-3.47.8"
+    originator: "Organization: Google"
     supplier: "Organization: Google"
     downloadLocation: "https://github.com/google/material-design-icons"
     filesAnalyzed: false

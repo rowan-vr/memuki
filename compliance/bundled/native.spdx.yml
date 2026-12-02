@@ -38,6 +38,7 @@ packages:
   - SPDXID: "SPDXRef-Package-flutter-engine"
     name: "flutter-engine"
     versionInfo: "3.47.8"
+    originator: "Organization: The Flutter Authors"
     supplier: "Organization: The Flutter Authors"
     downloadLocation: "https://github.com/flutter/flutter/tree/3.47.8/engine"
     homepage: "https://flutter.dev"
@@ -51,6 +52,7 @@ packages:
   - SPDXID: "SPDXRef-Package-sqlite"
     name: "sqlite"
     versionInfo: "3.54.0"
+    originator: "Person: D. Richard Hipp"
     supplier: "Organization: SQLite Consortium"
     downloadLocation: "https://github.com/simolus3/sqlite3.dart/releases/tag/sqlite3-3.8.0"
     homepage: "https://sqlite.org"
@@ -63,6 +65,7 @@ packages:
   - SPDXID: "SPDXRef-Package-mimalloc"
     name: "mimalloc"
     versionInfo: "2.1.2"
+    originator: "Organization: Microsoft Corporation"
     supplier: "Organization: Microsoft Corporation"
     downloadLocation: "https://github.com/microsoft/mimalloc/archive/refs/tags/v2.1.2.tar.gz"
     filesAnalyzed: false
@@ -75,6 +78,7 @@ packages:
   - SPDXID: "SPDXRef-Package-libmpv-system"
     name: "libmpv"
     versionInfo: "system"
+    originator: "Organization: mpv developers"
     downloadLocation: "https://github.com/mpv-player/mpv"
     filesAnalyzed: false
     licenseDeclared: "LGPL-2.1-or-later OR GPL-2.0-or-later"
@@ -85,6 +89,7 @@ packages:
   - SPDXID: "SPDXRef-Package-gstreamer"
     name: "gstreamer"
     versionInfo: "1.x"
+    originator: "Organization: GStreamer developers"
     downloadLocation: "https://gitlab.freedesktop.org/gstreamer/gstreamer"
     filesAnalyzed: false
     licenseDeclared: "LGPL-2.1-or-later"
@@ -95,6 +100,7 @@ packages:
   - SPDXID: "SPDXRef-Package-gtk3"
     name: "gtk3"
     versionInfo: "3.x"
+    originator: "Organization: The GTK Team"
     downloadLocation: "https://gitlab.gnome.org/GNOME/gtk"
     filesAnalyzed: false
     licenseDeclared: "LGPL-2.1-or-later"

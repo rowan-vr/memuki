@@ -30,6 +30,23 @@ ort:
     skipConcluded: true
     # Build-time dependencies are not distributed, so their sources are not scanned.
     skipExcluded: true
+    # Top-level package folders that never reach a build: only lib/, the platform
+    # folders, third_party/, and declared assets are compiled or bundled. Their
+    # findings (test fixtures, example apps, the prebuilt DevTools extensions in
+    # extension/) would otherwise count as the package's licence.
+    ignorePatterns:
+      - "benchmark/**"
+      - "bin/**"
+      - "doc/**"
+      - "example/**"
+      - "extension/**"
+      - "pigeons/**"
+      - "test/**"
+      - "test_data/**"
+      - "test_fixes/**"
+      - "tool/**"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
     config:
       ScanCode:
         options:

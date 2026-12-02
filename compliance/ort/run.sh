@@ -44,13 +44,13 @@ policy=(
 ort analyze -i /project -o /out -f YAML
 result=/out/analyzer-result.yml
 
+# Later failures must not prevent the SBOMs and notices from being written.
+status=0
 if [ "${SCAN:-true}" = true ]; then
-  ort scan -i "$result" -o /out -f YAML
-  result=/out/scan-result.yml
+  ort scan -i "$result" -o /out -f YAML || status=$?
+  [ -f "$out/scan-result.yml" ] && result=/out/scan-result.yml
 fi
 
-# Advisor and evaluator failures must not prevent the SBOMs and notices from being written.
-status=0
 ort advise -i "$result" -o /out -f YAML -a OSV || status=$?
 [ -f "$out/advisor-result.yml" ] && result=/out/advisor-result.yml
 
