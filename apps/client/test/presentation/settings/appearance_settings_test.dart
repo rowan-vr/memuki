@@ -71,43 +71,55 @@ void main() {
   ) async {
     final prefs = MemoryDevicePreferences();
     await tester.pumpApp(size: const Size(1280, 1400), preferences: prefs);
-    await _openAppearance(tester);
+    try {
+      await _openAppearance(tester);
 
-    await tester.tap(find.text('Sepia'));
-    await tester.pumpAndSettle();
-    expect(_app(tester).colors.mode, ColorMode.sepia);
+      await tester.tap(find.text('Sepia'));
+      await tester.pumpAndSettle();
+      expect(_app(tester).colors.mode, ColorMode.sepia);
 
-    await tester.tap(find.bySemanticsLabel('Green'));
-    await tester.pumpAndSettle();
-    expect(
-      _app(tester).colors.accent.base,
-      MemukiColors.of(ColorMode.sepia, MemukiAccent.green).accent.base,
-    );
+      await tester.tap(find.bySemanticsLabel('Green'));
+      await tester.pumpAndSettle();
+      expect(
+        _app(tester).colors.accent.base,
+        MemukiColors.of(ColorMode.sepia, MemukiAccent.green).accent.base,
+      );
 
-    await tester.tap(find.text('Minimal'));
-    await tester.tap(find.text('Compact'));
-    await tester.pumpAndSettle();
-    expect(_app(tester).layout.cardStyle, CardStyle.minimal);
-    expect(_app(tester).layout.density, Density.compact);
+      await tester.tap(find.text('Minimal'));
+      await tester.tap(find.text('Compact'));
+      await tester.pumpAndSettle();
+      expect(_app(tester).layout.cardStyle, CardStyle.minimal);
+      expect(_app(tester).layout.density, Density.compact);
 
-    expect(
-      AppearanceSettings.read(prefs),
-      const AppearanceSettings(
-        mode: ModeChoice.sepia,
-        accent: MemukiAccent.green,
-        cardStyle: CardStyle.minimal,
-        density: Density.compact,
-      ),
-    );
+      expect(
+        AppearanceSettings.read(prefs),
+        const AppearanceSettings(
+          mode: ModeChoice.sepia,
+          accent: MemukiAccent.green,
+          cardStyle: CardStyle.minimal,
+          density: Density.compact,
+        ),
+      );
 
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(_app(tester).colors.mode, ColorMode.dark);
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(_app(tester).colors.mode, ColorMode.dark);
 
-    // Back on the settings list, the Appearance row names the mode.
-    await tester.tap(find.bySemanticsLabel('Back'));
-    await tester.pumpAndSettle();
-    expect(find.text('Dark'), findsOneWidget);
+      // Back on the settings list, the Appearance row names the mode.
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark'), findsOneWidget);
+    } finally {
+      // Settings watches the collections; unmounting fires drift's close
+      // timer before the test ends.
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    }
   });
 
   testWidgets('the app starts in the saved appearance', (tester) async {

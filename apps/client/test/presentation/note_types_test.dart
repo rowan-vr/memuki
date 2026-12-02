@@ -26,6 +26,23 @@ void main() {
     repos = Repositories(db);
   });
 
+  /// A test that ends by taking the app down and letting the database's
+  /// streams close, so a failure cannot leave the next test hanging.
+  void noteTypesTest(String description, WidgetTesterCallback body) =>
+      testWidgets(description, (tester) async {
+        try {
+          await body(tester);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          for (var i = 0; i < 5; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await tester.pump(const Duration(milliseconds: 1));
+          }
+        }
+      });
+
   Future<void> pump(WidgetTester tester, {String? at}) async {
     await tester.pumpApp(size: const Size(1280, 2400), database: db);
     if (at != null) {
@@ -112,7 +129,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('settings lead to the built-in note types, and one is made', (
+  noteTypesTest('settings lead to the built-in note types, and one is made', (
     tester,
   ) async {
     await pump(tester, at: '/settings');
@@ -157,7 +174,7 @@ void main() {
     });
   });
 
-  testWidgets('renaming a field rewrites the cards that show it', (
+  noteTypesTest('renaming a field rewrites the cards that show it', (
     tester,
   ) async {
     final noteType = await open(tester);
@@ -171,7 +188,7 @@ void main() {
     expect(saved.templates.single.fieldNames, {'Word', 'B'});
   });
 
-  testWidgets('a taken or empty field name is refused and reverts', (
+  noteTypesTest('a taken or empty field name is refused and reverts', (
     tester,
   ) async {
     await open(tester);
@@ -187,7 +204,7 @@ void main() {
     expect(find.text('A name is needed.'), findsOneWidget);
   });
 
-  testWidgets('removing a field names the cards it is taken out of', (
+  noteTypesTest('removing a field names the cards it is taken out of', (
     tester,
   ) async {
     final noteType = await open(tester);
@@ -205,7 +222,7 @@ void main() {
     expect(saved.templates.single.fieldNames, {'B'});
   });
 
-  testWidgets('a field is set up from its settings', (tester) async {
+  noteTypesTest('a field is set up from its settings', (tester) async {
     final noteType = await open(tester);
     await tap(
       tester,
@@ -249,7 +266,7 @@ void main() {
     expect(saved.fields.first.allowedMarks, isEmpty);
   });
 
-  testWidgets('fields and cards are added, and a card is edited as source', (
+  noteTypesTest('fields and cards are added, and a card is edited as source', (
     tester,
   ) async {
     final noteType = await open(tester);
@@ -310,7 +327,7 @@ void main() {
     expect(saved.templates.single.name, 'Card 2');
   });
 
-  testWidgets('the preview shows a side at a time, by field name', (
+  noteTypesTest('the preview shows a side at a time, by field name', (
     tester,
   ) async {
     await open(tester);
@@ -320,7 +337,7 @@ void main() {
     expect(find.text('B'), findsWidgets);
   });
 
-  testWidgets('the preview of a cloze template hides a deletion', (
+  noteTypesTest('the preview of a cloze template hides a deletion', (
     tester,
   ) async {
     await open(tester);
@@ -338,7 +355,7 @@ void main() {
     expect(find.textContaining('[…]', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('a note type is deleted, back to the list', (tester) async {
+  noteTypesTest('a note type is deleted, back to the list', (tester) async {
     final noteType = await open(tester);
     await tap(tester, find.bySemanticsLabel('Delete note type'));
     await tester.pumpAndSettle();
@@ -353,7 +370,7 @@ void main() {
     );
   });
 
-  testWidgets('leaving with changes asks to discard them', (tester) async {
+  noteTypesTest('leaving with changes asks to discard them', (tester) async {
     final noteType = await open(tester);
     await enter(tester, field('Words'), 'Phrases');
     await tester.pump();
@@ -377,7 +394,7 @@ void main() {
     expect(find.byType(NoteTypeEditorScreen), findsOneWidget);
   });
 
-  testWidgets('a note type name must be given and not taken', (tester) async {
+  noteTypesTest('a note type name must be given and not taken', (tester) async {
     final noteType = await open(tester);
     await tester.runAsync(
       () => repos.noteTypes.createNoteType(
@@ -402,7 +419,9 @@ void main() {
     expect(find.text('A name is needed.'), findsOneWidget);
   });
 
-  testWidgets('saving asks first when cards would be removed', (tester) async {
+  noteTypesTest('saving asks first when cards would be removed', (
+    tester,
+  ) async {
     final noteId = NoteId.generate();
     final noteType = await open(tester, withNote: noteId);
     await tap(tester, find.text('Add card'));

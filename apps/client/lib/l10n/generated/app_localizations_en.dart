@@ -1553,4 +1553,288 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get settingsPresets => 'Study presets';
+
+  @override
+  String get settingsDayStart => 'Next day starts at';
+
+  @override
+  String settingsDayStartValue(String time, String collection) {
+    return '$time in “$collection”';
+  }
+
+  @override
+  String get decksStudyOptions => 'Study options';
+
+  @override
+  String deckOptionsTitle(String name) {
+    return 'Study options: $name';
+  }
+
+  @override
+  String get deckOptionsPreset => 'Preset';
+
+  @override
+  String get deckOptionsInherit => 'Same as parent';
+
+  @override
+  String deckOptionsInherited(String name) {
+    return 'Same as parent ($name)';
+  }
+
+  @override
+  String get presetsIntro =>
+      'Decks share their scheduling settings through presets. A deck uses its parent\'s preset unless it picks its own; top-level decks fall back to the default.';
+
+  @override
+  String get presetsNew => 'New preset';
+
+  @override
+  String get presetName => 'Name';
+
+  @override
+  String get presetDefault => 'Default';
+
+  @override
+  String presetDeckCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Picked by $count decks',
+      one: 'Picked by 1 deck',
+      zero: 'Not picked by any deck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presetRename => 'Rename preset';
+
+  @override
+  String get presetDelete => 'Delete preset';
+
+  @override
+  String presetActions(String name) {
+    return 'Actions for “$name”';
+  }
+
+  @override
+  String presetDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get presetDeleteBody =>
+      'Decks that picked it will use their parent\'s preset instead. Past reviews keep the settings they were made with.';
+
+  @override
+  String get presetDiscardBody => 'Your changes to this preset are not saved.';
+
+  @override
+  String presetNumberRange(int min, int max) {
+    return '$min–$max';
+  }
+
+  @override
+  String get presetStepsInvalid => 'Use steps like 10m, 1h, 2d';
+
+  @override
+  String get presetStepsEmpty => 'Add at least one step';
+
+  @override
+  String get presetDailyLimits => 'Daily limits';
+
+  @override
+  String get presetNewPerDay => 'New cards per day';
+
+  @override
+  String get presetReviewsPerDay => 'Reviews per day';
+
+  @override
+  String get presetReviewsPerDayHelp => 'Learning cards are not limited.';
+
+  @override
+  String get presetNewCards => 'New cards';
+
+  @override
+  String get presetNewMix => 'Show new cards';
+
+  @override
+  String get presetMixMixed => 'Mixed in';
+
+  @override
+  String get presetMixReviewsFirst => 'After reviews';
+
+  @override
+  String get presetMixNewFirst => 'Before reviews';
+
+  @override
+  String get presetNewOrder => 'Order';
+
+  @override
+  String get presetOrderCreated => 'Oldest first';
+
+  @override
+  String get presetOrderRandom => 'Random';
+
+  @override
+  String get presetBurying => 'Burying siblings';
+
+  @override
+  String get presetBuryingHelp =>
+      'Studying a card can hide its note\'s other cards, so you don\'t see the same note twice in a row.';
+
+  @override
+  String get presetBuryAfterStudy =>
+      'After a new or review card, hide until tomorrow';
+
+  @override
+  String get presetBuryNew => 'New siblings';
+
+  @override
+  String get presetBuryReview => 'Review siblings';
+
+  @override
+  String get presetBuryLearning => 'After a learning card, hide siblings';
+
+  @override
+  String get presetBuryLearningDay => 'Until tomorrow';
+
+  @override
+  String get presetBuryLearningSession => 'For this session';
+
+  @override
+  String get presetBuryLearningNever => 'Don\'t hide';
+
+  @override
+  String get presetBurnLeech => 'Burning and leeches';
+
+  @override
+  String get presetBurn => 'Burning';
+
+  @override
+  String get presetBurnEnabled => 'Burn well-known cards';
+
+  @override
+  String get presetBurnDays => 'Burn at an interval of (days)';
+
+  @override
+  String get presetBurnHelp =>
+      'Burned cards leave daily study; review them from the deck menu.';
+
+  @override
+  String get presetLeech => 'Leeches';
+
+  @override
+  String get presetLeechEnabled => 'Mark cards forgotten often';
+
+  @override
+  String get presetLeechLapses => 'Leech after lapses';
+
+  @override
+  String get presetSteps => 'Learning steps';
+
+  @override
+  String get presetLearningSteps => 'New cards';
+
+  @override
+  String get presetRelearningSteps => 'Forgotten cards';
+
+  @override
+  String get presetStepsLabel => 'Steps';
+
+  @override
+  String get presetStepsHelp =>
+      'Separate steps with spaces: m for minutes, h for hours, d for days. Steps of a day or more are whole days. Forgotten cards may have no steps.';
+
+  @override
+  String get presetIntervals => 'Intervals';
+
+  @override
+  String get presetGraduatingInterval => 'Graduating interval (days)';
+
+  @override
+  String get presetEasyInterval => 'Easy interval (days)';
+
+  @override
+  String get presetMinimumInterval => 'Minimum interval after a lapse (days)';
+
+  @override
+  String get presetLapseInterval => 'Interval kept after a lapse (%)';
+
+  @override
+  String get presetLapseIntervalHelp => '0 starts over from the minimum.';
+
+  @override
+  String get presetMaximumInterval => 'Maximum interval (days)';
+
+  @override
+  String get presetFuzz => 'Spread';
+
+  @override
+  String get presetFuzzEnabled => 'Vary intervals slightly';
+
+  @override
+  String get presetEase => 'Ease';
+
+  @override
+  String get presetStartingEase => 'Starting ease (%)';
+
+  @override
+  String get presetMinimumEase => 'Minimum ease (%)';
+
+  @override
+  String get presetAgainPenalty => 'Again lowers ease by';
+
+  @override
+  String get presetHardPenalty => 'Hard lowers ease by';
+
+  @override
+  String get presetGoodRecovery => 'Good raises low ease by';
+
+  @override
+  String get presetEasyBonus => 'Easy raises ease by';
+
+  @override
+  String get presetHardMultiplier => 'Hard interval (%)';
+
+  @override
+  String get presetEasyMultiplier => 'Easy bonus (%)';
+
+  @override
+  String presetUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count decks use this preset, and changes apply to all of them.',
+      one: '1 deck uses this preset.',
+      zero: 'No decks use this preset.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presetDefaultNote =>
+      'It\'s the default for top-level decks without their own.';
+
+  @override
+  String get presetUnsaved => 'Unsaved changes';
+
+  @override
+  String get presetStudySettings => 'Study settings';
+
+  @override
+  String get presetShowAdvancedToggle => 'Show advanced';
+
+  @override
+  String get presetHiddenErrors =>
+      'Some advanced settings need fixing before you can save.';
+
+  @override
+  String get presetShowAdvanced => 'Show';
+
+  @override
+  String get presetSections => 'Sections';
 }

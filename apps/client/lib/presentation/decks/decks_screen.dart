@@ -50,6 +50,9 @@ final deckQueuesProvider = StreamProvider.autoDispose
           db.studyCards,
           db.schedulingStates,
           db.reviewEvents,
+          // Limits; a deck's choice of preset comes through decksProvider.
+          db.presets,
+          db.presetVersions,
         ]),
       )) {
         yield await queues();
@@ -505,6 +508,12 @@ class _DeckRow extends StatelessWidget {
                 label: l10n.decksBrowse,
                 icon: MemukiIcons.search,
                 onPressed: onBrowse,
+              ),
+              MenuItem(
+                label: l10n.decksStudyOptions,
+                icon: MemukiIcons.settings,
+                onPressed: () =>
+                    DeckOptionsRoute(id: deck.id.value).go(context),
               ),
               MenuItem(
                 label: l10n.decksAddSubdeck,

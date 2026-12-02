@@ -15,6 +15,8 @@ import '../home/home_screen.dart';
 import '../note_types/note_type_editor_screen.dart';
 import '../note_types/note_types_screen.dart';
 import '../notes/note_editor_screen.dart';
+import '../presets/preset_editor_screen.dart';
+import '../presets/presets_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/app_shell.dart';
@@ -50,7 +52,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ],
     ),
     TypedStatefulShellBranch<DecksBranchData>(
-      routes: [TypedGoRoute<DecksRoute>(path: '/decks')],
+      routes: [
+        TypedGoRoute<DecksRoute>(
+          path: '/decks',
+          routes: [TypedGoRoute<DeckOptionsRoute>(path: ':id/options')],
+        ),
+      ],
     ),
     TypedStatefulShellBranch<BrowseBranchData>(
       routes: [
@@ -77,6 +84,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             TypedGoRoute<NoteTypesRoute>(
               path: 'note-types',
               routes: [TypedGoRoute<NoteTypeRoute>(path: ':id')],
+            ),
+            TypedGoRoute<PresetsRoute>(
+              path: 'presets',
+              routes: [TypedGoRoute<PresetRoute>(path: ':id')],
             ),
           ],
         ),
@@ -270,6 +281,38 @@ class NoteTypeRoute extends GoRouteData with $NoteTypeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       NoteTypeEditorScreen(id: NoteTypeId.parse(id));
+}
+
+/// The study presets of the active collection.
+class PresetsRoute extends GoRouteData with $PresetsRoute {
+  const PresetsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const PresetsScreen();
+}
+
+/// One study preset's settings.
+class PresetRoute extends GoRouteData with $PresetRoute {
+  const PresetRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PresetEditorScreen(id: PresetId.parse(id));
+}
+
+/// The study options of the deck with [id]: which preset it uses, and that
+/// preset's settings.
+class DeckOptionsRoute extends GoRouteData with $DeckOptionsRoute {
+  const DeckOptionsRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PresetEditorScreen(deckId: DeckId.parse(id));
 }
 
 /// The note editor, for a new note.
