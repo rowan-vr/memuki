@@ -2265,6 +2265,528 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Review 1 burned card} other{Review {count} burned cards}}'**
   String studyReviewBurned(int count);
+
+  /// Settings: entry to the study presets, the shared scheduling settings of decks.
+  ///
+  /// In en, this message translates to:
+  /// **'Study presets'**
+  String get settingsPresets;
+
+  /// Settings: the time of day at which a new study day begins.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day starts at'**
+  String get settingsDayStart;
+
+  /// Settings: the day start of the active collection.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} in “{collection}”'**
+  String settingsDayStartValue(String time, String collection);
+
+  /// Decks: menu entry to a deck's preset and its settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Study options'**
+  String get decksStudyOptions;
+
+  /// Study options: title, with the deck's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Study options: {name}'**
+  String deckOptionsTitle(String name);
+
+  /// Study options: label of the preset the deck uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset'**
+  String get deckOptionsPreset;
+
+  /// Study options: the choice to use the parent deck's (or the default) preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as parent'**
+  String get deckOptionsInherit;
+
+  /// Study options: the inherited choice, with the preset it gives.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as parent ({name})'**
+  String deckOptionsInherited(String name);
+
+  /// Presets: explanation over the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks share their scheduling settings through presets. A deck uses its parent\'s preset unless it picks its own; top-level decks fall back to the default.'**
+  String get presetsIntro;
+
+  /// Presets: button making a preset.
+  ///
+  /// In en, this message translates to:
+  /// **'New preset'**
+  String get presetsNew;
+
+  /// Presets: label of a preset's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get presetName;
+
+  /// Presets: marks the collection's default preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get presetDefault;
+
+  /// Presets: how many decks pick the preset themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Not picked by any deck} =1{Picked by 1 deck} other{Picked by {count} decks}}'**
+  String presetDeckCount(int count);
+
+  /// Preset editor: menu entry and dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename preset'**
+  String get presetRename;
+
+  /// Preset editor: menu entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete preset'**
+  String get presetDelete;
+
+  /// Preset editor: screen-reader label of the menu button.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for “{name}”'**
+  String presetActions(String name);
+
+  /// Preset editor: title of the delete confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String presetDeleteTitle(String name);
+
+  /// Preset editor: body of the delete confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks that picked it will use their parent\'s preset instead. Past reviews keep the settings they were made with.'**
+  String get presetDeleteBody;
+
+  /// Preset editor: body of the discard confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes to this preset are not saved.'**
+  String get presetDiscardBody;
+
+  /// Preset editor: error under a number outside its range.
+  ///
+  /// In en, this message translates to:
+  /// **'{min}–{max}'**
+  String presetNumberRange(int min, int max);
+
+  /// Preset editor: error under unreadable steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Use steps like 10m, 1h, 2d'**
+  String get presetStepsInvalid;
+
+  /// Preset editor: error when there are no learning steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one step'**
+  String get presetStepsEmpty;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily limits'**
+  String get presetDailyLimits;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards per day'**
+  String get presetNewPerDay;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews per day'**
+  String get presetReviewsPerDay;
+
+  /// Preset editor: help under the review limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning cards are not limited.'**
+  String get presetReviewsPerDayHelp;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get presetNewCards;
+
+  /// Preset editor: setting, where new cards go among reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Show new cards'**
+  String get presetNewMix;
+
+  /// Preset editor: new cards spread among reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed in'**
+  String get presetMixMixed;
+
+  /// Preset editor: new cards after reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'After reviews'**
+  String get presetMixReviewsFirst;
+
+  /// Preset editor: new cards before reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Before reviews'**
+  String get presetMixNewFirst;
+
+  /// Preset editor: setting, the order new cards are introduced in.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get presetNewOrder;
+
+  /// Preset editor: new cards in the order they were added.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get presetOrderCreated;
+
+  /// Preset editor: new cards shuffled.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get presetOrderRandom;
+
+  /// Preset editor: section about hiding a note's other cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Burying siblings'**
+  String get presetBurying;
+
+  /// Preset editor: explanation of sibling burying.
+  ///
+  /// In en, this message translates to:
+  /// **'Studying a card can hide its note\'s other cards, so you don\'t see the same note twice in a row.'**
+  String get presetBuryingHelp;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'After a new or review card, hide until tomorrow'**
+  String get presetBuryAfterStudy;
+
+  /// Preset editor: chip.
+  ///
+  /// In en, this message translates to:
+  /// **'New siblings'**
+  String get presetBuryNew;
+
+  /// Preset editor: chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Review siblings'**
+  String get presetBuryReview;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'After a learning card, hide siblings'**
+  String get presetBuryLearning;
+
+  /// Preset editor: choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Until tomorrow'**
+  String get presetBuryLearningDay;
+
+  /// Preset editor: choice.
+  ///
+  /// In en, this message translates to:
+  /// **'For this session'**
+  String get presetBuryLearningSession;
+
+  /// Preset editor: choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t hide'**
+  String get presetBuryLearningNever;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'Burning and leeches'**
+  String get presetBurnLeech;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Burning'**
+  String get presetBurn;
+
+  /// Preset editor: chip turning burning on.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn well-known cards'**
+  String get presetBurnEnabled;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn at an interval of (days)'**
+  String get presetBurnDays;
+
+  /// Preset editor: help.
+  ///
+  /// In en, this message translates to:
+  /// **'Burned cards leave daily study; review them from the deck menu.'**
+  String get presetBurnHelp;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Leeches'**
+  String get presetLeech;
+
+  /// Preset editor: chip turning leeches on.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark cards forgotten often'**
+  String get presetLeechEnabled;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Leech after lapses'**
+  String get presetLeechLapses;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning steps'**
+  String get presetSteps;
+
+  /// Preset editor: setting, steps of new cards.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get presetLearningSteps;
+
+  /// Preset editor: setting, steps after a lapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgotten cards'**
+  String get presetRelearningSteps;
+
+  /// Preset editor: label of a steps field.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get presetStepsLabel;
+
+  /// Preset editor: help for steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate steps with spaces: m for minutes, h for hours, d for days. Steps of a day or more are whole days. Forgotten cards may have no steps.'**
+  String get presetStepsHelp;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get presetIntervals;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Graduating interval (days)'**
+  String get presetGraduatingInterval;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy interval (days)'**
+  String get presetEasyInterval;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum interval after a lapse (days)'**
+  String get presetMinimumInterval;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval kept after a lapse (%)'**
+  String get presetLapseInterval;
+
+  /// Preset editor: help.
+  ///
+  /// In en, this message translates to:
+  /// **'0 starts over from the minimum.'**
+  String get presetLapseIntervalHelp;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum interval (days)'**
+  String get presetMaximumInterval;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Spread'**
+  String get presetFuzz;
+
+  /// Preset editor: chip, so cards learned together don't fall due together.
+  ///
+  /// In en, this message translates to:
+  /// **'Vary intervals slightly'**
+  String get presetFuzzEnabled;
+
+  /// Preset editor: setting for how days past due count toward the next interval.
+  ///
+  /// In en, this message translates to:
+  /// **'Late reviews'**
+  String get presetLateness;
+
+  /// Preset editor: choice. Late days lengthen the interval but are not multiplied by the ease.
+  ///
+  /// In en, this message translates to:
+  /// **'Add late days'**
+  String get presetLatenessAdded;
+
+  /// Preset editor: choice. Late days are multiplied by the ease, as in Anki.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiply (Anki)'**
+  String get presetLatenessMultiplied;
+
+  /// Preset editor: choice. Late days do not count.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get presetLatenessIgnored;
+
+  /// Preset editor: help under the late reviews setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembering a card you reviewed late lengthens its next Good or Easy interval. Adding counts the extra days once. Multiplying grows them by the ease, so a very overdue card can jump straight to burned.'**
+  String get presetLatenessHelp;
+
+  /// Preset editor: section.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease'**
+  String get presetEase;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting ease (%)'**
+  String get presetStartingEase;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum ease (%)'**
+  String get presetMinimumEase;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Again lowers ease by'**
+  String get presetAgainPenalty;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard lowers ease by'**
+  String get presetHardPenalty;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Good raises low ease by'**
+  String get presetGoodRecovery;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy raises ease by'**
+  String get presetEasyBonus;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard interval (%)'**
+  String get presetHardMultiplier;
+
+  /// Preset editor: setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy bonus (%)'**
+  String get presetEasyMultiplier;
+
+  /// Study options: how many decks a preset applies to, picked or inherited.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No decks use this preset.} =1{1 deck uses this preset.} other{{count} decks use this preset, and changes apply to all of them.}}'**
+  String presetUsers(int count);
+
+  /// Study options: added when the preset is the collection's default.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s the default for top-level decks without their own.'**
+  String get presetDefaultNote;
+
+  /// Preset editor: shown beside Save while there are unsaved changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get presetUnsaved;
+
+  /// Preset editor: heading over the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Study settings'**
+  String get presetStudySettings;
+
+  /// Preset editor: small switch beside the Study settings heading that shows advanced settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Show advanced'**
+  String get presetShowAdvancedToggle;
+
+  /// Preset editor: notice when hidden settings have errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Some advanced settings need fixing before you can save.'**
+  String get presetHiddenErrors;
+
+  /// Preset editor: button revealing advanced settings with errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get presetShowAdvanced;
+
+  /// Preset editor: screen-reader label of the section list.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get presetSections;
 }
 
 class _AppLocalizationsDelegate

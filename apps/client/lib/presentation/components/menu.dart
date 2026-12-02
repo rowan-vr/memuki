@@ -395,10 +395,14 @@ class MenuChip<T> extends StatelessWidget {
     this.placeholder,
     this.tone,
     this.height,
+    this.expand = false,
   });
 
   /// A fixed height, to match the controls beside it in a toolbar.
   final double? height;
+
+  /// Fills the available width, with the arrow at the end.
+  final bool expand;
 
   final List<Choice<T>> choices;
   final T selected;
@@ -452,17 +456,19 @@ class MenuChip<T> extends StatelessWidget {
             borderRadius: radius,
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             children: [
               Flexible(
+                fit: expand ? FlexFit.tight : FlexFit.loose,
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: context.type.label.copyWith(color: fg),
+                  style: (expand ? context.type.body : context.type.label)
+                      .copyWith(color: fg),
                 ),
               ),
               const SizedBox(width: Spacing.xs),
-              Icon(MemukiIcons.expand, size: 16, color: fg),
+              Icon(MemukiIcons.expand, size: expand ? 18 : 16, color: fg),
             ],
           ),
         ),

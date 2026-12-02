@@ -1569,5 +1569,399 @@
   "studyBurnedDoneBody": "Every burned card in this deck has been reviewed this session.",
   "@studyBurnedDoneBody": {"description": "Review screen: explains the end of a session of burned cards."},
   "studyReviewBurned": "{count, plural, =1{Review 1 burned card} other{Review {count} burned cards}}",
-  "@studyReviewBurned": {"description": "Review screen and deck menu: starts a session of the deck's burned cards.", "placeholders": {"count": {"type": "int"}}}
+  "@studyReviewBurned": {"description": "Review screen and deck menu: starts a session of the deck's burned cards.", "placeholders": {"count": {"type": "int"}}},
+  "settingsPresets": "Study presets",
+  "@settingsPresets": {
+    "description": "Settings: entry to the study presets, the shared scheduling settings of decks."
+  },
+  "settingsDayStart": "Next day starts at",
+  "@settingsDayStart": {
+    "description": "Settings: the time of day at which a new study day begins."
+  },
+  "settingsDayStartValue": "{time} in “{collection}”",
+  "@settingsDayStartValue": {
+    "description": "Settings: the day start of the active collection.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "collection": {
+        "type": "String"
+      }
+    }
+  },
+  "decksStudyOptions": "Study options",
+  "@decksStudyOptions": {
+    "description": "Decks: menu entry to a deck's preset and its settings."
+  },
+  "deckOptionsTitle": "Study options: {name}",
+  "@deckOptionsTitle": {
+    "description": "Study options: title, with the deck's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deckOptionsPreset": "Preset",
+  "@deckOptionsPreset": {
+    "description": "Study options: label of the preset the deck uses."
+  },
+  "deckOptionsInherit": "Same as parent",
+  "@deckOptionsInherit": {
+    "description": "Study options: the choice to use the parent deck's (or the default) preset."
+  },
+  "deckOptionsInherited": "Same as parent ({name})",
+  "@deckOptionsInherited": {
+    "description": "Study options: the inherited choice, with the preset it gives.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presetsIntro": "Decks share their scheduling settings through presets. A deck uses its parent's preset unless it picks its own; top-level decks fall back to the default.",
+  "@presetsIntro": {
+    "description": "Presets: explanation over the list."
+  },
+  "presetsNew": "New preset",
+  "@presetsNew": {
+    "description": "Presets: button making a preset."
+  },
+  "presetName": "Name",
+  "@presetName": {
+    "description": "Presets: label of a preset's name."
+  },
+  "presetDefault": "Default",
+  "@presetDefault": {
+    "description": "Presets: marks the collection's default preset."
+  },
+  "presetDeckCount": "{count, plural, =0{Not picked by any deck} =1{Picked by 1 deck} other{Picked by {count} decks}}",
+  "@presetDeckCount": {
+    "description": "Presets: how many decks pick the preset themselves.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "presetRename": "Rename preset",
+  "@presetRename": {
+    "description": "Preset editor: menu entry and dialog title."
+  },
+  "presetDelete": "Delete preset",
+  "@presetDelete": {
+    "description": "Preset editor: menu entry."
+  },
+  "presetActions": "Actions for “{name}”",
+  "@presetActions": {
+    "description": "Preset editor: screen-reader label of the menu button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presetDeleteTitle": "Delete “{name}”?",
+  "@presetDeleteTitle": {
+    "description": "Preset editor: title of the delete confirmation.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presetDeleteBody": "Decks that picked it will use their parent's preset instead. Past reviews keep the settings they were made with.",
+  "@presetDeleteBody": {
+    "description": "Preset editor: body of the delete confirmation."
+  },
+  "presetDiscardBody": "Your changes to this preset are not saved.",
+  "@presetDiscardBody": {
+    "description": "Preset editor: body of the discard confirmation."
+  },
+  "presetNumberRange": "{min}–{max}",
+  "@presetNumberRange": {
+    "description": "Preset editor: error under a number outside its range.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "presetStepsInvalid": "Use steps like 10m, 1h, 2d",
+  "@presetStepsInvalid": {
+    "description": "Preset editor: error under unreadable steps."
+  },
+  "presetStepsEmpty": "Add at least one step",
+  "@presetStepsEmpty": {
+    "description": "Preset editor: error when there are no learning steps."
+  },
+  "presetDailyLimits": "Daily limits",
+  "@presetDailyLimits": {
+    "description": "Preset editor: section."
+  },
+  "presetNewPerDay": "New cards per day",
+  "@presetNewPerDay": {
+    "description": "Preset editor: setting."
+  },
+  "presetReviewsPerDay": "Reviews per day",
+  "@presetReviewsPerDay": {
+    "description": "Preset editor: setting."
+  },
+  "presetReviewsPerDayHelp": "Learning cards are not limited.",
+  "@presetReviewsPerDayHelp": {
+    "description": "Preset editor: help under the review limit."
+  },
+  "presetNewCards": "New cards",
+  "@presetNewCards": {
+    "description": "Preset editor: section."
+  },
+  "presetNewMix": "Show new cards",
+  "@presetNewMix": {
+    "description": "Preset editor: setting, where new cards go among reviews."
+  },
+  "presetMixMixed": "Mixed in",
+  "@presetMixMixed": {
+    "description": "Preset editor: new cards spread among reviews."
+  },
+  "presetMixReviewsFirst": "After reviews",
+  "@presetMixReviewsFirst": {
+    "description": "Preset editor: new cards after reviews."
+  },
+  "presetMixNewFirst": "Before reviews",
+  "@presetMixNewFirst": {
+    "description": "Preset editor: new cards before reviews."
+  },
+  "presetNewOrder": "Order",
+  "@presetNewOrder": {
+    "description": "Preset editor: setting, the order new cards are introduced in."
+  },
+  "presetOrderCreated": "Oldest first",
+  "@presetOrderCreated": {
+    "description": "Preset editor: new cards in the order they were added."
+  },
+  "presetOrderRandom": "Random",
+  "@presetOrderRandom": {
+    "description": "Preset editor: new cards shuffled."
+  },
+  "presetBurying": "Burying siblings",
+  "@presetBurying": {
+    "description": "Preset editor: section about hiding a note's other cards."
+  },
+  "presetBuryingHelp": "Studying a card can hide its note's other cards, so you don't see the same note twice in a row.",
+  "@presetBuryingHelp": {
+    "description": "Preset editor: explanation of sibling burying."
+  },
+  "presetBuryAfterStudy": "After a new or review card, hide until tomorrow",
+  "@presetBuryAfterStudy": {
+    "description": "Preset editor: setting."
+  },
+  "presetBuryNew": "New siblings",
+  "@presetBuryNew": {
+    "description": "Preset editor: chip."
+  },
+  "presetBuryReview": "Review siblings",
+  "@presetBuryReview": {
+    "description": "Preset editor: chip."
+  },
+  "presetBuryLearning": "After a learning card, hide siblings",
+  "@presetBuryLearning": {
+    "description": "Preset editor: setting."
+  },
+  "presetBuryLearningDay": "Until tomorrow",
+  "@presetBuryLearningDay": {
+    "description": "Preset editor: choice."
+  },
+  "presetBuryLearningSession": "For this session",
+  "@presetBuryLearningSession": {
+    "description": "Preset editor: choice."
+  },
+  "presetBuryLearningNever": "Don't hide",
+  "@presetBuryLearningNever": {
+    "description": "Preset editor: choice."
+  },
+  "presetBurnLeech": "Burning and leeches",
+  "@presetBurnLeech": {
+    "description": "Preset editor: section."
+  },
+  "presetBurn": "Burning",
+  "@presetBurn": {
+    "description": "Preset editor: setting."
+  },
+  "presetBurnEnabled": "Burn well-known cards",
+  "@presetBurnEnabled": {
+    "description": "Preset editor: chip turning burning on."
+  },
+  "presetBurnDays": "Burn at an interval of (days)",
+  "@presetBurnDays": {
+    "description": "Preset editor: setting."
+  },
+  "presetBurnHelp": "Burned cards leave daily study; review them from the deck menu.",
+  "@presetBurnHelp": {
+    "description": "Preset editor: help."
+  },
+  "presetLeech": "Leeches",
+  "@presetLeech": {
+    "description": "Preset editor: setting."
+  },
+  "presetLeechEnabled": "Mark cards forgotten often",
+  "@presetLeechEnabled": {
+    "description": "Preset editor: chip turning leeches on."
+  },
+  "presetLeechLapses": "Leech after lapses",
+  "@presetLeechLapses": {
+    "description": "Preset editor: setting."
+  },
+  "presetSteps": "Learning steps",
+  "@presetSteps": {
+    "description": "Preset editor: section."
+  },
+  "presetLearningSteps": "New cards",
+  "@presetLearningSteps": {
+    "description": "Preset editor: setting, steps of new cards."
+  },
+  "presetRelearningSteps": "Forgotten cards",
+  "@presetRelearningSteps": {
+    "description": "Preset editor: setting, steps after a lapse."
+  },
+  "presetStepsLabel": "Steps",
+  "@presetStepsLabel": {
+    "description": "Preset editor: label of a steps field."
+  },
+  "presetStepsHelp": "Separate steps with spaces: m for minutes, h for hours, d for days. Steps of a day or more are whole days. Forgotten cards may have no steps.",
+  "@presetStepsHelp": {
+    "description": "Preset editor: help for steps."
+  },
+  "presetIntervals": "Intervals",
+  "@presetIntervals": {
+    "description": "Preset editor: section."
+  },
+  "presetGraduatingInterval": "Graduating interval (days)",
+  "@presetGraduatingInterval": {
+    "description": "Preset editor: setting."
+  },
+  "presetEasyInterval": "Easy interval (days)",
+  "@presetEasyInterval": {
+    "description": "Preset editor: setting."
+  },
+  "presetMinimumInterval": "Minimum interval after a lapse (days)",
+  "@presetMinimumInterval": {
+    "description": "Preset editor: setting."
+  },
+  "presetLapseInterval": "Interval kept after a lapse (%)",
+  "@presetLapseInterval": {
+    "description": "Preset editor: setting."
+  },
+  "presetLapseIntervalHelp": "0 starts over from the minimum.",
+  "@presetLapseIntervalHelp": {
+    "description": "Preset editor: help."
+  },
+  "presetMaximumInterval": "Maximum interval (days)",
+  "@presetMaximumInterval": {
+    "description": "Preset editor: setting."
+  },
+  "presetFuzz": "Spread",
+  "@presetFuzz": {
+    "description": "Preset editor: setting."
+  },
+  "presetFuzzEnabled": "Vary intervals slightly",
+  "@presetFuzzEnabled": {
+    "description": "Preset editor: chip, so cards learned together don't fall due together."
+  },
+  "presetLateness": "Late reviews",
+  "@presetLateness": {
+    "description": "Preset editor: setting for how days past due count toward the next interval."
+  },
+  "presetLatenessAdded": "Add late days",
+  "@presetLatenessAdded": {
+    "description": "Preset editor: choice. Late days lengthen the interval but are not multiplied by the ease."
+  },
+  "presetLatenessMultiplied": "Multiply (Anki)",
+  "@presetLatenessMultiplied": {
+    "description": "Preset editor: choice. Late days are multiplied by the ease, as in Anki."
+  },
+  "presetLatenessIgnored": "Ignore",
+  "@presetLatenessIgnored": {
+    "description": "Preset editor: choice. Late days do not count."
+  },
+  "presetLatenessHelp": "Remembering a card you reviewed late lengthens its next Good or Easy interval. Adding counts the extra days once. Multiplying grows them by the ease, so a very overdue card can jump straight to burned.",
+  "@presetLatenessHelp": {
+    "description": "Preset editor: help under the late reviews setting."
+  },
+  "presetEase": "Ease",
+  "@presetEase": {
+    "description": "Preset editor: section."
+  },
+  "presetStartingEase": "Starting ease (%)",
+  "@presetStartingEase": {
+    "description": "Preset editor: setting."
+  },
+  "presetMinimumEase": "Minimum ease (%)",
+  "@presetMinimumEase": {
+    "description": "Preset editor: setting."
+  },
+  "presetAgainPenalty": "Again lowers ease by",
+  "@presetAgainPenalty": {
+    "description": "Preset editor: setting."
+  },
+  "presetHardPenalty": "Hard lowers ease by",
+  "@presetHardPenalty": {
+    "description": "Preset editor: setting."
+  },
+  "presetGoodRecovery": "Good raises low ease by",
+  "@presetGoodRecovery": {
+    "description": "Preset editor: setting."
+  },
+  "presetEasyBonus": "Easy raises ease by",
+  "@presetEasyBonus": {
+    "description": "Preset editor: setting."
+  },
+  "presetHardMultiplier": "Hard interval (%)",
+  "@presetHardMultiplier": {
+    "description": "Preset editor: setting."
+  },
+  "presetEasyMultiplier": "Easy bonus (%)",
+  "@presetEasyMultiplier": {
+    "description": "Preset editor: setting."
+  },
+  "presetUsers": "{count, plural, =0{No decks use this preset.} =1{1 deck uses this preset.} other{{count} decks use this preset, and changes apply to all of them.}}",
+  "@presetUsers": {
+    "description": "Study options: how many decks a preset applies to, picked or inherited.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "presetDefaultNote": "It's the default for top-level decks without their own.",
+  "@presetDefaultNote": {
+    "description": "Study options: added when the preset is the collection's default."
+  },
+  "presetUnsaved": "Unsaved changes",
+  "@presetUnsaved": {
+    "description": "Preset editor: shown beside Save while there are unsaved changes."
+  },
+  "presetStudySettings": "Study settings",
+  "@presetStudySettings": {
+    "description": "Preset editor: heading over the settings."
+  },
+  "presetShowAdvancedToggle": "Show advanced",
+  "@presetShowAdvancedToggle": {
+    "description": "Preset editor: small switch beside the Study settings heading that shows advanced settings."
+  },
+  "presetHiddenErrors": "Some advanced settings need fixing before you can save.",
+  "@presetHiddenErrors": {
+    "description": "Preset editor: notice when hidden settings have errors."
+  },
+  "presetShowAdvanced": "Show",
+  "@presetShowAdvanced": {
+    "description": "Preset editor: button revealing advanced settings with errors."
+  },
+  "presetSections": "Sections",
+  "@presetSections": {
+    "description": "Preset editor: screen-reader label of the section list."
+  }
 }

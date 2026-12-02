@@ -38,6 +38,13 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
           path: '/decks',
           hasOverriddenOnExit: false,
           factory: $DecksRoute._fromState,
+          routes: [
+            GoRouteData.$route(
+              path: ':id/options',
+              hasOverriddenOnExit: false,
+              factory: $DeckOptionsRoute._fromState,
+            ),
+          ],
         ),
       ],
     ),
@@ -93,6 +100,18 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
                   path: ':id',
                   hasOverriddenOnExit: false,
                   factory: $NoteTypeRoute._fromState,
+                ),
+              ],
+            ),
+            GoRouteData.$route(
+              path: 'presets',
+              hasOverriddenOnExit: false,
+              factory: $PresetsRoute._fromState,
+              routes: [
+                GoRouteData.$route(
+                  path: ':id',
+                  hasOverriddenOnExit: false,
+                  factory: $PresetRoute._fromState,
                 ),
               ],
             ),
@@ -203,6 +222,30 @@ mixin $DecksRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/decks');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $DeckOptionsRoute on GoRouteData {
+  static DeckOptionsRoute _fromState(GoRouterState state) =>
+      DeckOptionsRoute(id: state.pathParameters['id']!);
+
+  DeckOptionsRoute get _self => this as DeckOptionsRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/decks/${Uri.encodeComponent(_self.id)}/options');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -416,6 +459,51 @@ mixin $NoteTypeRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/settings/note-types/${Uri.encodeComponent(_self.id)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $PresetsRoute on GoRouteData {
+  static PresetsRoute _fromState(GoRouterState state) => const PresetsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/presets');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $PresetRoute on GoRouteData {
+  static PresetRoute _fromState(GoRouterState state) =>
+      PresetRoute(id: state.pathParameters['id']!);
+
+  PresetRoute get _self => this as PresetRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/settings/presets/${Uri.encodeComponent(_self.id)}',
   );
 
   @override

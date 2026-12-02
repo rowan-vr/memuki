@@ -53,10 +53,13 @@ class CheckChip extends StatelessWidget {
                 color: checked ? colors.accent.onSoft : colors.textMuted,
               ),
               const SizedBox(width: Spacing.xs),
-              Text(
-                label,
-                style: context.type.label.copyWith(
-                  color: checked ? colors.accent.onSoft : colors.text,
+              // Wraps rather than overflows in a narrow window.
+              Flexible(
+                child: Text(
+                  label,
+                  style: context.type.label.copyWith(
+                    color: checked ? colors.accent.onSoft : colors.text,
+                  ),
                 ),
               ),
             ],
