@@ -144,6 +144,40 @@ class BrowseCells {
   final Map<StudyCardTemplateId, (NoteType, StudyCardTemplate)> _templates;
   late final _date = DateFormat.yMMMd(locale);
 
+  /// [note]'s cards, named and in the order its note type lists their
+  /// templates, each with its state and deck name: a cloze card's name has
+  /// its number.
+  List<({String name, CardFilter state, String deck})> noteCards(
+    BrowsedNote note,
+  ) {
+    final cards = [
+      for (final c in note.cards)
+        if (_templates[c.template] case (final t, final s)) (t, s, c),
+    ];
+    int position((NoteType, StudyCardTemplate, BrowsedNoteCard) c) =>
+        c.$1.templates.indexOf(c.$2);
+    cards.sort(
+      (a, b) => position(a) != position(b)
+          ? position(a) - position(b)
+          : a.$3.cloze - b.$3.cloze,
+    );
+    return [
+      for (final (_, s, c) in cards)
+        (
+          name: _cardName(s, c.cloze),
+          state: noteCardState(c, now),
+          deck: deckNames[c.deck] ?? '',
+        ),
+    ];
+  }
+
+  static String _cardName(StudyCardTemplate s, int cloze) =>
+      cloze > 0 ? '${s.name} $cloze' : s.name;
+
+  /// The note type and template of the template with [id].
+  (NoteType, StudyCardTemplate)? templateOf(StudyCardTemplateId id) =>
+      _templates[id];
+
   CardFilter? state(Object row) =>
       row is BrowsedCard ? cardStateOf(row, now) : null;
 
@@ -157,12 +191,11 @@ class BrowseCells {
     (final BrowsedCard c, BrowseColumn.noteType) =>
       _templates[c.card.templateId]?.$1.name ?? '',
     (final BrowsedNote n, BrowseColumn.cards) => '${n.cardCount}',
-    (final BrowsedCard c, BrowseColumn.card) => switch (_templates[c
-        .card
-        .templateId]) {
-      (_, final s)? => c.card.cloze > 0 ? '${s.name} ${c.card.cloze}' : s.name,
-      null => '',
-    },
+    (final BrowsedCard c, BrowseColumn.card) =>
+      switch (_templates[c.card.templateId]) {
+        (_, final s)? => _cardName(s, c.card.cloze),
+        null => '',
+      },
     (final BrowsedCard c, BrowseColumn.deck) => deckNames[c.card.deckId] ?? '',
     (final BrowsedCard c, BrowseColumn.due) => switch (cardStateOf(c, now)) {
       CardFilter.learning ||

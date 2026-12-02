@@ -49,4 +49,5 @@ abstract final class MemukiIcons {
   static const tag = LucideIcons.tag;
   static const noteType = LucideIcons.shapes;
   static const columns = LucideIcons.columns3;
+  static const sort = LucideIcons.arrowDownUp;
 }

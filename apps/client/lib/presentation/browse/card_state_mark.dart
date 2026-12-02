@@ -9,10 +9,30 @@ import '../theme/memuki_colors.dart';
 
 /// The state a card shows in the browser: being suspended or buried comes
 /// before its scheduling state.
-CardFilter cardStateOf(BrowsedCard card, DateTime now) {
-  if (card.card.suspended) return CardFilter.suspended;
-  if (card.card.buriedUntil?.isAfter(now) ?? false) return CardFilter.buried;
-  return switch (card.state) {
+CardFilter cardStateOf(BrowsedCard card, DateTime now) => _stateOf(
+  card.state,
+  suspended: card.card.suspended,
+  buriedUntil: card.card.buriedUntil,
+  now: now,
+);
+
+/// The state of one of a [BrowsedNote]'s cards, as for [cardStateOf].
+CardFilter noteCardState(BrowsedNoteCard card, DateTime now) => _stateOf(
+  card.state,
+  suspended: card.suspended,
+  buriedUntil: card.buriedUntil,
+  now: now,
+);
+
+CardFilter _stateOf(
+  StudyCardState state, {
+  required bool suspended,
+  required DateTime? buriedUntil,
+  required DateTime now,
+}) {
+  if (suspended) return CardFilter.suspended;
+  if (buriedUntil?.isAfter(now) ?? false) return CardFilter.buried;
+  return switch (state) {
     StudyCardState.newCard => CardFilter.newCards,
     StudyCardState.learning || StudyCardState.relearning => CardFilter.learning,
     StudyCardState.review => CardFilter.review,

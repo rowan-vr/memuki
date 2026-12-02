@@ -46,7 +46,9 @@ void main() {
 
     for (final section in CatalogueSection.values) {
       await tester.tap(find.text(section.title).first);
-      await tester.pumpAndSettle();
+      // Not settled: the Skeleton specimen pulses for as long as it shows.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       expect(find.text(section.title), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     }

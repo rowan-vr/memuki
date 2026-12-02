@@ -77,3 +77,66 @@ class ProgressLine extends StatelessWidget {
     );
   }
 }
+
+/// Stands in for content while it loads: pulses [child], built of
+/// [SkeletonBar]s in the shape of what is coming. Still where animations
+/// are turned off.
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    lowerBound: 0.45,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.enabled(context)) {
+      _pulse.repeat(reverse: true);
+    } else {
+      _pulse.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _pulse, child: widget.child);
+}
+
+/// A line of placeholder in a [Skeleton]: [width] is its share of the room,
+/// [height] that of the text it stands for.
+class SkeletonBar extends StatelessWidget {
+  const SkeletonBar({super.key, this.width = 1, this.height = 14});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => FractionallySizedBox(
+    widthFactor: width,
+    alignment: AlignmentDirectional.centerStart,
+    child: Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: context.colors.border,
+        borderRadius: BorderRadius.circular(Radii.xs),
+      ),
+    ),
+  );
+}

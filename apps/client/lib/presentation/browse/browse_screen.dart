@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show HardwareKeyboard, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../domain/collection.dart';
 import '../../domain/ids.dart';
@@ -15,6 +16,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../../storage/repositories/browse_repository.dart';
+import '../components/animations.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
@@ -30,8 +32,11 @@ import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
 import '../theme/memuki_colors.dart';
+import '../theme/memuki_type.dart';
+import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
+import 'basic_browse_view.dart';
 import 'browse_sidebar.dart';
 import 'browse_table.dart';
 import 'card_state_mark.dart';
@@ -54,6 +59,21 @@ final tagsProvider = StreamProvider.family<List<Tag>, CollectionId>(
 /// column widths, hidden columns, and sorting.
 const browseLayoutKey = 'browse.layout';
 
+/// The order Basic lists notes in on this device.
+const browseBasicSortKey = 'browse.basicSort';
+
+/// The orders the Basic browser offers. The last three are of cards only.
+enum BasicSort {
+  newest,
+  oldest,
+  alphabetical,
+  nextReview,
+  mostReviewed,
+  mostForgotten;
+
+  bool get ofCards => index >= nextReview.index;
+}
+
 const _sidebarDefault = 280.0;
 const _sidebarMin = 200.0;
 const _sidebarMax = 420.0;
@@ -66,9 +86,24 @@ const _editorBesideWidth = 1200.0;
 /// not run again for every key.
 const _searchDelay = Duration(milliseconds: 250);
 
+/// What Basic and Advanced hand each other when switching: the search, the
+/// shared filters, what the rows are, and the selection.
+typedef BrowseSession = ({
+  String text,
+  bool cards,
+  DeckId? deckId,
+  NoteTypeId? noteTypeId,
+  TagId? tagId,
+  CardFilter? cardFilter,
+  Set<Object> selection,
+  Object? cursor,
+  NoteId? editing,
+});
+
 /// Searches the notes or cards of the active collection by the text of their
-/// fields, filtered by deck, note type, tag, and card state. Covers the whole
-/// window. The filters are chips above the table, which always show what is
+/// fields, filtered by deck, note type, tag, and card state. Basic sits in
+/// the app shell; [advanced] covers the whole window, starting from
+/// [session]. The filters are chips above the table, which always show what is
 /// filtered; on wide windows a sidebar of decks, note types, tags, and card
 /// states sets them too.
 ///
@@ -82,7 +117,10 @@ const _searchDelay = Duration(milliseconds: 250);
 /// to the search box, and Escape clears the search when it has focus, then a
 /// selection of several, then closes the editor.
 class BrowseScreen extends ConsumerStatefulWidget {
-  const BrowseScreen({super.key});
+  const BrowseScreen({super.key, this.advanced = false, this.session});
+
+  final bool advanced;
+  final BrowseSession? session;
 
   @override
   ConsumerState<BrowseScreen> createState() => _BrowseScreenState();
@@ -99,6 +137,16 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// The search text the table shows, which follows [_search] after
   /// [_searchDelay].
   String _text = '';
+
+  /// Basic lists notes simply; Advanced is the full table of notes or cards.
+  /// Switching hands over the search, filters, selection, and the note in
+  /// the editor. The note type filter never applies to Basic.
+  late final bool _basic = !widget.advanced;
+
+  /// Bumped when Advanced hands back to Basic, so the editor reloads a note
+  /// that may have changed meanwhile.
+  int _restores = 0;
+  BasicSort _basicSort = BasicSort.newest;
   bool _cards = false;
   DeckId? _deckId;
   NoteTypeId? _noteTypeId;
@@ -136,17 +184,104 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// The rows last loaded, kept while a changed query loads, and them sorted.
   List<Object> _loaded = const [];
   List<Object> _rows = const [];
-  BrowseSort? _rowsSortedBy;
+  Object? _rowsSortedBy;
   Map<Object, Object> _rowsByKey = const {};
 
   bool get _apple =>
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
+  /// What applies in the current mode: both show notes or cards; Basic is
+  /// unfiltered by note type.
+  bool get _showCards => _cards;
+
+  /// Basic's order, newest first where the one chosen is of cards only.
+  BasicSort get _activeBasicSort =>
+      _basicSort.ofCards && !_cards ? BasicSort.newest : _basicSort;
+  NoteTypeId? get _activeNoteType => _basic ? null : _noteTypeId;
+
   @override
   void initState() {
     super.initState();
+    final prefs = ref.read(devicePreferencesProvider);
+    if (widget.session case final session?) _restore(session);
+    _basicSort =
+        BasicSort.values
+            .where((s) => s.name == prefs.getString(browseBasicSortKey))
+            .firstOrNull ??
+        BasicSort.newest;
     _loadLayout();
+  }
+
+  BrowseSession get _session => (
+    text: _search.text,
+    cards: _cards,
+    deckId: _deckId,
+    noteTypeId: _noteTypeId,
+    tagId: _tagId,
+    cardFilter: _cardFilter,
+    selection: _selection,
+    cursor: _cursor,
+    editing: _editing,
+  );
+
+  void _restore(BrowseSession session) {
+    _search.text = session.text;
+    _text = session.text;
+    _cards = session.cards;
+    _deckId = session.deckId;
+    _noteTypeId = session.noteTypeId;
+    _tagId = session.tagId;
+    _cardFilter = session.cardFilter;
+    _selection = session.selection;
+    _cursor = session.cursor;
+    _anchor = session.cursor;
+    _editing = session.editing;
+    // The rows may be of the other kind now.
+    _loaded = const [];
+    _rows = const [];
+  }
+
+  /// Opens Advanced over the whole window, or goes back to Basic, handing
+  /// over what shows.
+  Future<void> _setMode(bool basic) async {
+    if (basic == _basic || !await _discardEdits()) return;
+    if (!mounted) return;
+    if (basic) {
+      // Advanced opened directly has no Basic beneath it to go back to.
+      context.canPop()
+          ? context.pop(_session)
+          : const BrowseRoute().go(context);
+      return;
+    }
+    final back = await AdvancedBrowseRoute($extra: _session)
+        .push<BrowseSession>(context);
+    if (back != null && mounted) {
+      setState(() {
+        _restore(back);
+        _restores++;
+      });
+    }
+  }
+
+  /// Shows note rows or card rows. The editor stays open.
+  void _setCards(bool cards) => setState(() {
+    if (cards == _cards) return;
+    _cards = cards;
+    _loaded = const [];
+    _rows = const [];
+    _selection = {};
+    _cursor = null;
+    _anchor = null;
+  });
+
+  void _setBasicSort(BasicSort sort) {
+    setState(() => _basicSort = sort);
+    unawaited(
+      ref
+          .read(devicePreferencesProvider)
+          .setString(browseBasicSortKey, sort.name),
+    );
   }
 
   @override
@@ -295,17 +430,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   bool get _filtered =>
       _search.text.trim().isNotEmpty ||
       _deckId != null ||
-      _noteTypeId != null ||
+      _activeNoteType != null ||
       _tagId != null ||
       _cardFilter != null;
 
+  /// Clears the search and the filters the current mode shows.
   void _clearFilters() {
     _clearSearch();
     setState(() {
       _deckId = null;
-      _noteTypeId = null;
       _tagId = null;
       _cardFilter = null;
+      if (!_basic) _noteTypeId = null;
     });
   }
 
@@ -323,6 +459,22 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     _ => null,
   };
 
+  /// Whether to go ahead with closing the editor, asking first when it has
+  /// unsaved changes.
+  Future<bool> _discardEdits() async {
+    if (!_editorDirty.value) return true;
+    final l10n = AppLocalizations.of(context);
+    final discard = await confirm(
+      context,
+      title: l10n.noteTypeDiscardTitle,
+      message: l10n.noteEditorDiscardBody,
+      confirm: l10n.noteTypeDiscard,
+    );
+    if (!discard || !mounted) return false;
+    _editorDirty.value = false;
+    return true;
+  }
+
   /// Selects [keys], asking first when that takes away an editor with
   /// unsaved changes. One row opens its note beside the table; none or
   /// several close it.
@@ -332,17 +484,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     Object? anchor,
   }) async {
     final next = keys.length == 1 ? _noteOf(keys.single) : null;
-    if (next != _editing && _editorDirty.value) {
-      final l10n = AppLocalizations.of(context);
-      final discard = await confirm(
-        context,
-        title: l10n.noteTypeDiscardTitle,
-        message: l10n.noteEditorDiscardBody,
-        confirm: l10n.noteTypeDiscard,
-      );
-      if (!discard || !mounted) return;
-      _editorDirty.value = false;
-    }
+    if (next != _editing && !await _discardEdits()) return;
     setState(() {
       _selection = keys;
       _cursor = cursor;
@@ -390,7 +532,23 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   void _openPage(Object key) {
     if (_noteOf(key) case final note?) {
-      BrowseNoteRoute(id: note.value).push<void>(context);
+      final card = switch (_rowsByKey[key]) {
+        final BrowsedCard c => c.card,
+        _ => null,
+      };
+      final template = card?.templateId.value;
+      final cloze = card?.cloze ?? 0;
+      _basic
+          ? BrowseNoteRoute(
+              id: note.value,
+              template: template,
+              cloze: cloze,
+            ).push<void>(context)
+          : AdvancedBrowseNoteRoute(
+              id: note.value,
+              template: template,
+              cloze: cloze,
+            ).push<void>(context);
     }
   }
 
@@ -445,18 +603,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     );
     final tagTree = _tree(tags, (t) => t.id, (t) => t.parentId, (t) => t.name);
     final width = MediaQuery.sizeOf(context).width;
-    final sidebar = WindowSize.fromWidth(width) == WindowSize.expanded;
+    final wide = WindowSize.fromWidth(width) == WindowSize.expanded;
     final beside = width >= _editorBesideWidth;
 
     final BrowseQuery query = (
       collectionId: collection,
       text: _text,
       deckId: _deckId,
-      noteTypeId: _noteTypeId,
+      noteTypeId: _activeNoteType,
       tagId: _tagId,
       cardFilter: _cardFilter,
     );
-    final List<Object>? loaded = _cards
+    final List<Object>? loaded = _showCards
         ? ref.watch(browseCardsProvider(query)).value
         : ref.watch(browseNotesProvider(query)).value;
     final cells = BrowseCells(
@@ -479,27 +637,53 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     };
     final source = loaded ?? _loaded;
     final sort = _sort[_cards];
+    final Object order = _basic
+        ? (_showCards, _activeBasicSort)
+        : (_showCards, sort);
     // Sorted again only when the rows or the order change, not for every
     // selection.
-    if (!identical(source, _loaded) || sort != _rowsSortedBy) {
+    if (!identical(source, _loaded) || order != _rowsSortedBy) {
       _loaded = source;
-      _rowsSortedBy = sort;
-      _rows = cells.sorted(source, sort, columns);
+      _rowsSortedBy = order;
+      _rows = !_basic
+          ? cells.sorted(source, sort, columns)
+          : switch (_activeBasicSort) {
+              BasicSort.newest => source,
+              BasicSort.oldest => source.reversed.toList(),
+              BasicSort.alphabetical => cells.sorted(source, (
+                column: BrowseColumn.sortField.id,
+                ascending: true,
+              ), columns),
+              BasicSort.nextReview => cells.sorted(source, (
+                column: BrowseColumn.due.id,
+                ascending: true,
+              ), columns),
+              BasicSort.mostReviewed => _byMost(source, (c) => c.reviewCount),
+              BasicSort.mostForgotten => _byMost(source, (c) => c.lapses),
+            };
       _rowsByKey = {for (final r in _rows) _keyOf(r): r};
     }
 
+    final card = switch (_selection.length == 1
+        ? _rowsByKey[_selection.single]
+        : null) {
+      final BrowsedCard c => (c.card.templateId, c.card.cloze),
+      _ => null,
+    };
     final panel = !beside
         ? null
         : _selection.length > 1
         ? _SelectionSummary(
             count: _selection.length,
-            cards: _cards,
+            cards: _showCards,
             onClear: () => _setSelection({}, cursor: null),
           )
         : switch (_editing) {
             final note? => NoteEditorScreen(
-              key: ValueKey(note),
+              key: ValueKey((note, _restores)),
               id: note,
+              // The card opened, previewed first.
+              card: card,
               dirty: _editorDirty,
               onDeleted: () => setState(() {
                 _editing = null;
@@ -509,6 +693,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             ),
             null => null,
           };
+
+    // Basic picks its deck from a chip instead.
+    final sidebar = wide && !_basic;
+    final titleBar = _TitleBar(onBack: _basic ? null : () => _setMode(true));
 
     // A workspace rather than a page: no app bar across the top. The title
     // and back button head the sidebar, or the toolbar without one.
@@ -562,14 +750,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
                               Spacing.sm,
                               _barTop,
                               Spacing.sm,
                               0,
                             ),
-                            child: _TitleBar(),
+                            child: titleBar,
                           ),
                           Expanded(
                             child: BrowseSidebar(
@@ -577,7 +765,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                               noteTypes: types,
                               tags: tagTree,
                               deckId: _deckId,
-                              noteTypeId: _noteTypeId,
+                              noteTypeId: _activeNoteType,
                               tagId: _tagId,
                               cardFilter: _cardFilter,
                               onDeck: (id) => setState(() => _deckId = id),
@@ -599,9 +787,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                               },
                               onClear: () => setState(() {
                                 _deckId = null;
-                                _noteTypeId = null;
                                 _tagId = null;
                                 _cardFilter = null;
+                                if (!_basic) _noteTypeId = null;
                               }),
                             ),
                           ),
@@ -630,7 +818,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                         types,
                         tagTree,
                         loaded,
-                        title: !sidebar,
+                        title: !sidebar ? titleBar : null,
                         columnsMenu: BrowseColumnsMenu(
                           columns: [
                             for (final c in columns)
@@ -640,30 +828,49 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           onToggle: (column) => _toggleColumn(column, fields),
                         ),
                       ),
-                      Expanded(
-                        child: BrowseTable(
-                          rows: _rows,
-                          columns: columns,
-                          hidden: hidden,
-                          widths: _widths,
-                          sort: sort,
-                          cells: cells,
-                          isSelected: (i) =>
-                              _selection.contains(_keyOf(_rows[i])),
-                          cursor: _rows.indexWhere((r) => _keyOf(r) == _cursor),
-                          cursorKey: _cursorRowKey,
-                          onTap: (i) => _tap(i, beside: beside),
-                          onSort: _sortBy,
-                          onResize: (column, width) => setState(
-                            () => _widths[column.id] = width.clamp(
-                              BrowseColumn.resizeMin,
-                              600,
+                      if (_basic)
+                        Expanded(
+                          child: BasicBrowseView(
+                            rows: _rows,
+                            cells: cells,
+                            untitled: l10n.browseUntitled,
+                            isSelected: (i) =>
+                                _selection.contains(_keyOf(_rows[i])),
+                            cursor: _rows.indexWhere(
+                              (r) => _keyOf(r) == _cursor,
                             ),
+                            cursorKey: _cursorRowKey,
+                            onTap: (i) => _tap(i, beside: beside),
+                            empty: loaded == null ? null : _empty(context),
                           ),
-                          onResized: _saveLayout,
-                          empty: loaded == null ? null : _empty(context),
+                        )
+                      else
+                        Expanded(
+                          child: BrowseTable(
+                            rows: _rows,
+                            columns: columns,
+                            hidden: hidden,
+                            widths: _widths,
+                            sort: sort,
+                            cells: cells,
+                            isSelected: (i) =>
+                                _selection.contains(_keyOf(_rows[i])),
+                            cursor: _rows.indexWhere(
+                              (r) => _keyOf(r) == _cursor,
+                            ),
+                            cursorKey: _cursorRowKey,
+                            onTap: (i) => _tap(i, beside: beside),
+                            onSort: _sortBy,
+                            onResize: (column, width) => setState(
+                              () => _widths[column.id] = width.clamp(
+                                BrowseColumn.resizeMin,
+                                600,
+                              ),
+                            ),
+                            onResized: _saveLayout,
+                            empty: loaded == null ? null : _empty(context),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -685,179 +892,334 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     List<NoteType> types,
     List<(Tag, int)> tags,
     List<Object>? loaded, {
-    required bool title,
+    required Widget? title,
     required Widget columnsMenu,
   }) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     ToneColors? active(Object? filter) => filter == null ? null : colors.accent;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Spacing.md,
-        _barTop,
-        Spacing.md,
-        Spacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (title) ...[
-                const _TitleBar(),
-                const SizedBox(width: Spacing.md),
-              ],
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: TextInput(
-                      controller: _search,
-                      label: l10n.browseSearch,
-                      icon: MemukiIcons.search,
-                      focusNode: _searchFocus,
-                      onChanged: _typed,
-                      onClear: _search.text.isEmpty ? null : _clearSearch,
-                      clearLabel: l10n.browseClearSearch,
-                      shortcut: _apple ? '⌘F' : 'Ctrl+F',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Semantics(
+    final modes = [
+      Choice(true, l10n.browseModeBasic),
+      Choice(false, l10n.browseModeAdvanced),
+    ];
+    final rowKinds = [
+      Choice(false, l10n.browseNotes),
+      Choice(true, l10n.browseCards),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Too narrow for the switches' labels side by side: they become
+        // menus, the view switch first.
+        final compact = constraints.maxWidth < 720;
+        final tight = constraints.maxWidth < 600;
+        // Basic on a phone: the title and view switch above a search as
+        // wide as the screen.
+        final stacked = _basic && title != null && constraints.maxWidth < 560;
+        final searchField = TextInput(
+          controller: _search,
+          label: l10n.browseSearch,
+          icon: MemukiIcons.search,
+          focusNode: _searchFocus,
+          onChanged: _typed,
+          onClear: _search.text.isEmpty ? null : _clearSearch,
+          clearLabel: l10n.browseClearSearch,
+          shortcut: stacked ? null : (_apple ? '⌘F' : 'Ctrl+F'),
+        );
+        // Accented: what the rows are.
+        Widget rowKindSwitch({required bool menu}) => menu
+            ? MenuChip<bool>(
+                height: _controlHeight,
+                semanticLabel: l10n.browseShow,
+                tone: colors.accent,
+                choices: rowKinds,
+                selected: _cards,
+                onSelected: _setCards,
+              )
+            : Semantics(
                 label: l10n.browseShow,
                 child: SegmentedChoice<bool>(
                   height: _controlHeight,
                   tone: colors.accent,
-                  choices: [
-                    Choice(false, l10n.browseNotes),
-                    Choice(true, l10n.browseCards),
-                  ],
+                  choices: rowKinds,
                   selected: _cards,
-                  onSelected: (cards) => setState(() {
-                    if (cards == _cards) return;
-                    _cards = cards;
-                    _loaded = const [];
-                    _rows = const [];
-                    // Rows are notes or cards; the editor stays open.
-                    _selection = {};
-                    _cursor = null;
-                    _anchor = null;
-                  }),
+                  onSelected: _setCards,
                 ),
-              ),
-            ],
+              );
+        // Neutral, unlike the accented notes/cards switch beside it: it
+        // changes the whole browser, not what the rows are. A menu where the
+        // line is too narrow for both labels.
+        final modeSwitch = compact || stacked
+            ? MenuChip<bool>(
+                height: _controlHeight,
+                semanticLabel: l10n.browseMode,
+                tone: colors.accent,
+                choices: modes,
+                selected: _basic,
+                onSelected: _setMode,
+              )
+            : Semantics(
+                label: l10n.browseMode,
+                child: SegmentedChoice<bool>(
+                  height: _controlHeight,
+                  tone: colors.accent,
+                  choices: modes,
+                  selected: _basic,
+                  onSelected: _setMode,
+                ),
+              );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.md,
+            _barTop,
+            Spacing.md,
+            Spacing.md,
           ),
-          const SizedBox(height: Spacing.md - 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: Spacing.sm,
-                  runSpacing: Spacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              if (stacked) ...[
+                Row(children: [title, const Spacer(), modeSwitch]),
+                const SizedBox(height: Spacing.sm),
+                searchField,
+              ] else
+                Row(
                   children: [
-                    MenuChip<DeckId?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseDeck,
-                      tone: active(_deckId),
-                      choices: [
-                        Choice(null, l10n.browseAllDecks),
-                        for (final (deck, depth) in decks)
-                          Choice(
-                            deck.id,
-                            '${'    ' * depth}${deck.name}',
-                            shortLabel: deck.name,
+                    if (title != null) ...[
+                      title,
+                      const SizedBox(width: Spacing.md),
+                    ],
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: _basic ? 800 : 600,
                           ),
-                      ],
-                      selected: _deckId,
-                      onSelected: (id) => setState(() => _deckId = id),
-                    ),
-                    MenuChip<NoteTypeId?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseNoteType,
-                      tone: active(_noteTypeId),
-                      choices: [
-                        Choice(null, l10n.browseAllNoteTypes),
-                        for (final type in types) Choice(type.id, type.name),
-                      ],
-                      selected: _noteTypeId,
-                      onSelected: (id) => setState(() => _noteTypeId = id),
-                    ),
-                    if (tags.isNotEmpty)
-                      MenuChip<TagId?>(
-                        height: _chipHeight,
-                        semanticLabel: l10n.browseTag,
-                        tone: active(_tagId),
-                        choices: [
-                          Choice(null, l10n.browseAllTags),
-                          for (final (tag, depth) in tags)
-                            Choice(
-                              tag.id,
-                              '${'    ' * depth}${tag.name}',
-                              shortLabel: tag.name,
-                            ),
-                        ],
-                        selected: _tagId,
-                        onSelected: (id) => setState(() => _tagId = id),
-                      ),
-                    MenuChip<CardFilter?>(
-                      height: _chipHeight,
-                      semanticLabel: l10n.browseCardState,
-                      tone: active(_cardFilter),
-                      choices: [
-                        Choice(null, l10n.browseAnyState),
-                        for (final state in CardFilter.values)
-                          Choice(
-                            state,
-                            cardStateLabel(l10n, state),
-                            shortLabel: cardStateLabel(l10n, state),
-                          ),
-                      ],
-                      selected: _cardFilter,
-                      onSelected: (f) => setState(() => _cardFilter = f),
-                    ),
-                    if (_filtered)
-                      QuietButton(
-                        label: l10n.browseClearAll,
-                        icon: MemukiIcons.close,
-                        onPressed: _clearFilters,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              SizedBox(
-                height: _chipHeight,
-                child: Row(
-                  children: [
-                    // Announced when it changes, so a search is heard to have done
-                    // something.
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        loaded == null
-                            ? ''
-                            : _cards
-                            ? l10n.browseCardCount(_rows.length)
-                            : l10n.browseNoteCount(_rows.length),
-                        style: context.type.row.copyWith(
-                          color: colors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          child: searchField,
                         ),
                       ),
                     ),
-                    const SizedBox(width: Spacing.xs),
-                    columnsMenu,
+                    if (!_basic) ...[
+                      const SizedBox(width: Spacing.md),
+                      rowKindSwitch(menu: tight),
+                    ],
+                    const SizedBox(width: Spacing.md),
+                    modeSwitch,
                   ],
                 ),
+              const SizedBox(height: Spacing.md - 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: Spacing.sm,
+                      runSpacing: Spacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (_basic) ...[
+                          _RowKindTabs(
+                            label: l10n.browseShow,
+                            choices: rowKinds,
+                            selected: _cards,
+                            onSelected: _setCards,
+                          ),
+                          SizedBox(
+                            height: _chipHeight - 12,
+                            child: VerticalDivider(
+                              width: Spacing.md,
+                              color: colors.border,
+                            ),
+                          ),
+                        ],
+                        MenuChip<DeckId?>(
+                          height: _chipHeight,
+                          semanticLabel: l10n.browseDeck,
+                          tone: active(_deckId),
+                          choices: [
+                            Choice(null, l10n.browseAllDecks),
+                            for (final (deck, depth) in decks)
+                              Choice(
+                                deck.id,
+                                '${'    ' * depth}${deck.name}',
+                                shortLabel: deck.name,
+                              ),
+                          ],
+                          selected: _deckId,
+                          onSelected: (id) => setState(() => _deckId = id),
+                        ),
+                        if (!_basic)
+                          MenuChip<NoteTypeId?>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseNoteType,
+                            tone: active(_noteTypeId),
+                            choices: [
+                              Choice(null, l10n.browseAllNoteTypes),
+                              for (final type in types)
+                                Choice(type.id, type.name),
+                            ],
+                            selected: _noteTypeId,
+                            onSelected: (id) =>
+                                setState(() => _noteTypeId = id),
+                          ),
+                        if (tags.isNotEmpty)
+                          MenuChip<TagId?>(
+                            height: _chipHeight,
+                            semanticLabel: l10n.browseTag,
+                            tone: active(_tagId),
+                            choices: [
+                              // One Filters control in Basic, with the tags
+                              // in it.
+                              Choice(
+                                null,
+                                _basic ? l10n.browseAnyTag : l10n.browseAllTags,
+                                shortLabel: _basic ? l10n.browseFilters : null,
+                              ),
+                              for (final (tag, depth) in tags)
+                                Choice(
+                                  tag.id,
+                                  '${'    ' * depth}${tag.name}',
+                                  shortLabel: tag.name,
+                                ),
+                            ],
+                            selected: _tagId,
+                            onSelected: (id) => setState(() => _tagId = id),
+                          ),
+                        MenuChip<CardFilter?>(
+                          height: _chipHeight,
+                          semanticLabel: l10n.browseCardState,
+                          tone: active(_cardFilter),
+                          choices: [
+                            Choice(null, l10n.browseAnyState),
+                            for (final state in CardFilter.values)
+                              Choice(
+                                state,
+                                cardStateLabel(l10n, state),
+                                shortLabel: cardStateLabel(l10n, state),
+                              ),
+                          ],
+                          selected: _cardFilter,
+                          onSelected: (f) => setState(() => _cardFilter = f),
+                        ),
+                        if (_filtered)
+                          QuietButton(
+                            label: l10n.browseClearAll,
+                            icon: MemukiIcons.close,
+                            onPressed: _clearFilters,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.md),
+                  SizedBox(
+                    height: _chipHeight,
+                    child: Row(
+                      children: [
+                        // Announced when it changes, so a search is heard to have done
+                        // something.
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            loaded == null
+                                ? ''
+                                : _showCards
+                                ? l10n.browseCardCount(_rows.length)
+                                : l10n.browseNoteCount(_rows.length),
+                            style: context.type.row.copyWith(
+                              color: colors.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.xs),
+                        if (_basic)
+                          _basicSortMenu(l10n, labelled: !stacked)
+                        else
+                          columnsMenu,
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  /// Card [rows] with the most of [count] first, in their order otherwise.
+  static List<Object> _byMost(
+    List<Object> rows,
+    int Function(BrowsedCard card) count,
+  ) {
+    final indexed = rows.indexed.toList()
+      ..sort((a, b) {
+        final most = count(b.$2 as BrowsedCard) - count(a.$2 as BrowsedCard);
+        return most != 0 ? most : a.$1 - b.$1;
+      });
+    return [for (final (_, row) in indexed) row];
+  }
+
+  /// Basic's order, quiet beside the count: muted, and only its icon on a
+  /// phone.
+  Widget _basicSortMenu(AppLocalizations l10n, {required bool labelled}) {
+    final labels = {
+      BasicSort.newest: l10n.browseSortNewest,
+      BasicSort.oldest: l10n.browseSortOldest,
+      BasicSort.alphabetical: l10n.browseSortAlphabetical,
+      if (_cards) ...{
+        BasicSort.nextReview: l10n.browseSortNextReview,
+        BasicSort.mostReviewed: l10n.browseSortMostReviewed,
+        BasicSort.mostForgotten: l10n.browseSortMostForgotten,
+      },
+    };
+    return Menu(
+      items: [
+        for (final MapEntry(key: sort, value: label) in labels.entries)
+          MenuItem(
+            label: label,
+            selected: sort == _activeBasicSort,
+            onPressed: () => _setBasicSort(sort),
+          ),
+      ],
+      builder: (context, toggle) => Pressable(
+        onPressed: toggle,
+        semanticLabel: '${l10n.browseSort}: ${labels[_activeBasicSort]}',
+        borderRadius: BorderRadius.circular(Radii.xs),
+        builder: (context, state) {
+          final colors = context.colors;
+          final fg = state.hovered || state.pressed
+              ? colors.text
+              : colors.textMuted;
+          return Container(
+            height: _chipHeight,
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+            decoration: BoxDecoration(
+              color: state.hovered || state.pressed
+                  ? colors.surfaceSunken
+                  : null,
+              borderRadius: BorderRadius.circular(Radii.xs),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(MemukiIcons.sort, size: 16, color: fg),
+                if (labelled) ...[
+                  const SizedBox(width: Spacing.xs + 2),
+                  Text(
+                    labels[_activeBasicSort]!,
+                    style: context.type.label
+                        .weight(FontWeight.w500)
+                        .copyWith(color: fg),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -900,25 +1262,26 @@ const _barTop = Spacing.sm;
 const _controlHeight = 40.0;
 const _chipHeight = 34.0;
 
-/// The browser's title, after a back button when there is somewhere to go
-/// back to. Compact, as a desktop window's header is.
+/// The browser's title, after a back button when [onBack] is given.
+/// Compact, as a desktop window's header is.
 class _TitleBar extends StatelessWidget {
-  const _TitleBar();
+  const _TitleBar({this.onBack});
+
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
-    final canGoBack = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final radius = BorderRadius.circular(Radii.xs);
     return SizedBox(
       height: 40,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (canGoBack) ...[
+          if (onBack case final onBack?) ...[
             Pressable(
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: onBack,
               semanticLabel: MaterialLocalizations.of(context)
                   .backButtonTooltip,
               borderRadius: radius,
@@ -1026,4 +1389,105 @@ List<(T, int)> _tree<T, I>(
 
   walk(null, 0);
   return out;
+}
+
+/// Notes or cards, as tabs: what the rows are, underlined in the accent.
+/// The underline slides between them, as the segmented switches' thumb does.
+/// The tabs move at once and report the choice once the slide is done, so
+/// building the other rows does not hold up the slide.
+class _RowKindTabs extends StatefulWidget {
+  const _RowKindTabs({
+    required this.label,
+    required this.choices,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final List<Choice<bool>> choices;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+
+  @override
+  State<_RowKindTabs> createState() => _RowKindTabsState();
+}
+
+class _RowKindTabsState extends State<_RowKindTabs> {
+  late bool _shown = widget.selected;
+  Timer? _report;
+
+  @override
+  void didUpdateWidget(_RowKindTabs old) {
+    super.didUpdateWidget(old);
+    if (widget.selected != old.selected && _report == null) {
+      _shown = widget.selected;
+    }
+  }
+
+  @override
+  void dispose() {
+    _report?.cancel();
+    super.dispose();
+  }
+
+  void _select(bool value) {
+    setState(() => _shown = value);
+    _report?.cancel();
+    _report = Timer(Motion.standard, () {
+      _report = null;
+      if (_shown != widget.selected) widget.onSelected(_shown);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final choices = widget.choices;
+    final selected = _shown;
+    return Semantics(
+      label: widget.label,
+      container: true,
+      child: SlidingIndicator(
+        count: choices.length,
+        selected: choices.indexWhere((c) => c.value == selected),
+        indicator: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            height: 2,
+            width: double.infinity,
+            child: ColoredBox(color: colors.accent.base),
+          ),
+        ),
+        builder: (context, anchor) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, choice) in choices.indexed)
+              anchor(
+                i,
+                Pressable(
+                  onPressed: () => _select(choice.value),
+                  selected: choice.value == selected,
+                  semanticLabel: choice.label,
+                  builder: (context, state) => Container(
+                    height: _chipHeight,
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+                    alignment: Alignment.center,
+                    child: AnimatedDefaultTextStyle(
+                      duration: Motion.quick,
+                      curve: Motion.settle,
+                      style: context.type.label.copyWith(
+                        color: choice.value == selected || state.hovered
+                            ? colors.text
+                            : colors.textMuted,
+                      ),
+                      child: Text(choice.label),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

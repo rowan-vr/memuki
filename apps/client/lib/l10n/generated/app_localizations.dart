@@ -1767,6 +1767,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 card} other{{count} cards}}'**
   String browseCardCount(int count);
+
+  /// Browser: screen reader label of the switch between the Basic and Advanced views.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get browseMode;
+
+  /// Browser view switch: a simple list of notes with decks and tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get browseModeBasic;
+
+  /// Browser view switch: the full table of notes or cards, with every filter and column.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get browseModeAdvanced;
+
+  /// Browser (Basic view): screen reader label of the sort menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get browseSort;
+
+  /// Browser (Basic view): sort order, most recently added notes first.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get browseSortNewest;
+
+  /// Browser (Basic view): sort order, earliest added notes first.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get browseSortOldest;
+
+  /// Browser (Basic view): sort order, alphabetical by each note's first field.
+  ///
+  /// In en, this message translates to:
+  /// **'A to Z'**
+  String get browseSortAlphabetical;
+
+  /// Browser (Basic view): the control holding the filters other than the deck, such as tags, when none is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get browseFilters;
+
+  /// Browser (Basic view): the Filters menu entry that does not filter by tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Any tag'**
+  String get browseAnyTag;
+
+  /// Browser (Basic view, cards): sort order, by when each card comes back, soonest first.
+  ///
+  /// In en, this message translates to:
+  /// **'Next review'**
+  String get browseSortNextReview;
+
+  /// Browser (Basic view, cards): sort order, by how many times each card was reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most reviewed'**
+  String get browseSortMostReviewed;
+
+  /// Browser (Basic view, cards): sort order, by how many times each card was forgotten after being learned.
+  ///
+  /// In en, this message translates to:
+  /// **'Most forgotten'**
+  String get browseSortMostForgotten;
+
+  /// Browser (Basic view, cards): a new card, never reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not studied yet'**
+  String get browseNotStudied;
+
+  /// Browser (Basic view, cards): a burned card, which is never reviewed again.
+  ///
+  /// In en, this message translates to:
+  /// **'No more reviews'**
+  String get browseBurnedNote;
+
+  /// Browser (Basic view, cards): a suspended card.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out of reviews'**
+  String get browseSuspendedNote;
+
+  /// Browser (Basic view, cards): a buried card, and the day it returns.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {date}'**
+  String browseBuriedUntil(String date);
+
+  /// Browser (Basic view, cards): a card due for review today, or earlier today.
+  ///
+  /// In en, this message translates to:
+  /// **'Due now'**
+  String get browseDueNow;
+
+  /// Browser (Basic view, cards): a card whose review day has passed.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Overdue since yesterday} other{Overdue by {days} days}}'**
+  String browseOverdue(int days);
+
+  /// Browser (Basic view, cards): a card due within the hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Due in a minute} other{Due in {minutes} minutes}}'**
+  String browseDueInMinutes(int minutes);
+
+  /// Browser (Basic view, cards): a card due later today.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours, plural, =1{Due in an hour} other{Due in {hours} hours}}'**
+  String browseDueInHours(int hours);
+
+  /// Browser (Basic view, cards): a card due tomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Due tomorrow'**
+  String get browseDueTomorrow;
+
+  /// Browser (Basic view, cards): a card due within the month.
+  ///
+  /// In en, this message translates to:
+  /// **'Due in {days} days'**
+  String browseDueInDays(int days);
+
+  /// Browser (Basic view, cards): a card due more than a month ahead.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String browseDueOn(String date);
+
+  /// Browser (Basic view, cards): the share of a card's reviews in which it was remembered (graded above Again). Shown from five reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% remembered'**
+  String browseRecalled(int percent);
+
+  /// Browser (Basic view, cards): how many times a card was forgotten after being learned.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Forgotten once} =2{Forgotten twice} other{Forgotten {count} times}}'**
+  String browseForgotten(int count);
 }
 
 class _AppLocalizationsDelegate

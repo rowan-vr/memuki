@@ -56,9 +56,14 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
     this.dirty,
     this.onDeleted,
     this.onClose,
+    this.card,
   });
 
   final NoteId? id;
+
+  /// The card whose preview shows first, by template and cloze number, as
+  /// when the note was opened from that card.
+  final (StudyCardTemplateId, int)? card;
 
   /// Set to whether there are unsaved changes, for an editor shown beside
   /// other content, where leaving does not go through a pop.
@@ -412,7 +417,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ];
             final preview = [
               SectionHeader(title: l10n.noteEditorCards),
-              _Preview(cards: cards, fields: fieldsByName(type, values)),
+              _Preview(
+                cards: cards,
+                fields: fieldsByName(type, values),
+                initial: widget.card,
+              ),
             ];
             Widget column(List<Widget> children, double maxWidth) => ListView(
               padding: const EdgeInsets.all(Spacing.lg),
@@ -591,10 +600,11 @@ class _Field extends StatelessWidget {
 
 /// The cards the note makes, one at a time, front or back.
 class _Preview extends StatefulWidget {
-  const _Preview({required this.cards, required this.fields});
+  const _Preview({required this.cards, required this.fields, this.initial});
 
   final List<CardMade> cards;
   final Map<String, List<ContentNode>> fields;
+  final (StudyCardTemplateId, int)? initial;
 
   @override
   State<_Preview> createState() => _PreviewState();
@@ -603,8 +613,17 @@ class _Preview extends StatefulWidget {
 enum _Side { front, back }
 
 class _PreviewState extends State<_Preview> {
-  (StudyCardTemplateId, int)? _picked;
+  late (StudyCardTemplateId, int)? _picked = widget.initial;
   _Side _side = _Side.front;
+
+  @override
+  void didUpdateWidget(_Preview old) {
+    super.didUpdateWidget(old);
+    // Another card of the same note was opened.
+    if (widget.initial != old.initial && widget.initial != null) {
+      _picked = widget.initial;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

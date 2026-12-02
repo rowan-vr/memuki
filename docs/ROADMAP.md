@@ -334,7 +334,7 @@ Study interface:
 Management:
 
 - Collection and deck overview.
-- Note and card browser.
+- Note and card browser, with a Basic view of notes for most learners and an Advanced view of notes and cards.
 - Search and filtering.
 - Note editing.
 - Suspending, burying, burning, and unburning.

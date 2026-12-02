@@ -385,6 +385,31 @@ void main() {
         isSemantics(label: 'Done', value: '100%'),
       );
     });
+
+    testWidgets('Skeleton pulses its bars, and holds still without '
+        'animations', (tester) async {
+      const skeleton = Skeleton(child: SkeletonBar(width: 0.5, height: 20));
+      double opacity() => tester
+          .widget<FadeTransition>(find.byType(FadeTransition).last)
+          .opacity
+          .value;
+      await _pump(tester, skeleton);
+      final start = opacity();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(opacity(), isNot(start));
+      expect(tester.getSize(find.byType(Container).last).height, 20);
+
+      await _pump(
+        tester,
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: skeleton,
+        ),
+      );
+      expect(opacity(), 1);
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(opacity(), 1);
+    });
   });
 
   group('Panel', () {
