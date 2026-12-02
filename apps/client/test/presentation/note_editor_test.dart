@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memuki/domain/collection.dart';
@@ -12,6 +13,7 @@ import 'package:memuki/presentation/content/field_editor.dart';
 import 'package:memuki/presentation/home/home_screen.dart';
 import 'package:memuki/presentation/note_types/note_types_screen.dart';
 import 'package:memuki/presentation/notes/note_editor_screen.dart';
+import 'package:memuki/presentation/notes/tag_editor.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
@@ -122,6 +124,147 @@ void main() {
 
   Future<List<Note>> notes(WidgetTester tester) async =>
       (await tester.runAsync(() => repos.notes.notes(collection.id)))!;
+
+  group('tags', () {
+    Finder tagInput() => find.descendant(
+      of: find.byType(TagEditor),
+      matching: find.byType(TextField),
+    );
+
+    /// Types [text] in the tag input and presses [key].
+    Future<void> typeTag(
+      WidgetTester tester,
+      String text, {
+      LogicalKeyboardKey key = LogicalKeyboardKey.enter,
+    }) async {
+      await tester.tap(tagInput());
+      await tester.enterText(tagInput(), text);
+      await tester.pump();
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    Future<Set<String>> tagsOf(WidgetTester tester, NoteId note) async =>
+        (await tester.runAsync(() async {
+          final all = await repos.tags.tags(collection.id);
+          final ids = await repos.notes.tagIds(note);
+          return {
+            for (final t in all)
+              if (ids.contains(t.id)) t.name,
+          };
+        }))!;
+
+    /// Seeds a note 猫 tagged verbs, with godan below verbs, and opens it.
+    Future<Note> openTagged(WidgetTester tester) async {
+      await seed(tester);
+      final note = Note(
+        id: NoteId.generate(),
+        collectionId: collection.id,
+        noteTypeId: words.id,
+        fields: {word.id: '猫'},
+      );
+      await tester.runAsync(() async {
+        await repos.notes.createNote(note);
+        final verbs = Tag(
+          id: TagId.generate(),
+          collectionId: collection.id,
+          name: 'verbs',
+        );
+        await repos.tags.createTag(verbs);
+        await repos.tags.createTag(
+          Tag(
+            id: TagId.generate(),
+            collectionId: collection.id,
+            parentId: verbs.id,
+            name: 'godan',
+          ),
+        );
+        await repos.notes.addTag(note.id, verbs.id);
+      });
+      await pump(tester, at: '/notes/${note.id.value}');
+      await settle(tester);
+      return note;
+    }
+
+    editorTest('adds a suggested subtag by the words of its path with Enter, '
+        'saved with the note', (tester) async {
+      final note = await openTagged(tester);
+      expect(find.text('verbs'), findsOneWidget);
+
+      await tester.tap(tagInput());
+      await tester.enterText(tagInput(), 'verbs god');
+      await tester.pump();
+      await settle(tester);
+      expect(find.text('verbs › godan'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(await tagsOf(tester, note.id), {'verbs'}, reason: 'until Save');
+
+      await tap(tester, find.text('Save'));
+      expect(await tagsOf(tester, note.id), {'verbs', 'godan'});
+    });
+
+    editorTest('removes chips with × and with Backspace', (tester) async {
+      final note = await openTagged(tester);
+      await typeTag(tester, 'godan');
+      await tap(tester, find.bySemanticsLabel('Remove tag verbs'));
+      await tester.tap(tagInput());
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await settle(tester);
+      expect(find.text('verbs › godan'), findsNothing);
+
+      await tap(tester, find.text('Save'));
+      expect(await tagsOf(tester, note.id), isEmpty);
+    });
+
+    editorTest('makes a typed path below an existing tag, and the tags '
+        'along it, on save only', (tester) async {
+      final note = await openTagged(tester);
+      await typeTag(tester, 'verbs/ichidan');
+      await typeTag(tester, 'a > b');
+      await typeTag(tester, 'dropped');
+      await tap(tester, find.bySemanticsLabel('Remove tag dropped'));
+      final names = await tester.runAsync(
+        () async => [
+          for (final t in await repos.tags.tags(collection.id)) t.name,
+        ],
+      );
+      expect(names, hasLength(2), reason: 'made on save');
+
+      await tap(tester, find.text('Save'));
+      expect(await tagsOf(tester, note.id), {'verbs', 'ichidan', 'b'});
+      final tags = (await tester.runAsync(
+        () => repos.tags.tags(collection.id),
+      ))!;
+      Tag named(String name) => tags.singleWhere((t) => t.name == name);
+      expect(named('ichidan').parentId, named('verbs').id);
+      expect(named('b').parentId, named('a').id);
+      expect(tags.where((t) => t.name == 'dropped'), isEmpty);
+    });
+
+    editorTest('a new note keeps its tags for the next one', (tester) async {
+      await seed(tester);
+      await pump(tester, at: '/notes/new');
+      await settle(tester);
+      await typeTag(tester, 'animals');
+      expect(find.text('Save'), findsNothing);
+
+      for (final text in ['猫', '犬']) {
+        await type(tester, 0, text);
+        await tap(tester, find.text('Add'));
+        expect(find.text('animals'), findsOneWidget);
+      }
+      final added = await notes(tester);
+      expect(added, hasLength(2));
+      for (final note in added) {
+        expect(await tagsOf(tester, note.id), {'animals'});
+      }
+      expect(
+        await tester.runAsync(() => repos.tags.tags(collection.id)),
+        hasLength(1),
+      );
+    });
+  });
 
   editorTest('without note types it points to them', (tester) async {
     await seed(tester, withType: false);

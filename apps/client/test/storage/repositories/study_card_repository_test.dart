@@ -70,13 +70,13 @@ void main() {
     expect((await repos.cards.card(dog.id))!.deckId, other.id);
   });
 
-  test('cardIdsOfNotes lists the cards of the notes', () async {
+  test('cardsOfNotes lists the cards of the notes', () async {
     final (cat, catCard) = await japanese.addNote('猫');
     final (dog, dogCard) = await japanese.addNote('犬');
     await japanese.addNote('鳥');
     expect(
-      await repos.cards.cardIdsOfNotes([cat.id, dog.id]),
-      unorderedEquals([catCard.id, dogCard.id]),
+      await repos.cards.cardsOfNotes([cat.id, dog.id]),
+      unorderedEquals([catCard, dogCard]),
     );
   });
 

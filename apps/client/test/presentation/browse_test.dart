@@ -483,23 +483,60 @@ void main() {
       await settle(tester);
     }
 
-    browseTest('right-click suspends a row, then offers to unsuspend', (
+    Future<StudyCardState> stateOf(WidgetTester tester, String text) async {
+      final (_, card) = await noteOf(tester, text);
+      return (await tester.runAsync(
+        () => repos.cards.schedulingState(card.id),
+      ))!.state;
+    }
+
+    Future<void> selectAll(WidgetTester tester) async {
+      await tester.tap(inList('猫').first);
+      await settle(tester);
+      // The editor beside the table takes focus; the table gets it back.
+      await tester.tap(find.text('3 notes'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await settle(tester);
+    }
+
+    browseTest('right-click suspends a row, reports it, and undoes it', (
       tester,
     ) async {
       await pump(tester);
       await rightClick(tester, '猫');
-      expect(find.text('Unsuspend'), findsNothing);
-      await pick(tester, 'Suspend');
+      expect(find.text('Unsuspend 1 card'), findsNothing);
+      // One row: no heading of what the menu acts on.
+      expect(find.text('1 note · 1 card'), findsNothing);
+      await pick(tester, 'Suspend 1 card');
 
-      final (_, card) = await noteOf(tester, '猫');
-      expect(card.suspended, isTrue);
-      final (_, other) = await noteOf(tester, '犬');
-      expect(other.suspended, isFalse);
+      expect((await noteOf(tester, '猫')).$2.suspended, isTrue);
+      expect((await noteOf(tester, '犬')).$2.suspended, isFalse);
+      expect(find.text('Suspended 1 card'), findsOneWidget);
 
-      await rightClick(tester, '猫');
-      expect(find.text('Suspend'), findsNothing);
-      await pick(tester, 'Unsuspend');
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
       expect((await noteOf(tester, '猫')).$2.suspended, isFalse);
+      expect(find.text('Undone'), findsOneWidget);
+    });
+
+    browseTest('offers both ways for a mix of states', (tester) async {
+      await pump(tester);
+      await rightClick(tester, '猫');
+      await pick(tester, 'Suspend 1 card');
+      await selectAll(tester);
+      expect(find.text('3 notes selected'), findsOneWidget);
+      expect(find.text('3 cards'), findsOneWidget);
+      expect(find.text('Study · every card of these notes'), findsOneWidget);
+      expect(find.text('Suspend 2 cards'), findsOneWidget);
+      expect(find.text('Unsuspend 1 card'), findsOneWidget);
+      // No note has a tag but 文法, which has one.
+      expect(find.text('Remove tag from 3 notes…'), findsOneWidget);
+
+      await tester.tap(inList('犬').first, buttons: kSecondaryButton);
+      await settle(tester);
+      expect(find.text('3 notes · 3 cards'), findsOneWidget);
     });
 
     browseTest('the keyboard opens the menu on the selected row', (
@@ -508,53 +545,83 @@ void main() {
       await pump(tester);
       await tester.tap(inList('猫'));
       await settle(tester);
-      // The editor beside the table takes focus; the table gets it back.
       await tester.tap(find.text('3 notes'));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
       await tester.sendKeyEvent(LogicalKeyboardKey.f10);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
       await settle(tester);
-      expect(find.text('Bury until tomorrow'), findsOneWidget);
+      expect(find.text('Bury 1 card'), findsOneWidget);
     });
 
-    browseTest('moves a card to a picked deck', (tester) async {
+    browseTest('buries and unburies, and undoes the burial', (tester) async {
       await pump(tester);
       await rightClick(tester, '猫');
-      await pick(tester, 'Move to deck…');
+      await pick(tester, 'Bury 1 card');
+      expect((await noteOf(tester, '猫')).$2.buriedUntil, isNotNull);
+      expect(find.text('Buried 1 card until tomorrow'), findsOneWidget);
+
+      await rightClick(tester, '猫');
+      expect(find.text('Bury 1 card'), findsNothing);
+      await pick(tester, 'Unbury 1 card');
+      expect((await noteOf(tester, '猫')).$2.buriedUntil, isNull);
+
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect((await noteOf(tester, '猫')).$2.buriedUntil, isNotNull);
+    });
+
+    browseTest('moves a card to a picked deck, and back on undo', (
+      tester,
+    ) async {
+      await pump(tester);
+      final (_, before) = await noteOf(tester, '猫');
+      await rightClick(tester, '猫');
+      await pick(tester, 'Move 1 card to deck…');
       await pick(tester, 'Grammar');
-      final (_, card) = await noteOf(tester, '猫');
       final grammar = await tester.runAsync(
         () async => (await repos.collections.decks(
           (await repos.collections.collections()).single.id,
         )).firstWhere((d) => d.name == 'Grammar'),
       );
-      expect(card.deckId, grammar!.id);
+      expect((await noteOf(tester, '猫')).$2.deckId, grammar!.id);
+      expect(find.text('Moved 1 card to Grammar'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect((await noteOf(tester, '猫')).$2.deckId, before.deckId);
     });
 
-    browseTest('the summary burns every selected note and adds a new tag', (
+    browseTest('burns several after asking, then offers to unburn', (
       tester,
     ) async {
       await pump(tester);
-      await tester.tap(inList('猫'));
-      await tester.tap(find.text('3 notes'));
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
-      await settle(tester);
-      expect(find.text('3 notes selected'), findsOneWidget);
-
+      await selectAll(tester);
+      await pick(tester, 'Burn 3 cards');
+      expect(find.text('Burn 3 cards?'), findsOneWidget);
       await pick(tester, 'Burn');
       for (final text in ['猫', '犬', '文法']) {
-        final (_, card) = await noteOf(tester, text);
-        final state = await tester.runAsync(
-          () => repos.cards.schedulingState(card.id),
-        );
-        expect(state!.state, StudyCardState.burned);
+        expect(await stateOf(tester, text), StudyCardState.burned);
       }
-      expect(find.text('Burn'), findsNothing);
-      expect(find.text('Unburn'), findsOneWidget);
+      expect(find.text('Burn 3 cards'), findsNothing);
+      expect(find.text('Unburn 3 cards'), findsOneWidget);
 
-      await pick(tester, 'Add tag…');
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(await stateOf(tester, '猫'), StudyCardState.newCard);
+
+      await pick(tester, 'Burn 3 cards');
+      await pick(tester, 'Burn');
+      await pick(tester, 'Unburn 3 cards');
+      expect(await stateOf(tester, '犬'), isNot(StudyCardState.burned));
+      expect(find.text('Unburned 3 cards'), findsOneWidget);
+    });
+
+    browseTest('adds a new tag to the selection and removes it again', (
+      tester,
+    ) async {
+      await pump(tester);
+      await selectAll(tester);
+      await pick(tester, 'Add tag to 3 notes…');
       await pick(tester, 'New tag…');
       await tester.enterText(find.byType(TextField).last, 'animals');
       await tester.pump();
@@ -564,12 +631,49 @@ void main() {
         final tags = await tester.runAsync(() => repos.notes.tagIds(note.id));
         expect(tags, hasLength(text == '文法' ? 2 : 1));
       }
+      expect(find.text('Added “animals” to 3 notes'), findsOneWidget);
 
-      await pick(tester, 'Remove tag…');
-      expect(find.text('godan'), findsWidgets);
+      await pick(tester, 'Remove tag from 3 notes…');
       await pick(tester, 'animals');
       final (note, _) = await noteOf(tester, '猫');
       expect(await tester.runAsync(() => repos.notes.tagIds(note.id)), isEmpty);
+      expect(find.text('Removed “animals” from 3 notes'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(
+        await tester.runAsync(() => repos.notes.tagIds(note.id)),
+        hasLength(1),
+      );
+    });
+
+    browseTest('acts on the cards selected in card rows', (tester) async {
+      await pump(tester);
+      await rowKind(tester, 'Cards');
+      await tester.tap(inList('猫').first);
+      await settle(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.tap(inList('犬').first);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await settle(tester);
+      expect(find.text('2 cards selected'), findsOneWidget);
+      expect(find.text('From 2 notes'), findsOneWidget);
+      expect(find.text('Study'), findsOneWidget);
+
+      await tester.tap(inList('犬').first, buttons: kSecondaryButton);
+      await settle(tester);
+      expect(find.text('2 cards · 2 notes'), findsOneWidget);
+      await pick(tester, 'Suspend 2 cards');
+      expect((await noteOf(tester, '猫')).$2.suspended, isTrue);
+      expect((await noteOf(tester, '文法')).$2.suspended, isFalse);
+
+      await tester.tap(
+        find.byTooltip('Clear selection').evaluate().isEmpty
+            ? find.bySemanticsLabel('Clear selection')
+            : find.byTooltip('Clear selection'),
+      );
+      await settle(tester);
+      expect(find.text('2 cards selected'), findsNothing);
     });
 
     browseTest('deletes the selected notes after asking', (tester) async {
@@ -581,6 +685,7 @@ void main() {
       expect(inList('犬'), findsNothing);
       expect(inList('猫'), findsOneWidget);
       expect(find.byType(NoteEditorScreen), findsNothing);
+      expect(find.text('Deleted 1 note'), findsOneWidget);
     });
   });
 

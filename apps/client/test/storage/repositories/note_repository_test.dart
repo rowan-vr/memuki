@@ -147,11 +147,13 @@ void main() {
       await repos.notes.addTagToNotes([cat.id, dog.id], tag.id);
       expect(await repos.notes.tagIds(cat.id), {tag.id});
       expect(await repos.notes.tagIds(dog.id), {tag.id});
-      expect(await repos.notes.tagIdsOfNotes([dog.id, bird.id]), {tag.id});
-      expect(await repos.notes.tagIdsOfNotes([bird.id]), isEmpty);
+      expect(await repos.notes.tagsOfNotes([dog.id, bird.id]), {
+        dog.id: {tag.id},
+      });
+      expect(await repos.notes.tagsOfNotes([bird.id]), isEmpty);
 
       await repos.notes.removeTagFromNotes([cat.id, dog.id, bird.id], tag.id);
-      expect(await repos.notes.tagIdsOfNotes([cat.id, dog.id]), isEmpty);
+      expect(await repos.notes.tagsOfNotes([cat.id, dog.id]), isEmpty);
     });
 
     test('added to several notes changes none if one is missing', () async {
