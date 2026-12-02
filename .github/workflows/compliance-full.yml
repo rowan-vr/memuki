@@ -3,14 +3,15 @@ name: Compliance (full)
 # Full licence analysis with ORT (including a ScanCode scan of every
 # distributed dependency), vulnerability advice, SBOMs, and third-party
 # notices. Too slow for every pull request, so it runs weekly, on releases, on
-# demand, and on pull requests that change the policy or this workflow. See
-# docs/COMPLIANCE.md.
+# demand, and on pull requests that change a lockfile, the policy, or this
+# workflow. See docs/COMPLIANCE.md.
 
 on:
   pull_request:
     paths:
       - .ort.yml
       - REUSE.toml
+      - "**/pubspec.lock"
       - compliance/**
       - .github/workflows/compliance-full.yml
   schedule:

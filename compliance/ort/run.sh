@@ -16,13 +16,20 @@ out=$(mkdir -p "${1:-$root/build/ort}" && cd "${1:-$root/build/ort}" && pwd)
 home=${ORT_HOME:-$HOME/.cache/memuki-ort}
 mkdir -p "$home"
 
+# ORT runs `flutter pub get` in the project, which rewrites .dart_tool with
+# container paths, so it analyses a copy and leaves the checkout untouched.
+src=$(mktemp -d)
+trap 'rm -rf "$src"' EXIT
+git -C "$root" ls-files -z --cached --others --exclude-standard |
+  tar -C "$root" --null --ignore-failed-read -T - -cf - | tar -C "$src" -xf -
+
 ort() {
   docker run --rm \
     -u "$(id -u):$(id -g)" \
     -e HOME=/home/ort \
     -e FLUTTER_VERSION="$(jq -r .flutter "$root/.fvmrc")-stable" \
     -v "$home:/home/ort" \
-    -v "$root:/project" \
+    -v "$src:/project" \
     -v "$out:/out" \
     "$image" \
     --info -c /project/compliance/ort/config.yml -P ort.forceOverwrite=true \

@@ -11,10 +11,10 @@ This document describes the licence policy, the checks that enforce it, and how 
 | REUSE | Every pull request and push to `main` | [`compliance.yml`](../.github/workflows/compliance.yml) | Every file has copyright and licence information (`REUSE.toml`). |
 | Dependency review | Every pull request | `compliance.yml` | Fails on dependencies that the pull request adds with a high or critical vulnerability, or with a licence outside the policy's `allow` category. |
 | Trivy | Every pull request and push to `main` | `compliance.yml` | Fixable high and critical vulnerabilities in lockfiles, committed secrets, and Dockerfile and infrastructure misconfigurations. |
-| ORT | Weekly, on each published release, on demand, and on pull requests that change the policy | [`compliance-full.yml`](../.github/workflows/compliance-full.yml) | Analyses every direct and transitive dependency and the [bundled components](#bundled-components), scans the source of every distributed dependency with ScanCode, checks the results against the policy, queries OSV for vulnerabilities, and generates SBOMs and third-party notices. |
+| ORT | Weekly, on each published release, on demand, and on pull requests that change a `pubspec.lock` or the policy | [`compliance-full.yml`](../.github/workflows/compliance-full.yml) | Analyses every direct and transitive dependency and the [bundled components](#bundled-components), scans the source of every distributed dependency with ScanCode, checks the results against the policy, queries OSV for vulnerabilities, and generates SBOMs and third-party notices. |
 | Trivy (full) | Same as ORT | `compliance-full.yml` | All severities plus Trivy's licence detection, uploaded to code scanning. |
 
-Pull request checks take seconds to minutes. The first ORT scan takes over an hour, so it runs on a schedule and only on pull requests that change the policy (`.ort.yml`, `REUSE.toml`, `compliance/`, or its workflow). Scan results are cached by package version, so later runs scan only new or changed dependencies.
+Pull request checks take seconds to minutes. The first ORT scan takes over an hour, so it runs on a schedule and only on pull requests that change a `pubspec.lock` or the policy (`.ort.yml`, `REUSE.toml`, `compliance/`, or its workflow). Scan results are cached by package version, so later runs scan only new or changed dependencies.
 
 Dependency review learns licences from GitHub's dependency graph, which often has no licence for pub packages. It does not fail on an unknown licence; ORT is the authoritative check.
 
