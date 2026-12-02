@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/presentation/components/buttons.dart';
 import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/indicators.dart';
+import 'package:memuki/presentation/components/menu.dart';
 import 'package:memuki/presentation/components/panel.dart';
 import 'package:memuki/presentation/components/pressable.dart';
 import 'package:memuki/presentation/components/rows.dart';
+import 'package:memuki/presentation/components/screen.dart';
 import 'package:memuki/presentation/components/segmented_choice.dart';
 import 'package:memuki/presentation/theme/app_theme.dart';
 import 'package:memuki/presentation/theme/memuki_colors.dart';
@@ -466,5 +468,40 @@ void main() {
       );
       expect(dark.first.color.a, greaterThan(light.first.color.a));
     });
+  });
+
+  testWidgets('a row drops its focus ring once its menu closes', (
+    tester,
+  ) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    late PressState row;
+    await _pump(
+      tester,
+      Pressable(
+        onPressed: () {},
+        builder: (context, state) {
+          row = state;
+          return Menu(
+            items: [MenuItem(label: 'Rename', onPressed: () {})],
+            builder: (context, toggle) => IconAction(
+              icon: MemukiIcons.more,
+              semanticLabel: 'Actions',
+              onPressed: toggle,
+            ),
+          );
+        },
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    expect(row.focused, isFalse);
   });
 }

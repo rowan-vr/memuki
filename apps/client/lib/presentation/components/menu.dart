@@ -50,6 +50,10 @@ class _MenuState extends State<Menu> {
   final _menu = OverlayPortalController();
   final _link = LayerLink();
 
+  /// Unfocused before the menu hides: a focused node that just leaves the
+  /// tree never tells its ancestors, so the control's row kept its focus ring.
+  final _scope = FocusScopeNode(debugLabel: 'Menu');
+
   static const _maxWidth = 300.0;
 
   /// Whether the menu lines up with the control's end rather than its
@@ -64,7 +68,18 @@ class _MenuState extends State<Menu> {
       final left = box.localToGlobal(Offset.zero, ancestor: overlay).dx;
       _alignEnd = left + _maxWidth > overlay.size.width;
     }
-    _menu.toggle();
+    _menu.isShowing ? _hide() : _menu.show();
+  }
+
+  void _hide() {
+    _scope.unfocus();
+    _menu.hide();
+  }
+
+  @override
+  void dispose() {
+    _scope.dispose();
+    super.dispose();
   }
 
   @override
@@ -87,12 +102,11 @@ class _MenuState extends State<Menu> {
       followerAnchor: _alignEnd ? Alignment.topRight : Alignment.topLeft,
       offset: const Offset(0, Spacing.xs),
       child: TapRegion(
-        onTapOutside: (_) => _menu.hide(),
+        onTapOutside: (_) => _hide(),
         child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _menu.hide,
-          },
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): _hide},
           child: FocusScope(
+            node: _scope,
             autofocus: true,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -113,7 +127,7 @@ class _MenuState extends State<Menu> {
                             onPressed: item.onPressed == null
                                 ? null
                                 : () {
-                                    _menu.hide();
+                                    _hide();
                                     item.onPressed!();
                                   },
                           ),
