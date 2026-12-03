@@ -7,9 +7,9 @@ This document lists what Memuki must do. Phasing is in [ROADMAP.md](ROADMAP.md);
 | Platform | Introduced | Notes |
 |---|---|---|
 | Linux | Milestone A | Primary development platform |
-| Android, iOS | Milestone D | Full feature parity with desktop |
-| Windows, macOS | Milestone D | Validated before support is claimed |
-| Web | Milestone E | `app.memuki.net`; browser storage limits apply |
+| Android, iOS | Milestone C | Full feature parity with desktop |
+| Windows, macOS | Milestone C | Validated before support is claimed |
+| Web | Milestone C | `app.memuki.net`; browser storage limits apply |
 
 ## Functional requirements
 
@@ -68,6 +68,7 @@ This document lists what Memuki must do. Phasing is in [ROADMAP.md](ROADMAP.md);
 
 - Import Anki `.apkg` (and `.colpkg` where compatible): notes, note types, cards, tags, media, review history, and scheduling state where compatible.
 - Anki templates are converted to Memuki templates; styling and scripts are not imported, and anything dropped is reported.
+- Importing the same Anki collection again adds new notes and leaves notes already imported, and their progress, unchanged.
 - Verified local backups and restore.
 - Structured export including media and review history.
 
@@ -80,6 +81,7 @@ This document lists what Memuki must do. Phasing is in [ROADMAP.md](ROADMAP.md);
 
 ### Later milestones
 
+- Publishing and subscribing to shared decks with personal progress, a public web catalog with ratings, comments, previews, and quick study (Milestone D).
 - OCR, image, document, subtitle, and audio capture feeding the same mining pipeline (Milestone F).
 - Plugin SDK and first-party browser extension (Milestone G).
 - Courses, classrooms, and institutional reporting (Milestone H).

@@ -65,7 +65,7 @@ Decided in Phase 1. See [ROADMAP.md](ROADMAP.md#phase-1--domain-models-and-persi
 
 - **IDs:** client-generated UUIDv7.
 - **Ordering:** hybrid logical clock (HLC) timestamps on every change, rather than wall-clock time. A timestamp is wall-clock milliseconds, a counter, and the device's random node ID, stored as fixed-width hex text (`<12 ms>-<4 counter>-<16 node>`) so text order is timestamp order. The device's node ID and latest timestamp are kept in a local `device` table, so the clock never goes backwards across restarts. Received timestamps are merged into the clock and stored too. A received timestamp more than a minute ahead of the local wall clock is rejected, so a device with a wrong clock cannot win every conflict.
-- **Deletion:** tombstones; rows are not hard-deleted while sync may still reference them. Every synced row has an `hlc` (its last change) and a `deleted` flag. A delete tombstones only the row it targets; the rows below it keep their flag and timestamp. Views in `views.drift` decide what is visible: a row is visible while its own flag is clear and its parents are visible, and a note that has cards is visible while one of its cards is. Reads go through these views. Undoing a delete, including through sync, brings back everything below it, and a delete does not overwrite concurrent changes to the rows below. Removing tombstones for good is part of Phase 8; purging a row must also remove the rows it hides.
+- **Deletion:** tombstones; rows are not hard-deleted while sync may still reference them. Every synced row has an `hlc` (its last change) and a `deleted` flag. A delete tombstones only the row it targets; the rows below it keep their flag and timestamp. Views in `views.drift` decide what is visible: a row is visible while its own flag is clear and its parents are visible, and a note that has cards is visible while one of its cards is. Reads go through these views. Undoing a delete, including through sync, brings back everything below it, and a delete does not overwrite concurrent changes to the rows below. Removing tombstones for good is part of Phase 7; purging a row must also remove the rows it hides.
 - **Merge granularity:** per-field last-writer-wins on notes, per-entity on other entities. Each note field value is its own row with its own timestamp, and an update only stamps the values that changed.
 - **Outbox:** every local change is recorded for later sync. The outbox holds one entry per changed entity (table, key, timestamp); later changes to the same entity overwrite its entry. Sync reads the entity's current row, which may be a tombstone, when pushing.
 - **Recording:** repositories stamp each write with one new timestamp and record every row carrying it in the outbox, in the same transaction. Triggers reject an update of a synced row that does not change its `hlc`, and any update of a review event, so no change escapes the outbox.
@@ -76,7 +76,7 @@ Decided in Phase 1. See [ROADMAP.md](ROADMAP.md#phase-1--domain-models-and-persi
 - Review events are immutable and append-only.
 - Scheduling state is a materialized cache that can be rebuilt by replaying a card's review events through the scheduler.
 - Undo appends a compensating event that refers to the event it cancels; it does not delete the original event. An event is in effect unless an undo in effect refers to it, so undoing an undo is a redo. Replay applies only the reviews, burns, and unburns in effect. Undo cancels the latest of these; redo cancels the latest undo while only undos and redos follow it.
-- Deleting a card tombstones the card and keeps its events, so recreating the card (same derived ID) restores its history. Whether events are removed when tombstones are purged is open (Phase 8).
+- Deleting a card tombstones the card and keeps its events, so recreating the card (same derived ID) restores its history. Whether events are removed when tombstones are purged is open (Phase 7).
 - Each event records the scheduler ID, scheduler version, and preset version used, the reviewing device's UTC offset, and the card's state before the event (new, learning, review, relearning, or burned). The state before is derivable by replay but recorded, so queues and statistics can tell new, learning, and review answers apart with plain queries. Replay applies each event with the scheduler version recorded on it, so every released scheduler version stays available, and computes study days in the recorded offset rather than the replaying device's time zone. Every device therefore rebuilds the same state from the same events.
 - Replay uses the preset version recorded on each event, and the collection's current study day start. An event whose scheduler version or preset version is unknown (such as old test data) is replayed with the card's current preset and the latest version of its scheduler, and reported. A card whose history cannot be replayed at all keeps its stored state and is reported. Replay has no side effects such as leech tags.
 - Applying new configuration to existing cards is an explicit reschedule operation, never a side effect of replay.
@@ -282,7 +282,7 @@ A template is content in the same format, whose marks place fields:
 - **Repositories:** one per aggregate (collections and decks, tags, note types, notes, cards, review history). They map rows to domain models and enforce invariants that span entities: parent changes cannot create cycles, tag names are unique among siblings ignoring case, and a note's fields and cards match its note type. Each write runs in a transaction; callers group several writes by wrapping them in one. Hierarchy walks use recursive queries with `UNION` and a depth limit of 64, so a cycle in corrupt data is logged instead of hanging the app.
 - **Migrations:** the schema is versioned, with a snapshot of each version and generated migration tests. An upgrade runs in one transaction and is rejected if it leaves foreign key violations; native builds copy the database before upgrading. A database from a newer schema version is not opened.
 - Measurements and limits are in the [browser storage spike](spikes/browser-storage.md).
-- **Media:** stored outside the main database, content-addressed by SHA-256 hash, so sync can verify integrity. Each collection has its own folder (`media/<collection ID>/<hash>`), so identical media is stored once per collection and a collection's media can be synced, shared, or exported on its own. A file is written to a temporary file while it is hashed, flushed, and renamed into place before its `media_assets` row is written, so a row never points to a missing or partial file. Deleting media tombstones the row and keeps the file until tombstones are purged (Phase 8). The MIME type is detected from the file's first bytes and name, falling back to the type the caller gives. Containers such as WebM and MP4 hold sound or video, which their first bytes do not tell apart, so where both say sound or video the name decides. Adding a file again corrects its type when it is detected differently. Storage goes through a `MediaStore` interface; native builds use the file system, and the web store is part of Milestone E.
+- **Media:** stored outside the main database, content-addressed by SHA-256 hash, so sync can verify integrity. Each collection has its own folder (`media/<collection ID>/<hash>`), so identical media is stored once per collection and a collection's media can be synced, shared, or exported on its own. A file is written to a temporary file while it is hashed, flushed, and renamed into place before its `media_assets` row is written, so a row never points to a missing or partial file. Deleting media tombstones the row and keeps the file until tombstones are purged (Phase 7). The MIME type is detected from the file's first bytes and name, falling back to the type the caller gives. Containers such as WebM and MP4 hold sound or video, which their first bytes do not tell apart, so where both say sound or video the name decides. Adding a file again corrects its type when it is detected differently. Storage goes through a `MediaStore` interface; native builds use the file system, and the web store is part of Milestone C.
 - **Search index:** `note_search` is an FTS5 table with the trigram tokenizer holding the plain text of each field value, its rowid that of the `note_fields` row. It is derived and local: never synced, written with the value, and rebuilt by an upgrade that rebuilds `note_fields`. Tombstoned values keep their rows, and search skips them through `note_fields`. Searches use `LIKE`, which the trigram index serves for three or more characters and scans for shorter ones, so one- and two-character Japanese words are found; a pattern with an `ESCAPE` clause is not served by the index, so it is added only when the text has wildcard characters.
 - **Dictionaries:** each installed package is stored and indexed separately from the user's collections, and can be removed without touching study data. **Proposed:** packages ship as prebuilt SQLite databases, so installing one is a file copy rather than a row-by-row import.
 
@@ -345,7 +345,7 @@ memuki/
 │   └── teacher-dashboard/   # Milestone H
 ├── packages/                # Extracted Dart packages (domain, scheduler, mining, design_system)
 ├── services/
-│   └── sync-server/         # Milestone C
+│   └── sync-server/         # Milestone B
 ├── contracts/
 │   └── sync/                # Sync protocol definitions
 ├── dictionaries/            # Dictionary package builders; built packages carry upstream data licences
@@ -361,14 +361,14 @@ memuki/
 | D1 | Single Flutter client for all platforms | Decided | 0 |
 | D2 | Native card rendering from Memuki templates; no user HTML/CSS/JS | Decided | 3 |
 | D3 | Multiple collections per user, each containing decks | Decided | 1 |
-| D4 | Anki is a one-time migration source, not an ongoing exchange target | Decided | 6 |
+| D4 | Anki is a one-way import source; imports can be repeated, with no two-way exchange | Decided | 5 |
 | D5 | UI localization infrastructure from Phase 0 | Decided | 0 |
 | D6 | Client-generated UUIDv7 IDs, HLC timestamps, tombstones | Decided | 1 |
 | D7 | Append-only review log with rebuildable scheduling state | Decided | 1–2 |
 | D8 | Content-addressed media storage | Decided | 1 |
 | D9 | SQLite via Drift on native and web | Decided | 1 |
-| D10 | Sync server relays change batches; clients perform all merging | Decided | 7 |
-| D11 | Collections are the unit of sync, sharing, and access control | Decided | 7 |
+| D10 | Sync server relays change batches; clients perform all merging | Decided | 6 |
+| D11 | Collections are the unit of sync, sharing, and access control | Decided | 6 |
 | D12 | AGPL-3.0-or-later for all code, with a contributor licence agreement | Decided | 0 |
 | D13 | Dictionary data licensed separately under upstream licences | Decided | 0 |
 | D14 | Trademark policy for the Memuki name | Decided | 0 |
@@ -382,11 +382,11 @@ memuki/
 | D22 | Generated code (routes, localizations) is committed; CI fails if it is stale | Decided | 0 |
 | D23 | Note types belong to one collection; reuse across collections by copying | Decided | 1 |
 | D24 | Nested decks via an optional parent deck in the same collection | Decided | 1 |
-| D25 | Web app served with COOP/COEP headers so browser storage uses OPFS | Decided | 12 |
+| D25 | Web app served with COOP/COEP headers so browser storage uses OPFS | Decided | 11 |
 | D26 | Immutable domain models generated with `freezed`; storage rows are separate and mapped | Decided | 1 |
 | D27 | Tags are collection-scoped entities with optional parents; note membership is a separate synced relation | Decided | 1 |
 | D28 | Cross-collection references rejected by composite foreign keys; `collection_id` is immutable | Decided | 1 |
-| D29 | Parent cycles from concurrent moves are broken at merge by detaching the node whose parent change has the highest HLC | Proposed | 8 |
+| D29 | Parent cycles from concurrent moves are broken at merge by detaching the node whose parent change has the highest HLC | Proposed | 7 |
 | D30 | Deleting a deck hides its subdecks and cards, and notes left without visible cards; deleting a tag hides its subtree and removes it from notes | Decided | 1 |
 | D31 | Outbox lists changed entities, coalesced per entity; sync reads current rows (including tombstones) at push time | Decided | 1 |
 | D32 | HLC timestamps stored as fixed-width hex text; stamped and recorded by repositories | Decided | 1 |
@@ -417,4 +417,4 @@ memuki/
 - **End-to-end encryption.** Enabled by D10; whether it is default, optional, or deferred is undecided.
 - **Plugin licensing.** Whether plugins built against the Milestone G SDK must be AGPL-3.0, or whether the SDK carries a licence exception or permissive licence.
 - **FSRS.** Roadmap placement, implementation (e.g. `dart-fsrs` or a custom port), and where parameter optimization runs, including on web.
-- **Known-word layer.** Tracking knowledge per word (dictionary entry or lexeme) on top of notes and cards, by linking notes to dictionary entries through their source attribution and deriving word status from card states. It would support duplicate detection and showing known words while mining (Phase 5b). Notes and cards remain the unit of content and scheduling.
+- **Known-word layer.** Tracking knowledge per word (dictionary entry or lexeme) on top of notes and cards, by linking notes to dictionary entries through their source attribution and deriving word status from card states. It would support duplicate detection and showing known words while mining (Phase 16). Notes and cards remain the unit of content and scheduling.

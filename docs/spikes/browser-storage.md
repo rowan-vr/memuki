@@ -68,10 +68,10 @@ Headless runs, total PSS of the browser processes. Only comparable between headl
 - Drift is the database access library on all platforms (D9).
 - The web app is served with COOP/COEP headers (D25). Cross-origin resources must opt in through CORP or CORS, or the app uses `COEP: credentialless`; sign-in cannot rely on popups under `COOP: same-origin`.
 - The web app requests persistent storage and shows a warning when running on the IndexedDB fallback.
-- Dictionary packages are proposed as prebuilt SQLite databases (Phase 5a).
+- Dictionary packages are proposed as prebuilt SQLite databases (Phase 15).
 
 ## Not covered
 
-- **Safari/WebKit.** Playwright's WebKit build does not run on the test system (Arch Linux). Safari's storage behaviour, including eviction of data for sites unused for seven days, is verified in Phase 12.
+- **Safari/WebKit.** Playwright's WebKit build does not run on the test system (Arch Linux). Safari's storage behaviour, including eviction of data for sites unused for seven days, is verified in Phase 11.
 - **Quota exhaustion.** Reported quota was about 10 GB in Chromium; behaviour when it runs out was not tested.
 - **Mobile browsers.**
