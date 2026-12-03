@@ -11,12 +11,14 @@ Memuki is a free, open-source, offline-first, cross-platform spaced-repetition a
 - [Architecture](docs/ARCHITECTURE.md): design and decision log
 - [Roadmap](docs/ROADMAP.md): milestones, phases, and per-phase decisions
 - [Development](docs/DEVELOPMENT.md): setup, running, testing, and building
+- [Licence compliance](docs/COMPLIANCE.md): licence policy, dependency checks, SBOMs
 
 ## Repository layout
 
 ```text
 apps/client/   Flutter application
 docs/          Project documentation
+compliance/    Licence policy, ORT configuration, bundled component inventory
 .github/       CI workflows
 ```
 
@@ -39,6 +41,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require agreeing to the [C
 
 ## Licence
 
-Memuki's code is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+Memuki's code is licensed under the [GNU Affero General Public License, version 3 or later](LICENSE) (`AGPL-3.0-or-later`). Copyright and licence information for every file is in [`REUSE.toml`](REUSE.toml).
 
-Dictionary data is not covered by this licence; each dictionary package carries its own upstream licence and attribution. Use of the "Memuki" name is covered by the [trademark policy](docs/TRADEMARK.md).
+Third-party dependencies, native libraries, fonts, and other assets keep their own licences; see [Licence compliance](docs/COMPLIANCE.md). Dictionary data is not covered by this licence; each dictionary package carries its own upstream licence and attribution. Use of the "Memuki" name is covered by the [trademark policy](docs/TRADEMARK.md).

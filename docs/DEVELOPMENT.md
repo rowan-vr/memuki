@@ -206,6 +206,8 @@ The Linux build runs only after the checks pass. CI reads the Flutter version fr
 
 The **Client CI** job summarizes the run: it fails if any client job failed and passes if they succeeded or were skipped. Branch protection requires this one job, so pull requests that do not touch the client are not blocked waiting for skipped checks.
 
+[`.github/workflows/compliance.yml`](../.github/workflows/compliance.yml) checks REUSE, dependency licences, and vulnerabilities on every pull request; the full licence scan runs weekly and on releases. See [Licence compliance](COMPLIANCE.md).
+
 ## IDE setup
 
 Point the IDE at the FVM-managed SDK, `.fvm/flutter_sdk` in the repository root, rather than a system Flutter installation. Otherwise the IDE may analyze and run with a different Flutter version.

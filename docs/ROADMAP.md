@@ -56,7 +56,7 @@ Anki remains the primary study tool until Milestone D. Collections imported befo
 - Unit and widget test infrastructure.
 - GitHub Actions: formatting, analysis, tests, Linux build, dependency caching, path-based triggers.
 - Development setup and conventions documented.
-- `LICENSE` (AGPL-3.0), contributor licence agreement, and trademark policy.
+- `LICENSE` (AGPL-3.0-or-later), contributor licence agreement, and trademark policy.
 
 ### Decisions
 
@@ -66,7 +66,7 @@ Anki remains the primary study tool until Milestone D. Collections imported befo
 | State management and DI: Riverpod | Decided — D20 |
 | Japanese text: bundled Noto Sans JP as the app typeface | Decided — D21 |
 | Generated code committed; CI checks it is up to date | Decided — D22 |
-| AGPL-3.0 for code, CLA for contributions, dictionary data under upstream licences, trademark policy | Decided — see [ARCHITECTURE.md](ARCHITECTURE.md#licensing) |
+| AGPL-3.0-or-later for code, CLA for contributions, dictionary data under upstream licences, trademark policy | Decided — see [ARCHITECTURE.md](ARCHITECTURE.md#licensing) |
 
 ### Acceptance Criteria
 

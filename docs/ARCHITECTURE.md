@@ -312,10 +312,10 @@ Internal interfaces (providers, capture sources, mining processors) are designed
 
 ## Licensing
 
-- **Code:** AGPL-3.0 for the client, sync server, and all other code in this repository.
+- **Code:** AGPL-3.0-or-later for the client, sync server, and all other code in this repository. Every file carries SPDX copyright and licence information in `REUSE.toml`.
 - **Contributions:** contributors sign a contributor licence agreement (CLA). This keeps the ability to dual-license commercially and to distribute through app stores whose terms conflict with the AGPL.
 - **Dictionary data:** not covered by the code licence. Each dictionary package keeps its upstream licence (e.g. CC BY-SA for JMdict, KANJIDIC2, Jitendex, KanjiVG, Kaikki/Wiktionary) and ships its own licence and attribution metadata. Source-specific conditions, such as the EDRDG licence terms, are reviewed before a package is redistributed.
-- **Bundled fonts:** keep their upstream licences. Noto Sans JP is under the SIL Open Font License 1.1 (`apps/client/assets/fonts/NotoSansJP/OFL.txt`).
+- **Third-party components:** dependencies, native libraries, codecs, fonts, and other assets keep their upstream licences. Each must be compatible with AGPL-3.0-or-later and, for app store builds, with app store terms; the CLA does not cover them. The policy and its automated checks are described in [COMPLIANCE.md](COMPLIANCE.md). Bundled fonts (Noto Sans JP, Zen Maru Gothic) are under the SIL Open Font License 1.1.
 - **No reused Anki or Yomitan code.** Anki import is implemented from the file format; Japanese deinflection is implemented in Memuki.
 - **Name:** "Memuki" is governed by the [trademark policy](TRADEMARK.md), independent of the code licence. The name is not registered yet.
 
@@ -355,7 +355,7 @@ memuki/
 | D9 | SQLite via Drift on native and web | Decided | 1 |
 | D10 | Sync server relays change batches; clients perform all merging | Decided | 7 |
 | D11 | Collections are the unit of sync, sharing, and access control | Decided | 7 |
-| D12 | AGPL-3.0 for all code, with a contributor licence agreement | Decided | 0 |
+| D12 | AGPL-3.0-or-later for all code, with a contributor licence agreement | Decided | 0 |
 | D13 | Dictionary data licensed separately under upstream licences | Decided | 0 |
 | D14 | Trademark policy for the Memuki name | Decided | 0 |
 | D15 | Default scheduler: deterministic learning/relearning steps; SM-2-style review intervals | Decided | 2 |
