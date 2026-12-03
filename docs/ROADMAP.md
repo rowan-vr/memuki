@@ -769,7 +769,8 @@ Subscribing:
 - The subscriber picks a collection and a place in its deck tree; the deck can be moved or renamed later without affecting updates.
 - The deck and the note types it uses are copied into that collection; notes keep their published identifiers, so updates are matched by identifier, not by location.
 - Cards, scheduling state, and review history of subscribed decks belong to the subscriber.
-- Author updates reach subscribers on sync without resetting progress; deleted notes keep their review history.
+- Author updates are downloaded on sync but applied only when the subscriber accepts them. The subscriber is told who updated which deck and how many notes were added, changed, and deleted, and can preview the changes, update, or skip. Skipped updates stay available, and later updates are combined with them.
+- Updating never resets progress; deleted notes keep their review history.
 - Personal edits and tags on shared notes, and handling of author changes to the same note.
 - Fork: copy a shared deck into a personal collection that receives no further updates.
 - Unsubscribe, keeping a personal copy or removing the deck.
@@ -782,13 +783,14 @@ Subscribing:
 | Unit of sharing | Decks. Collections remain the unit of sync and access control (D11, D53) | Decided |
 | Subscriber progress | A personal copy in the subscriber's collection, kept up to date by matching identifiers, as repeated Anki imports do (Phase 5) | Decided |
 | Duplicate note types | Subscribing copies the deck's note types, which can duplicate similar ones already in the collection; merging is not part of this phase | Proposed |
+| Applying author updates | Only when the subscriber accepts them; never automatic | Decided |
 | Personal edits to shared notes | Kept over author updates, or replaced by them with a notice | Open |
 | Encryption of shared decks | Public decks cannot be end-to-end encrypted; depends on the encryption decision in Phase 6 | Open |
 
 ### Acceptance Criteria
 
 - An author publishes a deck and another account subscribes to it from a link.
-- Author updates reach subscribers without resetting their progress.
+- Author updates are applied only after the subscriber accepts them, and never reset progress.
 - A subscriber's progress is never visible to the author or other subscribers.
 - Unsubscribing or unpublishing never deletes a subscriber's review history.
 
@@ -829,7 +831,7 @@ Subscribing:
 ### Acceptance Criteria — Milestone D
 
 - Public decks can be found, previewed, and quick-studied on the web without an account.
-- Author updates reach subscribers without resetting their progress.
+- Author updates are applied only after the subscriber accepts them, and never reset progress.
 - A deck can be subscribed to from its web page in a few actions.
 - Note types and templates can be shared and reused.
 - Content can be reported, and reported content can be removed.

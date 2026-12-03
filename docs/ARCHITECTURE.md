@@ -299,7 +299,7 @@ A template is content in the same format, whose marks place fields:
 
 - The server stores and serves change batches without interpreting their contents. All merge and conflict logic runs in the client, deterministically, using the identity and review-log model above.
 - Collections are the unit of sync. Access control is per collection.
-- Decks are the unit of sharing. Publishing a deck copies it, with the note types and media it uses, into a published collection. Subscribers hold a personal copy anywhere in their own collections, kept up to date by matching identifiers, so their scheduling state and review history stay in their own collection.
+- Decks are the unit of sharing. Publishing a deck copies it, with the note types and media it uses, into a published collection. Subscribers hold a personal copy anywhere in their own collections, so their scheduling state and review history stay in their own collection. Author updates are applied to the copy by matching identifiers, only when the subscriber accepts them.
 - Clients push and pull change batches incrementally using per-collection cursors.
 - Operations are idempotent; retries never create duplicates.
 - Clients periodically upload compacted collection snapshots so new devices can bootstrap without replaying full history.
@@ -411,7 +411,7 @@ memuki/
 | D50 | Search matches field plain text through a local FTS5 trigram index that is derived from field values and never synced | Decided | 4 |
 | D51 | The browser has a Basic view (default; notes by content, cards by progress) and an Advanced view (notes or cards, all filters and columns), sharing one implementation | Decided | 4 |
 | D52 | Sounds play through audioplayers and videos through video_player, using each platform's own player; Linux and Windows play video through media_kit (libmpv), so no player library is bundled on mobile or web | Decided | 4 |
-| D53 | Decks are the unit of sharing: published through a published collection, held by subscribers as a personal copy placed anywhere and updated by matching identifiers | Decided | 13 |
+| D53 | Decks are the unit of sharing: published through a published collection, held by subscribers as a personal copy placed anywhere and updated by matching identifiers when the subscriber accepts an update | Decided | 13 |
 
 ## Open questions
 
