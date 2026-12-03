@@ -754,11 +754,11 @@ Dictionary search and mining on mobile are part of Milestone E.
 
 Publishing:
 
-- Publish a deck, with its subdecks, note types, templates, tags, and media, as a shared collection.
+- Publish a deck from any collection. Publishing copies the deck, its subdecks, and the note types, templates, tags, and media they use into a published collection; the author keeps studying and editing the original, and changes to it are published on sync.
 - The author's scheduling state and review history are never published.
 - Visibility: private (invite link), unlisted, or public.
 - Licence and attribution metadata, required for public decks.
-- Co-authors with write access through per-collection access control.
+- Co-authors with write access through access control on the published collection.
 - Updates: new, changed, and deleted notes are published as change batches through the existing sync protocol.
 - Unpublishing, and author account deletion, with defined behaviour for existing subscribers.
 - Storage quotas for published media.
@@ -766,6 +766,8 @@ Publishing:
 Subscribing:
 
 - Subscribe from a link, or from the catalog (Phase 14).
+- The subscriber picks a collection and a place in its deck tree; the deck can be moved or renamed later without affecting updates.
+- The deck and the note types it uses are copied into that collection; notes keep their published identifiers, so updates are matched by identifier, not by location.
 - Cards, scheduling state, and review history of subscribed decks belong to the subscriber.
 - Author updates reach subscribers on sync without resetting progress; deleted notes keep their review history.
 - Personal edits and tags on shared notes, and handling of author changes to the same note.
@@ -777,8 +779,9 @@ Subscribing:
 
 | Decision | Direction | Status |
 |---|---|---|
-| Unit of sharing | Collections, as for sync and access control (D11) | Decided |
-| Subscriber progress | A personal copy kept up to date by matching identifiers, as repeated Anki imports do (Phase 5), or a shared content collection with personal progress kept elsewhere. Cross-collection references are rejected (D28) | Open |
+| Unit of sharing | Decks. Collections remain the unit of sync and access control (D11, D53) | Decided |
+| Subscriber progress | A personal copy in the subscriber's collection, kept up to date by matching identifiers, as repeated Anki imports do (Phase 5) | Decided |
+| Duplicate note types | Subscribing copies the deck's note types, which can duplicate similar ones already in the collection; merging is not part of this phase | Proposed |
 | Personal edits to shared notes | Kept over author updates, or replaced by them with a notice | Open |
 | Encryption of shared decks | Public decks cannot be end-to-end encrypted; depends on the encryption decision in Phase 6 | Open |
 

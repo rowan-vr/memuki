@@ -298,7 +298,8 @@ A template is content in the same format, whose marks place fields:
 **Decided:** the server relays changes; clients merge.
 
 - The server stores and serves change batches without interpreting their contents. All merge and conflict logic runs in the client, deterministically, using the identity and review-log model above.
-- Collections are the unit of sync and sharing. Access control is per collection.
+- Collections are the unit of sync. Access control is per collection.
+- Decks are the unit of sharing. Publishing a deck copies it, with the note types and media it uses, into a published collection. Subscribers hold a personal copy anywhere in their own collections, kept up to date by matching identifiers, so their scheduling state and review history stay in their own collection.
 - Clients push and pull change batches incrementally using per-collection cursors.
 - Operations are idempotent; retries never create duplicates.
 - Clients periodically upload compacted collection snapshots so new devices can bootstrap without replaying full history.
@@ -368,7 +369,7 @@ memuki/
 | D8 | Content-addressed media storage | Decided | 1 |
 | D9 | SQLite via Drift on native and web | Decided | 1 |
 | D10 | Sync server relays change batches; clients perform all merging | Decided | 6 |
-| D11 | Collections are the unit of sync, sharing, and access control | Decided | 6 |
+| D11 | Collections are the unit of sync and access control | Decided | 6 |
 | D12 | AGPL-3.0-or-later for all code, with a contributor licence agreement | Decided | 0 |
 | D13 | Dictionary data licensed separately under upstream licences | Decided | 0 |
 | D14 | Trademark policy for the Memuki name | Decided | 0 |
@@ -410,6 +411,7 @@ memuki/
 | D50 | Search matches field plain text through a local FTS5 trigram index that is derived from field values and never synced | Decided | 4 |
 | D51 | The browser has a Basic view (default; notes by content, cards by progress) and an Advanced view (notes or cards, all filters and columns), sharing one implementation | Decided | 4 |
 | D52 | Sounds play through audioplayers and videos through video_player, using each platform's own player; Linux and Windows play video through media_kit (libmpv), so no player library is bundled on mobile or web | Decided | 4 |
+| D53 | Decks are the unit of sharing: published through a published collection, held by subscribers as a personal copy placed anywhere and updated by matching identifiers | Decided | 13 |
 
 ## Open questions
 
