@@ -53,6 +53,66 @@ class StatsRepository {
     );
   }
 
+  /// The [limit] latest study sessions of [collection] (see
+  /// [StudySession.group]) from the last [days] days, again whenever reviews
+  /// change.
+  Stream<List<StudySession>> watchSessions(
+    CollectionId collection, {
+    int limit = 6,
+    int days = 14,
+  }) => watchTables(
+    _db,
+    [_db.reviewEvents, _db.visibleStudyCards],
+    () => sessions(
+      collection,
+      limit: limit,
+      since: DateTime.now().toUtc().subtract(Duration(days: days)),
+    ),
+  );
+
+  Future<List<StudySession>> sessions(
+    CollectionId collection, {
+    required int limit,
+    required DateTime since,
+  }) async {
+    const millis = UtcMillisConverter();
+    final (cardsSql, cardsVars) = _cards(collection, null);
+    final rows = await _db
+        .customSelect(
+          '$_cancelled'
+          ' SELECT r.at, c.deck_id, r.grade, r.response_time,'
+          "  r.state_before = 'burned' AS burned"
+          ' FROM review_events r'
+          ' JOIN study_cards c ON c.id = r.study_card_id'
+          " WHERE r.kind = 'review' AND r.grade IS NOT NULL AND r.at >= ?"
+          '  AND r.study_card_id IN ($cardsSql)'
+          '  AND r.id NOT IN (SELECT undone_event_id FROM cancelled)'
+          ' ORDER BY r.at',
+          variables: [Variable.withInt(millis.toSql(since)), ...cardsVars],
+        )
+        .get();
+    return StudySession.group([
+      for (final row in rows)
+        (
+          at: millis.fromSql(row.read<int>('at')),
+          deckId: deckIdConverter.fromSql(row.read<Uint8List>('deck_id')),
+          recalled: row.read<String>('grade') != Grade.again.name,
+          time: Duration(milliseconds: row.read<int?>('response_time') ?? 0),
+          burned: row.read<bool>('burned'),
+        ),
+    ]).take(limit).toList();
+  }
+
+  /// Undo events and the reviews they cancel, as SQL `WITH` tables. An undo
+  /// cancels the event it names unless it is itself undone (a redo); chains
+  /// go no deeper than that (see `ReviewHistory`).
+  static const _cancelled =
+      'WITH undo AS ('
+      "  SELECT id, undone_event_id FROM review_events WHERE kind = 'undo'),"
+      ' cancelled AS ('
+      '  SELECT undone_event_id FROM undo'
+      '  WHERE id NOT IN (SELECT undone_event_id FROM undo))';
+
   /// The IDs of the visible cards in [collection], or in [deckIds].
   (String, List<Variable<Object>>) _cards(
     CollectionId collection,
@@ -123,11 +183,7 @@ class StatsRepository {
   ) async {
     final rows = await _db
         .customSelect(
-          'WITH undo AS ('
-          "  SELECT id, undone_event_id FROM review_events WHERE kind = 'undo'),"
-          ' cancelled AS ('
-          '  SELECT undone_event_id FROM undo'
-          '  WHERE id NOT IN (SELECT undone_event_id FROM undo))'
+          '$_cancelled'
           ' SELECT'
           '  (r.at + r.utc_offset * 60000 - ?) / 86400000 AS day,'
           '  r.grade, r.state_before = \'review\' AS of_review,'

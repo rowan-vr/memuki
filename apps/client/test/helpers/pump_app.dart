@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -6,8 +8,6 @@ import 'package:memuki/app.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 import 'package:memuki/storage/providers.dart';
-
-import 'test_database.dart';
 
 extension PumpApp on WidgetTester {
   /// Pumps the full app in a window of [size] logical pixels, with
@@ -30,7 +30,7 @@ extension PumpApp on WidgetTester {
           devicePreferencesProvider.overrideWithValue(
             preferences ?? MemoryDevicePreferences(),
           ),
-          databaseProvider.overrideWithValue(database ?? openTestDatabase()),
+          databaseProvider.overrideWithValue(database ?? _appDatabase()),
           ...overrides,
         ],
         child: const MemukiApp(),
@@ -38,4 +38,18 @@ extension PumpApp on WidgetTester {
     );
     await pumpAndSettle();
   }
+}
+
+/// A database for a test that leaves the app up when it ends: its streams
+/// close at once rather than on a drift timer, which would outlive the test.
+MemukiDatabase _appDatabase() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  final db = MemukiDatabase(
+    DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: true,
+    ),
+  );
+  addTearDown(db.close);
+  return db;
 }

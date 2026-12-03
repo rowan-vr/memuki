@@ -118,23 +118,53 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get navSettings;
 
-  /// Heading on the home screen.
+  /// Home: heading of the panel with what there is to study today.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Memuki'**
-  String get homeWelcomeTitle;
+  /// **'Today'**
+  String get homeToday;
 
-  /// Explanation below the home screen heading while the app has no study features.
+  /// Home: how many reviews were done today.
   ///
   /// In en, this message translates to:
-  /// **'Memuki is in early development. Studying is not available yet.'**
-  String get homeWelcomeBody;
+  /// **'{count, plural, =0{No reviews yet today} =1{1 review today} other{{count} reviews today}}'**
+  String homeReviewedToday(int count);
 
-  /// Shown on the decks screen when the collection has no decks.
+  /// Home: shown in the Today panel when no deck has cards to study.
   ///
   /// In en, this message translates to:
-  /// **'No decks yet. Add one to put cards in.'**
+  /// **'Nothing left to study today.'**
+  String get homeAllDone;
+
+  /// Heading on the decks screen when the collection has no decks.
+  ///
+  /// In en, this message translates to:
+  /// **'No decks yet'**
+  String get decksEmptyTitle;
+
+  /// Shown below the heading on the decks screen when the collection has no decks.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks hold your cards. Add one to start.'**
   String get decksEmpty;
+
+  /// Heading shown in place of content that could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get loadErrorTitle;
+
+  /// Shown below the heading when content could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Memuki could not load this. Try again, or restart the app if it keeps happening.'**
+  String get loadErrorBody;
+
+  /// Button that loads content again after it failed to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get loadErrorRetry;
 
   /// Heading shown instead of the app when the database cannot be opened at startup.
   ///
@@ -1066,17 +1096,83 @@ abstract class AppLocalizations {
   /// **'Default'**
   String get deckDefaultName;
 
+  /// Note editor: faint text in an empty field, from its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}…'**
+  String noteEditorFieldHint(String field);
+
+  /// Note editor: the key that adds the note, such as 'Ctrl+Enter to add'.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} to add'**
+  String noteEditorAddKey(String key);
+
+  /// Note editor: the key that saves the note, such as 'Ctrl+Enter to save'.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} to save'**
+  String noteEditorSaveKey(String key);
+
+  /// Note editor: button that keeps a field's text after adding, for the next note.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {field} for the next note'**
+  String noteEditorPin(String field);
+
+  /// Note editor: button that stops keeping a field's text after adding.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear {field} after adding'**
+  String noteEditorUnpin(String field);
+
+  /// Note editor: button listing the notes added or changed most recently.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get noteEditorRecent;
+
+  /// Note editor: shown in an empty card outline while the note makes no cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cards show here as you type.'**
+  String get noteEditorPreviewEmpty;
+
   /// Home: button that opens the note editor for a new note.
   ///
   /// In en, this message translates to:
   /// **'Add note'**
   String get homeAddNote;
 
-  /// Home: heading over the notes changed most recently.
+  /// Home: heading over the latest study sessions.
   ///
   /// In en, this message translates to:
-  /// **'Recent notes'**
-  String get homeRecentNotes;
+  /// **'Recent study sessions'**
+  String get homeRecentSessions;
+
+  /// Home: when a study session started, today, such as 'Today 14:20'.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String homeSessionToday(String time);
+
+  /// Home: when a study session started, yesterday, such as 'Yesterday 21:05'.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String homeSessionYesterday(String time);
+
+  /// Home: a study session's start, review count, and time spent, such as 'Today 14:20 · 23 reviews · 12 min'.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · {count, plural, =1{1 review} other{{count} reviews}} · {time}'**
+  String homeSessionDetail(String when, int count, String time);
+
+  /// Home: share of a study session's reviews graded above Again.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String homeSessionRecalled(int percent);
 
   /// Stands in for a note's title when its first field is empty.
   ///
@@ -1143,12 +1239,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{field} has marks it does not allow: {marks}'**
   String noteEditorDisallowed(String field, String marks);
-
-  /// Note editor: the note would make no cards; blocks saving.
-  ///
-  /// In en, this message translates to:
-  /// **'This note makes no cards yet. Fill in what its cards show.'**
-  String get noteEditorNoCards;
 
   /// Note editor: heading over the preview of the cards the note makes.
   ///
@@ -1371,6 +1461,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo last grade'**
   String get studyUndo;
+
+  /// Review: menu with actions on the card shown, such as suspending it.
+  ///
+  /// In en, this message translates to:
+  /// **'Card actions'**
+  String get studyCardActions;
+
+  /// Review: menu entry that opens the card's note in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get studyEditNote;
+
+  /// Review: menu entry that leaves the card out of study until unsuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend card'**
+  String get studySuspend;
+
+  /// Review: menu entry that leaves the card out of study until the next day.
+  ///
+  /// In en, this message translates to:
+  /// **'Bury until tomorrow'**
+  String get studyBury;
+
+  /// Review: menu entry that retires the card from reviews as known.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn card'**
+  String get studyBurn;
 
   /// Review: shown when no cards are left to study in the deck.
   ///
@@ -1696,16 +1816,28 @@ abstract class AppLocalizations {
   /// **'Buried'**
   String get cardStateBuried;
 
-  /// Browser: shown when the collection has no notes.
+  /// Browser: heading shown when the collection has no notes.
   ///
   /// In en, this message translates to:
-  /// **'No notes yet. Add one from Home.'**
+  /// **'No notes yet'**
+  String get browseEmptyTitle;
+
+  /// Browser: shown below the heading when the collection has no notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes you add show up here.'**
   String get browseEmpty;
 
-  /// Browser: shown when no notes or cards match the search and filters.
+  /// Browser: heading shown when no notes or cards match the search and filters.
   ///
   /// In en, this message translates to:
-  /// **'Nothing matches. Try other words or filters.'**
+  /// **'Nothing matches'**
+  String get browseNoMatchesTitle;
+
+  /// Browser: shown below the heading when no notes or cards match the search and filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other words or filters.'**
   String get browseNoMatches;
 
   /// Browser: a note whose first field is empty.
@@ -2362,11 +2494,35 @@ abstract class AppLocalizations {
   /// **'Next day starts at'**
   String get settingsDayStart;
 
-  /// Settings: the day start of the active collection.
+  /// Settings: heading over the settings kept on this device, such as appearance.
   ///
   /// In en, this message translates to:
-  /// **'{time} in “{collection}”'**
-  String settingsDayStartValue(String time, String collection);
+  /// **'This device'**
+  String get settingsThisDevice;
+
+  /// Settings: heading over the settings of the collection being worked on.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection · {collection}'**
+  String settingsCollectionGroup(String collection);
+
+  /// Settings: what the keyboard shortcuts page covers.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys for the review screen'**
+  String get settingsShortcutsDetail;
+
+  /// Settings: how many note types the collection has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note type} other{{count} note types}}'**
+  String settingsNoteTypesCount(int count);
+
+  /// Settings: how many study presets the collection has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 preset} other{{count} presets}}'**
+  String settingsPresetsCount(int count);
 
   /// Decks: menu entry to a deck's preset and its settings.
   ///

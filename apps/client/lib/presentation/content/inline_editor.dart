@@ -146,7 +146,11 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
   });
 
   /// Places the popover once the field has laid out the change.
+  /// Whether the text had annotations, which make its lines taller.
+  late bool _annotated = _c.annotated;
+
   void _track() {
+    if (_c.annotated != _annotated) setState(() => _annotated = !_annotated);
     if (_placing) return;
     _placing = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -275,11 +279,12 @@ class _InlineEditorState extends State<InlineEditor> implements InlineTarget {
   Widget build(BuildContext context) {
     final type = context.type;
     final kinds = _kinds;
-    // Room above each line for readings, most of it above the text.
+    // Room above each line for readings, most of it above the text, only
+    // while there are any.
     final base = widget.style ?? type.body;
     final style = base.copyWith(
       locale: base.locale ?? _session.locale,
-      height: 2.3,
+      height: _c.annotated ? 2.3 : base.height,
       leadingDistribution: TextLeadingDistribution.proportional,
     );
     return CallbackShortcuts(

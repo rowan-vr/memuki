@@ -12,7 +12,9 @@ import '../../storage/providers.dart';
 import '../browse/browse_screen.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
+import '../components/empty_state.dart';
 import '../components/icons.dart';
+import '../components/indicators.dart';
 import '../components/menu.dart';
 import '../components/pressable.dart';
 import '../components/rows.dart';
@@ -21,6 +23,7 @@ import '../components/segmented_choice.dart';
 import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
+import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
@@ -203,9 +206,9 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     final active = ref.watch(activeCollectionProvider(l10n)).value;
     final collections = ref.watch(collectionsProvider).value ?? const [];
     final collection = collections.where((c) => c.id == active).firstOrNull;
-    final decks = active == null
-        ? null
-        : ref.watch(decksProvider(active)).value;
+    final decksLoad = active == null ? null : ref.watch(decksProvider(active));
+    final decks = decksLoad?.value;
+    final failed = decksLoad != null && decksLoad.hasError && decks == null;
     final queues = active == null
         ? const <DeckId, DeckStudy>{}
         : ref.watch(deckQueuesProvider(active)).value ?? const {};
@@ -235,14 +238,26 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
                           : () => _deleteCollection(collection, collections),
                     ),
                   const SizedBox(height: Spacing.lg),
-                  if (decks != null && decks.isEmpty)
-                    Text(
-                      l10n.decksEmpty,
-                      style: context.type.body.copyWith(
-                        color: context.colors.textMuted,
-                      ),
+                  if (failed)
+                    LoadError(
+                      onRetry: () => ref.invalidate(decksProvider(active!)),
                     )
-                  else if (decks != null)
+                  else if (decks == null)
+                    const _Loading()
+                  else if (decks.isEmpty)
+                    EmptyState(
+                      icon: MemukiIcons.decks,
+                      title: l10n.decksEmptyTitle,
+                      body: l10n.decksEmpty,
+                      actions: [
+                        Button(
+                          label: l10n.decksAdd,
+                          icon: MemukiIcons.add,
+                          onPressed: () => _addDeck(active!),
+                        ),
+                      ],
+                    )
+                  else
                     RowGroup(
                       children: [
                         for (final (deck, depth) in tree.ordered(
@@ -276,15 +291,17 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
                           ),
                       ],
                     ),
-                  const SizedBox(height: Spacing.md),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Button(
-                      label: l10n.decksAdd,
-                      icon: MemukiIcons.add,
-                      onPressed: active == null ? null : () => _addDeck(active),
+                  if (decks != null && decks.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.md),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Button(
+                        label: l10n.decksAdd,
+                        icon: MemukiIcons.add,
+                        onPressed: () => _addDeck(active!),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -293,6 +310,23 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
       ),
     );
   }
+}
+
+/// Placeholder rows in the deck list's shape while the decks load.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Skeleton(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Spacing.lg,
+      children: [
+        for (final width in const [0.5, 0.35, 0.6])
+          SkeletonBar(width: width, height: 18),
+      ],
+    ),
+  );
 }
 
 /// The decks of a collection as a tree, by [Deck.parentId].
@@ -457,7 +491,9 @@ class _DeckRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Radii.xs),
                 builder: (context, _) => AnimatedRotation(
                   turns: collapsed ? -0.25 : 0,
-                  duration: const Duration(milliseconds: 120),
+                  duration: Motion.enabled(context)
+                      ? Motion.quick
+                      : Duration.zero,
                   child: Icon(
                     MemukiIcons.expand,
                     size: 18,
@@ -472,24 +508,28 @@ class _DeckRow extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (queue != null)
-            Semantics(
-              label: l10n.decksCounts(
-                queue.newCount,
-                queue.learningCount,
-                queue.reviewCount,
-              ),
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _Count(queue.newCount, colors.accent.base),
-                    _Count(queue.learningCount, colors.again.base),
-                    _Count(queue.reviewCount, colors.good.base),
-                  ],
-                ),
-              ),
-            ),
+          AnimatedSwitcher(
+            duration: Motion.enabled(context) ? Motion.standard : Duration.zero,
+            child: queue == null
+                ? const _CountsLoading()
+                : Semantics(
+                    label: l10n.decksCounts(
+                      queue.newCount,
+                      queue.learningCount,
+                      queue.reviewCount,
+                    ),
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Count(queue.newCount, colors.accent.base),
+                          _Count(queue.learningCount, colors.again.base),
+                          _Count(queue.reviewCount, colors.good.base),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
           const SizedBox(width: Spacing.xs),
           Menu(
             items: [
@@ -505,6 +545,11 @@ class _DeckRow extends StatelessWidget {
                 const MenuItem.separator(),
               ],
               MenuItem(
+                label: l10n.homeAddNote,
+                icon: MemukiIcons.add,
+                onPressed: () => NewNoteRoute(deck: deck.id.value).go(context),
+              ),
+              MenuItem(
                 label: l10n.decksBrowse,
                 icon: MemukiIcons.search,
                 onPressed: onBrowse,
@@ -514,6 +559,7 @@ class _DeckRow extends StatelessWidget {
                 icon: MemukiIcons.stats,
                 onPressed: () => StatsRoute(deck: deck.id.value).go(context),
               ),
+              const MenuItem.separator(),
               MenuItem(
                 label: l10n.decksStudyOptions,
                 icon: MemukiIcons.settings,
@@ -535,9 +581,11 @@ class _DeckRow extends StatelessWidget {
                 icon: MemukiIcons.drag,
                 onPressed: onMove,
               ),
+              const MenuItem.separator(),
               MenuItem(
                 label: l10n.decksDelete,
                 icon: MemukiIcons.delete,
+                destructive: true,
                 onPressed: onDelete,
               ),
             ],
@@ -554,6 +602,28 @@ class _DeckRow extends StatelessWidget {
 }
 
 /// A count of cards to study, faint when there are none.
+/// Pulsing stand-ins for a deck's three counts while its queue loads.
+class _CountsLoading extends StatelessWidget {
+  const _CountsLoading();
+
+  @override
+  Widget build(BuildContext context) => Skeleton(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++)
+          const SizedBox(
+            width: 40,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: SizedBox(width: 18, child: SkeletonBar(height: 12)),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class _Count extends StatelessWidget {
   const _Count(this.count, this.color);
 

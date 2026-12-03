@@ -279,15 +279,16 @@ void main() {
     expect(find.byType(NoteTypesScreen), findsOneWidget);
   });
 
-  editorTest('home adds a note, then lists it to edit', (tester) async {
+  editorTest('adds a note, then opens it from Recently added to edit', (
+    tester,
+  ) async {
     await seed(tester);
-    await pump(tester);
-    await tap(tester, find.text('Add note'));
-    await settle(tester);
+    await pump(tester, at: '/notes/new');
     expect(find.byType(NoteEditorScreen), findsOneWidget);
     expect(find.text('Words'), findsWidgets);
     expect(find.text('Default'), findsOneWidget, reason: 'a deck is made');
-    expect(find.textContaining('makes no cards'), findsOneWidget);
+    expect(find.text('Your cards show here as you type.'), findsOneWidget);
+    expect(find.text('Recently added'), findsNothing, reason: 'none yet');
 
     await type(tester, 0, '猫');
     await type(tester, 1, 'cat');
@@ -311,16 +312,41 @@ void main() {
     expect(prefs.getString(lastNoteTypeKey), words.id.value);
     expect(prefs.getString(lastDeckKey), decks.single.id.value);
 
-    await tap(tester, find.byIcon(MemukiIcons.back));
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Recent notes'), findsOneWidget);
-    await tap(tester, find.text('猫'));
-    expect(find.text('Edit note'), findsOneWidget);
-    expect(find.text('Default'), findsNothing, reason: 'no deck to pick');
+    await tap(tester, find.text('Recently added'));
+    await tap(tester, find.text('猫').last);
+    final dialog = find.byType(Dialog);
+    expect(
+      find.descendant(of: dialog, matching: find.text('Edit note')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Default')),
+      findsNothing,
+      reason: 'no deck to pick',
+    );
 
-    await type(tester, 1, 'kitty');
-    await tap(tester, find.text('Save'));
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.descendant(of: dialog, matching: find.byType(FieldEditor)),
+            matching: find.byType(EditableText),
+          )
+          .at(1),
+      'kitty',
+    );
+    await settle(tester);
+    await tap(tester, find.descendant(of: dialog, matching: find.text('Save')));
     expect((await notes(tester)).single.fields[meaning.id], 'kitty');
+    await tap(
+      tester,
+      find.descendant(of: dialog, matching: find.byIcon(MemukiIcons.close)),
+    );
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      find.byType(NoteEditorScreen),
+      findsOneWidget,
+      reason: 'still adding',
+    );
   });
 
   editorTest('a required field must be filled, and duplicates warn', (
@@ -418,8 +444,7 @@ void main() {
 
   editorTest('leaving with changes asks to discard them', (tester) async {
     await seed(tester);
-    await pump(tester);
-    await tap(tester, find.text('Add note'));
+    await pump(tester, at: '/notes/new');
     await type(tester, 0, '猫');
     await tap(tester, find.byIcon(MemukiIcons.back));
     expect(find.text('Discard changes?'), findsOneWidget);

@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/card_generation.dart';
@@ -8,6 +12,7 @@ import '../../domain/content/card_renderer.dart';
 import '../../domain/content/content_node.dart';
 import '../../domain/content/content_parser.dart';
 import '../../domain/content/content_writer.dart';
+import '../../domain/content/mark_kinds.dart';
 import '../../domain/ids.dart';
 import '../../domain/note.dart';
 import '../../domain/note_type.dart';
@@ -15,10 +20,13 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
+import '../components/card_frame.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
 import '../components/menu.dart';
+import '../components/notice.dart';
 import '../components/panel.dart';
+import '../components/pressable.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../content/card_view.dart';
@@ -28,6 +36,7 @@ import '../content/mark_editing.dart';
 import '../note_types/note_types_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
+import '../theme/radii.dart';
 import '../theme/spacing.dart';
 import 'tag_editor.dart';
 
@@ -42,6 +51,20 @@ const lastNoteTypeKey = 'notes.lastNoteType';
 
 /// The device preference holding the deck last added to.
 const lastDeckKey = 'notes.lastDeck';
+
+/// The fields whose text stays for the next note after adding one, by ID,
+/// comma-separated.
+const pinnedFieldsKey = 'notes.pinnedFields';
+
+/// Whether a new note's tags stay for the next one: 'false' or not.
+const pinnedTagsKey = 'notes.pinnedTags';
+
+/// The notes of a collection changed most recently, newest first.
+final _recentNotesProvider = StreamProvider.autoDispose
+    .family<List<Note>, CollectionId>(
+      (ref, collection) =>
+          ref.watch(noteRepositoryProvider).watchRecentNotes(collection, 10),
+    );
 
 /// Adds a note, or edits the one with [id]: a field editor for each of its
 /// note type's fields, and a preview of the cards it makes.
@@ -58,9 +81,13 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
     this.onDeleted,
     this.onClose,
     this.card,
+    this.deckId,
   });
 
   final NoteId? id;
+
+  /// For a new note, the deck it starts in, instead of the last one used.
+  final DeckId? deckId;
 
   /// The card whose preview shows first, by template and cloze number, as
   /// when the note was opened from that card.
@@ -105,8 +132,38 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _started = false;
   bool _loaded = false;
   bool _busy = false;
-  bool _added = false;
   bool _duplicate = false;
+
+  /// The fields kept for the next note after adding (see [pinnedFieldsKey]).
+  late Set<String> _pinned = {
+    ...?ref
+        .read(devicePreferencesProvider)
+        .getString(pinnedFieldsKey)
+        ?.split(',')
+        .where((id) => id.isNotEmpty),
+  };
+
+  /// Whether the tags stay for the next note after adding.
+  late bool _pinTags =
+      ref.read(devicePreferencesProvider).getString(pinnedTagsKey) != 'false';
+
+  void _togglePinTags() {
+    setState(() => _pinTags = !_pinTags);
+    unawaited(
+      ref.read(devicePreferencesProvider).setString(pinnedTagsKey, '$_pinTags'),
+    );
+  }
+
+  void _togglePin(FieldDefinitionId id) {
+    setState(() {
+      if (!_pinned.remove(id.value)) _pinned = {..._pinned, id.value};
+    });
+    unawaited(
+      ref
+          .read(devicePreferencesProvider)
+          .setString(pinnedFieldsKey, _pinned.join(',')),
+    );
+  }
 
   /// The value the duplicate check last ran on.
   String? _checked;
@@ -170,6 +227,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         types.where((t) => t.id.value == lastType).firstOrNull ??
         types.firstOrNull;
     final deck =
+        decks.where((d) => d.id == widget.deckId).firstOrNull?.id ??
         decks.where((d) => d.id.value == lastDeck).firstOrNull?.id ??
         (type == null
             ? null
@@ -218,7 +276,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _controllers[id] ??= _newController(const []);
 
   void _changed() {
-    setState(() => _added = false);
+    setState(() {});
     _checkDuplicate();
   }
 
@@ -335,11 +393,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         await prefs.setString(lastDeckKey, _deckId!.value);
         if (!mounted) return;
         setState(() {
-          _fill(const {});
-          _added = true;
+          _fill({
+            for (final MapEntry(:key, :value) in note.fields.entries)
+              if (_pinned.contains(key.value)) key: value,
+          });
+          if (!_pinTags) {
+            _tags = [];
+            _savedTags = {};
+          }
           _duplicate = false;
           _checked = null;
         });
+        final notes = ref.read(noteRepositoryProvider);
+        showNotice(
+          context,
+          AppLocalizations.of(context).noteEditorAdded,
+          onUndo: () => unawaited(notes.deleteNote(note.id)),
+        );
       } else {
         await service.updateNote(note);
         await _saveTags(note.id);
@@ -453,111 +523,288 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         missing.isEmpty &&
         cards.isNotEmpty &&
         (_saved != null || _deckId != null);
-    return PopScope(
-      canPop: !dirty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
+    return CallbackShortcuts(
+      bindings: {
+        for (final activator in _saveKeys)
+          activator: () {
+            if (canSave) _save(type);
+          },
       },
-      child: Screen(
-        title: title,
-        onClose: widget.onClose,
-        actions: [
-          if (_saved != null)
-            IconAction(
-              icon: MemukiIcons.delete,
-              semanticLabel: l10n.noteEditorDelete,
-              onPressed: _busy ? null : _delete,
-            ),
-          Button(
-            label: _saved == null ? l10n.noteEditorAdd : l10n.commonSave,
-            onPressed: canSave ? () => _save(type) : null,
-          ),
-        ],
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final form = [
-              if (_saved == null) ...[
-                _Pickers(
-                  collection: _collection!,
-                  type: type,
-                  deckId: _deckId,
-                  onType: _pickType,
-                  onDeck: (deck) => setState(() => _deckId = deck),
-                ),
-                const SizedBox(height: Spacing.lg),
-              ],
-              if (_added) ...[
-                Text(
-                  l10n.noteEditorAdded,
-                  style: context.type.body.copyWith(
-                    color: context.colors.textMuted,
+      child: PopScope(
+        canPop: !dirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
+        },
+        child: Screen(
+          title: title,
+          onClose: widget.onClose,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final form = [
+                if (_saved == null) ...[
+                  _Pickers(
+                    collection: _collection!,
+                    type: type,
+                    deckId: _deckId,
+                    onType: _pickType,
+                    onDeck: (deck) => setState(() => _deckId = deck),
                   ),
+                  const SizedBox(height: Spacing.lg),
+                ],
+                for (final (i, field) in type.fields.indexed) ...[
+                  if (i > 0) const SizedBox(height: Spacing.lg),
+                  _Field(
+                    key: ValueKey(field.id),
+                    field: field,
+                    pinned: _saved == null
+                        ? _pinned.contains(field.id.value)
+                        : null,
+                    onPin: () => _togglePin(field.id),
+                    controller: _controller(field.id),
+                    missing: missing.contains(field.id),
+                    duplicate: _duplicate && type.duplicateCheck == field.id,
+                  ),
+                ],
+                const SizedBox(height: Spacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.noteEditorTags,
+                        style: context.type.label,
+                      ),
+                    ),
+                    if (_saved == null)
+                      _PinButton(
+                        pinned: _pinTags,
+                        label: _pinTags
+                            ? l10n.noteEditorUnpin(l10n.noteEditorTags)
+                            : l10n.noteEditorPin(l10n.noteEditorTags),
+                        onPressed: _togglePinTags,
+                      ),
+                  ],
                 ),
-                const SizedBox(height: Spacing.md),
-              ],
-              for (final (i, field) in type.fields.indexed) ...[
-                if (i > 0) const SizedBox(height: Spacing.lg),
-                _Field(
-                  key: ValueKey(field.id),
-                  field: field,
-                  controller: _controller(field.id),
-                  missing: missing.contains(field.id),
-                  duplicate: _duplicate && type.duplicateCheck == field.id,
+                const SizedBox(height: Spacing.xs),
+                TagEditor(
+                  tags: _tags,
+                  all: [...allTags, ..._newTags.values],
+                  onAdd: _addTag,
+                  onAddNew: (name) => _addNewTag(name, allTags),
+                  onRemove: _removeTag,
                 ),
-              ],
-              const SizedBox(height: Spacing.lg),
-              Text(l10n.noteEditorTags, style: context.type.label),
-              const SizedBox(height: Spacing.xs),
-              TagEditor(
-                tags: _tags,
-                all: [...allTags, ..._newTags.values],
-                onAdd: _addTag,
-                onAddNew: (name) => _addNewTag(name, allTags),
-                onRemove: _removeTag,
-              ),
-            ];
-            final preview = [
-              SectionHeader(title: l10n.noteEditorCards),
-              _Preview(
-                cards: cards,
-                fields: fieldsByName(type, values),
-                initial: widget.card,
-              ),
-            ];
-            Widget column(List<Widget> children, double maxWidth) => ListView(
-              padding: const EdgeInsets.all(Spacing.lg),
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxWidth),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
+                const SizedBox(height: Spacing.xl),
+                Row(
+                  spacing: Spacing.md,
+                  children: [
+                    Button(
+                      label: _saved == null
+                          ? l10n.noteEditorAdd
+                          : l10n.commonSave,
+                      icon: _saved == null
+                          ? MemukiIcons.add
+                          : MemukiIcons.check,
+                      onPressed: canSave ? () => _save(type) : null,
+                    ),
+                    Expanded(
+                      child: Text(
+                        _saved == null
+                            ? l10n.noteEditorAddKey(_saveKeyLabel)
+                            : l10n.noteEditorSaveKey(_saveKeyLabel),
+                        style: context.type.caption.copyWith(
+                          color: context.colors.textFaint,
+                        ),
+                      ),
+                    ),
+                    if (_saved == null)
+                      _RecentNotes(collection: _collection!)
+                    else
+                      QuietButton(
+                        label: l10n.noteEditorDelete,
+                        icon: MemukiIcons.delete,
+                        onPressed: _busy ? null : _delete,
+                      ),
+                  ],
+                ),
+              ];
+              final preview = [
+                SectionHeader(title: l10n.noteEditorCards),
+                _Preview(
+                  cards: cards,
+                  fields: fieldsByName(type, values),
+                  initial: widget.card,
+                ),
+              ];
+              Widget column(List<Widget> children, double maxWidth) => ListView(
+                padding: const EdgeInsets.all(Spacing.lg),
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxWidth),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
                     ),
                   ),
+                ],
+              );
+              // Side by side, the preview stays in view while the fields scroll.
+              if (constraints.maxWidth < _sideBySideWidth) {
+                return column([
+                  ...form,
+                  const SizedBox(height: Spacing.xl),
+                  ...preview,
+                ], _formWidth);
+              }
+              // The preview sits right beside the fields, not at the far edge.
+              return Align(
+                alignment: AlignmentDirectional.topStart,
+                child: SizedBox(
+                  width: math.min(
+                    constraints.maxWidth,
+                    _formWidth + _previewWidth + Spacing.lg * 3,
+                  ),
+                  height: constraints.maxHeight,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: column(form, _formWidth)),
+                      SizedBox(
+                        width: _previewWidth + Spacing.lg * 2,
+                        child: column(preview, _previewWidth),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            );
-            // Side by side, the preview stays in view while the fields scroll.
-            if (constraints.maxWidth < _sideBySideWidth) {
-              return column([
-                ...form,
-                const SizedBox(height: Spacing.xl),
-                ...preview,
-              ], _formWidth);
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Flexible(child: column(form, _formWidth)),
-                SizedBox(
-                  width: _previewWidth,
-                  child: column(preview, _previewWidth),
-                ),
-              ],
-            );
-          },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The keys that add or save the note.
+const _saveKeys = [
+  SingleActivator(LogicalKeyboardKey.enter, control: true),
+  SingleActivator(LogicalKeyboardKey.enter, meta: true),
+];
+
+/// The first of [_saveKeys] as the platform names it.
+String get _saveKeyLabel =>
+    defaultTargetPlatform == TargetPlatform.macOS ? '⌘↩' : 'Ctrl+Enter';
+
+/// A button listing the notes added or changed most recently, each opening
+/// in the editor.
+class _RecentNotes extends ConsumerWidget {
+  const _RecentNotes({required this.collection});
+
+  final CollectionId collection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final notes = ref.watch(_recentNotesProvider(collection)).value;
+    if (notes == null || notes.isEmpty) return const SizedBox.shrink();
+    final types = ref.watch(noteTypesProvider(collection)).value ?? const [];
+    String label(Note note, NoteType? type) =>
+        [
+          for (final field in type?.fields ?? const <FieldDefinition>[])
+            MarkKinds.builtIn
+                .plainText(parseContent(note.fields[field.id] ?? '').nodes)
+                .trim()
+                .replaceAll(RegExp(r'\s+'), ' '),
+        ].where((t) => t.isNotEmpty).firstOrNull ??
+        l10n.noteEmpty;
+    return Menu(
+      items: [
+        MenuItem.heading(l10n.noteEditorRecent),
+        for (final note in notes)
+          if (types.where((t) => t.id == note.noteTypeId).firstOrNull
+              case final type)
+            MenuItem(
+              label: label(note, type),
+              description: type?.name,
+              onPressed: () => editNoteInDialog(context, note.id),
+            ),
+      ],
+      builder: (context, toggle) => QuietButton(
+        label: l10n.noteEditorRecent,
+        icon: MemukiIcons.history,
+        onPressed: toggle,
+      ),
+    );
+  }
+}
+
+/// Opens the note [id] in an editor over the page, so that closing it comes
+/// back to where it was opened from. Unsaved changes ask before closing, as
+/// on a page of its own.
+Future<void> editNoteInDialog(BuildContext context, NoteId id) {
+  final colors = context.colors;
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => Dialog(
+      backgroundColor: colors.background,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.all(Spacing.xl),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: colors.border),
+      ),
+      child: SizedBox(
+        width: 1100,
+        height: 760,
+        // Its own messenger, so the page's notices don't show in here too.
+        child: ScaffoldMessenger(
+          child: NoteEditorScreen(
+            id: id,
+            onClose: () => Navigator.maybePop(dialog),
+            onDeleted: () => Navigator.pop(dialog),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Keeps something for the next note when [pinned]; [label] says what
+/// pressing it does.
+class _PinButton extends StatelessWidget {
+  const _PinButton({
+    required this.pinned,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final bool pinned;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Pressable(
+      onPressed: onPressed,
+      semanticLabel: label,
+      selected: pinned,
+      borderRadius: BorderRadius.circular(Radii.xs),
+      builder: (context, state) => Tooltip(
+        message: label,
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.xs),
+          child: Icon(
+            MemukiIcons.pin,
+            size: 16,
+            color: pinned
+                ? colors.accent.base
+                : state.hovered
+                ? colors.textMuted
+                : colors.textFaint,
+          ),
         ),
       ),
     );
@@ -643,9 +890,16 @@ class _Field extends StatelessWidget {
     required this.controller,
     required this.missing,
     required this.duplicate,
+    this.pinned,
+    this.onPin,
   });
 
   final FieldDefinition field;
+
+  /// Whether the field's text stays for the next note; null where there is
+  /// no next note, when editing one.
+  final bool? pinned;
+  final VoidCallback? onPin;
   final FieldController controller;
   final bool missing;
   final bool duplicate;
@@ -667,12 +921,27 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          field.isRequired ? '${field.name} *' : field.name,
-          style: context.type.label,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                field.isRequired ? '${field.name} *' : field.name,
+                style: context.type.label,
+              ),
+            ),
+            if (pinned case final pinned?)
+              _PinButton(
+                pinned: pinned,
+                label: pinned
+                    ? l10n.noteEditorUnpin(field.name)
+                    : l10n.noteEditorPin(field.name),
+                onPressed: onPin,
+              ),
+          ],
         ),
         const SizedBox(height: Spacing.xs),
         FieldEditor(
+          hint: l10n.noteEditorFieldHint(field.name),
           controller: controller,
           allowedMarks: field.allowedMarks,
           locale: localeOf(field.language),
@@ -731,9 +1000,20 @@ class _PreviewState extends State<_Preview> {
     final l10n = AppLocalizations.of(context);
     final cards = widget.cards;
     if (cards.isEmpty) {
-      return Text(
-        l10n.noteEditorNoCards,
-        style: context.type.body.copyWith(color: context.colors.textMuted),
+      return CardFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.lg,
+            Spacing.xxl + Spacing.lg,
+            Spacing.lg,
+            Spacing.xxl,
+          ),
+          child: Text(
+            l10n.noteEditorPreviewEmpty,
+            textAlign: TextAlign.center,
+            style: context.type.body.copyWith(color: context.colors.textFaint),
+          ),
+        ),
       );
     }
     (StudyCardTemplateId, int) key(CardMade card) =>

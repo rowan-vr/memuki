@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memuki/l10n/generated/app_localizations.dart';
 import 'package:memuki/presentation/components/buttons.dart';
+import 'package:memuki/presentation/components/empty_state.dart';
 import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/indicators.dart';
 import 'package:memuki/presentation/components/menu.dart';
@@ -22,6 +24,7 @@ Future<void> _pump(
 }) => tester.pumpWidget(
   MaterialApp(
     theme: AppTheme.build(appearance),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: Scaffold(
       body: Center(child: SizedBox(width: 360, child: child)),
     ),
@@ -503,5 +506,35 @@ void main() {
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     expect(row.focused, isFalse);
+  });
+
+  group('EmptyState', () {
+    testWidgets('shows its title, body, and actions', (tester) async {
+      var added = 0;
+      await _pump(
+        tester,
+        EmptyState(
+          icon: MemukiIcons.decks,
+          title: 'No decks yet',
+          body: 'Add one to start.',
+          actions: [Button(label: 'Add deck', onPressed: () => added++)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No decks yet'), findsOneWidget);
+      expect(find.text('Add one to start.'), findsOneWidget);
+      expect(find.byIcon(MemukiIcons.decks), findsOneWidget);
+      await tester.tap(find.text('Add deck'));
+      expect(added, 1);
+    });
+
+    testWidgets('LoadError offers a retry', (tester) async {
+      var retried = 0;
+      await _pump(tester, LoadError(onRetry: () => retried++));
+      await tester.pumpAndSettle();
+      expect(find.text('Something went wrong'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      expect(retried, 1);
+    });
   });
 }

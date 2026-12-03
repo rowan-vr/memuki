@@ -306,6 +306,9 @@ class MarkedTextController extends TextEditingController {
     return TextSpan(style: style, children: children);
   }
 
+  /// Whether any mark has text painted above it, which needs room.
+  bool get annotated => _ranges.any((r) => annotationOf(r) != null);
+
   /// The text painted above [range], such as a ruby's reading, if any.
   String? annotationOf(MarkRange range) {
     if (range.atom || range.end > text.length) return null;

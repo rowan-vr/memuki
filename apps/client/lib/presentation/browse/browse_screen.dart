@@ -19,6 +19,7 @@ import '../../storage/repositories/browse_repository.dart';
 import '../components/animations.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
+import '../components/empty_state.dart';
 import '../components/icons.dart';
 import '../components/menu.dart';
 import '../components/pressable.dart';
@@ -709,9 +710,23 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (collection == null) {
       return Screen(title: l10n.navBrowse, body: const SizedBox.shrink());
     }
-    final decks = ref.watch(decksProvider(collection)).value ?? const [];
-    final types = ref.watch(noteTypesProvider(collection)).value ?? const [];
-    final tags = ref.watch(tagsProvider(collection)).value ?? const [];
+    final loadedDecks = ref.watch(decksProvider(collection)).value;
+    final loadedTypes = ref.watch(noteTypesProvider(collection)).value;
+    final loadedTags = ref.watch(tagsProvider(collection)).value;
+    // Filters left from another collection, or on something since deleted,
+    // show everything instead; checked only once each list has loaded.
+    if (loadedDecks != null && !loadedDecks.any((d) => d.id == _deckId)) {
+      _deckId = null;
+    }
+    if (loadedTypes != null && !loadedTypes.any((t) => t.id == _noteTypeId)) {
+      _noteTypeId = null;
+    }
+    if (loadedTags != null && !loadedTags.any((t) => t.id == _tagId)) {
+      _tagId = null;
+    }
+    final decks = loadedDecks ?? const [];
+    final types = loadedTypes ?? const [];
+    final tags = loadedTags ?? const [];
     final deckTree = treeOrder(
       decks,
       (d) => d.id,
@@ -739,9 +754,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       tagId: _tagId,
       cardFilter: _cardFilter,
     );
-    final List<Object>? loaded = _showCards
-        ? ref.watch(browseCardsProvider(query)).value
-        : ref.watch(browseNotesProvider(query)).value;
+    final AsyncValue<List<Object>> loading = _showCards
+        ? ref.watch(browseCardsProvider(query))
+        : ref.watch(browseNotesProvider(query));
+    final failed = loading.hasError && !loading.isLoading;
+    final List<Object>? loaded = failed ? const [] : loading.value;
     final cells = BrowseCells(
       l10n: l10n,
       locale: Localizations.localeOf(context).toLanguageTag(),
@@ -973,7 +990,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                             cursorKey: _cursorRowKey,
                             onTap: (i) => _tap(i, beside: beside),
                             onContextMenu: _contextMenu,
-                            empty: loaded == null ? null : _empty(context),
+                            empty: failed
+                                ? LoadError(
+                                    onRetry: () => ref.invalidate(
+                                      _showCards
+                                          ? browseCardsProvider(query)
+                                          : browseNotesProvider(query),
+                                    ),
+                                  )
+                                : loaded == null
+                                ? null
+                                : _empty(context),
                           ),
                         )
                       else
@@ -1001,7 +1028,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                               ),
                             ),
                             onResized: _saveLayout,
-                            empty: loaded == null ? null : _empty(context),
+                            empty: failed
+                                ? LoadError(
+                                    onRetry: () => ref.invalidate(
+                                      _showCards
+                                          ? browseCardsProvider(query)
+                                          : browseNotesProvider(query),
+                                    ),
+                                  )
+                                : loaded == null
+                                ? null
+                                : _empty(context),
                           ),
                         ),
                     ],
@@ -1360,29 +1397,20 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   Widget _empty(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final unfiltered = !_filtered;
-    return Padding(
-      padding: const EdgeInsets.all(Spacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            unfiltered ? l10n.browseEmpty : l10n.browseNoMatches,
-            style: context.type.body.copyWith(color: context.colors.textMuted),
-          ),
-          const SizedBox(height: Spacing.md),
-          if (unfiltered)
-            Button(
-              label: l10n.homeAddNote,
-              icon: MemukiIcons.add,
-              onPressed: () => const NewNoteRoute().go(context),
-            )
-          else
-            QuietButton(
-              label: l10n.browseClearFilters,
-              onPressed: _clearFilters,
-            ),
-        ],
-      ),
+    return EmptyState(
+      icon: unfiltered ? MemukiIcons.library : MemukiIcons.search,
+      title: unfiltered ? l10n.browseEmptyTitle : l10n.browseNoMatchesTitle,
+      body: unfiltered ? l10n.browseEmpty : l10n.browseNoMatches,
+      actions: [
+        if (unfiltered)
+          Button(
+            label: l10n.homeAddNote,
+            icon: MemukiIcons.add,
+            onPressed: () => const NewNoteRoute().go(context),
+          )
+        else
+          QuietButton(label: l10n.browseClearFilters, onPressed: _clearFilters),
+      ],
     );
   }
 }

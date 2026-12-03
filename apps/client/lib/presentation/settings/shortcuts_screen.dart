@@ -116,6 +116,10 @@ String actionName(AppLocalizations l10n, ReviewAction action) =>
       ReviewAction.easy => l10n.gradeEasy,
       ReviewAction.undo => l10n.studyUndo,
       ReviewAction.replay => l10n.shortcutReplay,
+      ReviewAction.edit => l10n.studyEditNote,
+      ReviewAction.suspend => l10n.studySuspend,
+      ReviewAction.bury => l10n.studyBury,
+      ReviewAction.burn => l10n.studyBurn,
     };
 
 class _ActionRow extends StatelessWidget {

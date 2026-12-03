@@ -328,6 +328,21 @@ void main() {
       expect(_span(tester, 'cat').style?.color, context.colors.accent.base);
     });
 
+    testWidgets('keeps a cloze at the end of a field before an empty one', (
+      tester,
+    ) async {
+      final cloze = renderCard(
+        parseContent(
+          '{front | {field T display=cloze}}'
+          '{back | {field T display=cloze}\n\n{field Extra}}',
+        ).nodes,
+        {'T': parseContent('A small {cloze 1 | cat}').nodes, 'Extra': const []},
+        cloze: 1,
+      );
+      await _pump(tester, CardView(card: cloze, revealed: true));
+      expect(_span(tester, 'cat').text, 'cat');
+    });
+
     testWidgets('shows the back only when revealed', (tester) async {
       await _pump(tester, CardView(card: card));
       expect(find.text('猫'), findsOneWidget);

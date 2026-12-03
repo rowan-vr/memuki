@@ -351,11 +351,18 @@ class DeckOptionsRoute extends GoRouteData with $DeckOptionsRoute {
 
 /// The note editor, for a new note.
 class NewNoteRoute extends GoRouteData with $NewNoteRoute {
-  const NewNoteRoute();
+  const NewNoteRoute({this.deck});
+
+  /// The deck the note goes in; the last one used when not given.
+  final String? deck;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const NoteEditorScreen();
+  Widget build(BuildContext context, GoRouterState state) => NoteEditorScreen(
+    deckId: switch (deck) {
+      final id? => DeckId.parse(id),
+      null => null,
+    },
+  );
 }
 
 /// The note editor, for an existing note.
