@@ -22,14 +22,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get homeWelcomeTitle => 'Welcome to Memuki';
+  String get homeToday => 'Today';
 
   @override
-  String get homeWelcomeBody =>
-      'Memuki is in early development. Studying is not available yet.';
+  String homeReviewedToday(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews today',
+      one: '1 review today',
+      zero: 'No reviews yet today',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get decksEmpty => 'No decks yet. Add one to put cards in.';
+  String get homeAllDone => 'Nothing left to study today.';
+
+  @override
+  String get decksEmptyTitle => 'No decks yet';
+
+  @override
+  String get decksEmpty => 'Decks hold your cards. Add one to start.';
+
+  @override
+  String get loadErrorTitle => 'Something went wrong';
+
+  @override
+  String get loadErrorBody =>
+      'Memuki could not load this. Try again, or restart the app if it keeps happening.';
+
+  @override
+  String get loadErrorRetry => 'Try again';
 
   @override
   String get startupErrorTitle => 'Memuki could not open your data';
@@ -573,10 +597,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckDefaultName => 'Default';
 
   @override
+  String noteEditorFieldHint(String field) {
+    return '$field…';
+  }
+
+  @override
+  String noteEditorAddKey(String key) {
+    return '$key to add';
+  }
+
+  @override
+  String noteEditorSaveKey(String key) {
+    return '$key to save';
+  }
+
+  @override
+  String noteEditorPin(String field) {
+    return 'Keep $field for the next note';
+  }
+
+  @override
+  String noteEditorUnpin(String field) {
+    return 'Clear $field after adding';
+  }
+
+  @override
+  String get noteEditorRecent => 'Recently added';
+
+  @override
+  String get noteEditorPreviewEmpty => 'Your cards show here as you type.';
+
+  @override
   String get homeAddNote => 'Add note';
 
   @override
-  String get homeRecentNotes => 'Recent notes';
+  String get homeRecentSessions => 'Recent study sessions';
+
+  @override
+  String homeSessionToday(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String homeSessionYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
+  String homeSessionDetail(String when, int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$when · $_temp0 · $time';
+  }
+
+  @override
+  String homeSessionRecalled(int percent) {
+    return '$percent%';
+  }
 
   @override
   String get noteEmpty => '(empty)';
@@ -617,10 +698,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String noteEditorDisallowed(String field, String marks) {
     return '$field has marks it does not allow: $marks';
   }
-
-  @override
-  String get noteEditorNoCards =>
-      'This note makes no cards yet. Fill in what its cards show.';
 
   @override
   String get noteEditorCards => 'Cards';
@@ -784,6 +861,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get studyUndo => 'Undo last grade';
+
+  @override
+  String get studyCardActions => 'Card actions';
+
+  @override
+  String get studyEditNote => 'Edit note';
+
+  @override
+  String get studySuspend => 'Suspend card';
+
+  @override
+  String get studyBury => 'Bury until tomorrow';
+
+  @override
+  String get studyBurn => 'Burn card';
 
   @override
   String get studyDoneTitle => 'Done for now';
@@ -967,10 +1059,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardStateBuried => 'Buried';
 
   @override
-  String get browseEmpty => 'No notes yet. Add one from Home.';
+  String get browseEmptyTitle => 'No notes yet';
 
   @override
-  String get browseNoMatches => 'Nothing matches. Try other words or filters.';
+  String get browseEmpty => 'Notes you add show up here.';
+
+  @override
+  String get browseNoMatchesTitle => 'Nothing matches';
+
+  @override
+  String get browseNoMatches => 'Try other words or filters.';
 
   @override
   String get browseUntitled => '(empty)';
@@ -1618,8 +1716,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDayStart => 'Next day starts at';
 
   @override
-  String settingsDayStartValue(String time, String collection) {
-    return '$time in “$collection”';
+  String get settingsThisDevice => 'This device';
+
+  @override
+  String settingsCollectionGroup(String collection) {
+    return 'Collection · $collection';
+  }
+
+  @override
+  String get settingsShortcutsDetail => 'Keys for the review screen';
+
+  @override
+  String settingsNoteTypesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count note types',
+      one: '1 note type',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsPresetsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count presets',
+      one: '1 preset',
+    );
+    return '$_temp0';
   }
 
   @override

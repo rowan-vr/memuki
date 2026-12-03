@@ -15,6 +15,7 @@ import '../../storage/providers.dart';
 import '../../storage/repositories/browse_repository.dart' show CardFilter;
 import '../browse/browse_screen.dart' show treeOrder;
 import '../browse/card_state_mark.dart';
+import '../components/empty_state.dart';
 import '../components/icons.dart';
 import '../components/indicators.dart';
 import '../components/menu.dart';
@@ -91,9 +92,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         : treeOrder(decks, (d) => d.id, (d) => d.parentId, (d) => d.name);
     // A deck that went away shows the whole collection.
     final deckId = tree.any((e) => e.$1.id == _deckId) ? _deckId : null;
-    final stats = collection == null
+    final statsLoad = collection == null
         ? null
-        : ref.watch(statsProvider((collection, deckId))).value;
+        : ref.watch(statsProvider((collection, deckId)));
+    final stats = statsLoad?.value;
+    final failed = statsLoad != null && statsLoad.hasError && stats == null;
     return Screen(
       title: l10n.statsTitle,
       body: ListView(
@@ -143,7 +146,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     duration: Motion.enabled(context)
                         ? Motion.standard
                         : Duration.zero,
-                    child: stats == null
+                    child: failed
+                        ? LoadError(
+                            onRetry: () => ref.invalidate(
+                              statsProvider((collection!, deckId)),
+                            ),
+                          )
+                        : stats == null
                         ? const _Loading()
                         : _Body(stats: stats, period: _period),
                   ),
@@ -296,7 +305,7 @@ class _Body extends StatelessWidget {
               label: l10n.statsReviewedToday,
               value: '${todays?.reviews ?? 0}',
               detail: l10n.statsTimeSpent(
-                _duration(l10n, todays?.time ?? Duration.zero),
+                studyDuration(l10n, todays?.time ?? Duration.zero),
               ),
             ),
             _Tile(
@@ -353,7 +362,8 @@ class _Body extends StatelessWidget {
   }
 }
 
-String _duration(AppLocalizations l10n, Duration d) =>
+/// [d] as time spent studying, such as "12 min" or "< 1 min".
+String studyDuration(AppLocalizations l10n, Duration d) =>
     d > Duration.zero && d.inMinutes < 1
     ? l10n.statsUnderMinute
     : d.inMinutes < 60
@@ -1100,7 +1110,9 @@ class _Calendar extends StatelessWidget {
                               ),
                               if (byDate[date] case final day?
                                   when day.time > Duration.zero)
-                                l10n.statsTimeSpent(_duration(l10n, day.time)),
+                                l10n.statsTimeSpent(
+                                  studyDuration(l10n, day.time),
+                                ),
                             ].join('\n'),
                             child: box(stepOf(byDate[date]?.reviews ?? 0)),
                           ),

@@ -118,4 +118,51 @@ void main() {
       expect(elsewhere.cards.total, 0);
     },
   );
+
+  test('groups recent reviews into sessions, newest first', () async {
+    final other = await seeded.addDeck('Other');
+    final (_, a) = await seeded.addNote('a');
+    final (_, b) = await seeded.addNote('b');
+    final (_, c) = await seeded.addNote('c', deckId: other.id);
+    final (_, old) = await seeded.addNote('old');
+    final reviews = service();
+
+    clock = DateTime.utc(2026, 1, 1, 9);
+    await reviews.review(old.id, Grade.good);
+    clock = DateTime.utc(2026, 3, 9, 9);
+    await reviews.review(
+      a.id,
+      Grade.again,
+      responseTime: const Duration(seconds: 3),
+    );
+    clock = clock.add(const Duration(minutes: 5));
+    await reviews.review(
+      b.id,
+      Grade.good,
+      responseTime: const Duration(seconds: 2),
+    );
+    clock = clock.add(const Duration(minutes: 1));
+    await reviews.review(b.id, Grade.good);
+    await reviews.undo(b.id);
+    // Over half an hour later: a session of its own.
+    clock = clock.add(const Duration(minutes: 45));
+    await reviews.review(c.id, Grade.easy);
+
+    final sessions = await StatsRepository(db)
+        .sessions(seeded.collection.id, limit: 6, since: DateTime.utc(2026, 3));
+    expect(sessions, hasLength(2), reason: 'the January review is too old');
+    final [latest, first] = sessions;
+    expect(latest.deckIds, {other.id});
+    expect(latest.reviews, 1);
+    expect(first.start, DateTime.utc(2026, 3, 9, 9));
+    expect(first.deckIds, {seeded.deck.id});
+    expect(first.reviews, 2, reason: 'the undone review is left out');
+    expect(first.recalled, 1);
+    expect(first.time, const Duration(seconds: 5));
+    expect(first.burned, isFalse);
+
+    final limited = await StatsRepository(db)
+        .sessions(seeded.collection.id, limit: 1, since: DateTime.utc(2026, 3));
+    expect(limited.single.deckIds, {other.id});
+  });
 }

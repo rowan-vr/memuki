@@ -224,7 +224,9 @@ class _Section extends StatelessWidget {
                     ),
                     AnimatedRotation(
                       turns: expanded ? 0 : -0.25,
-                      duration: Motion.quick,
+                      duration: Motion.enabled(context)
+                          ? Motion.quick
+                          : Duration.zero,
                       child: Icon(
                         MemukiIcons.expand,
                         size: 14,
@@ -324,7 +326,9 @@ class _Item extends StatelessWidget {
                           onTap: onToggle,
                           child: AnimatedRotation(
                             turns: expanded ? 0 : -0.25,
-                            duration: Motion.quick,
+                            duration: Motion.enabled(context)
+                                ? Motion.quick
+                                : Duration.zero,
                             child: Icon(
                               MemukiIcons.expand,
                               size: 14,

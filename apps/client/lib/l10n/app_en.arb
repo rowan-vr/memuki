@@ -16,17 +16,38 @@
   "@navSettings": {
     "description": "Navigation destination for application settings."
   },
-  "homeWelcomeTitle": "Welcome to Memuki",
-  "@homeWelcomeTitle": {
-    "description": "Heading on the home screen."
+  "homeToday": "Today",
+  "@homeToday": {
+    "description": "Home: heading of the panel with what there is to study today."
   },
-  "homeWelcomeBody": "Memuki is in early development. Studying is not available yet.",
-  "@homeWelcomeBody": {
-    "description": "Explanation below the home screen heading while the app has no study features."
+  "homeReviewedToday": "{count, plural, =0{No reviews yet today} =1{1 review today} other{{count} reviews today}}",
+  "@homeReviewedToday": {
+    "description": "Home: how many reviews were done today.",
+    "placeholders": {"count": {"type": "int"}}
   },
-  "decksEmpty": "No decks yet. Add one to put cards in.",
+  "homeAllDone": "Nothing left to study today.",
+  "@homeAllDone": {
+    "description": "Home: shown in the Today panel when no deck has cards to study."
+  },
+  "decksEmptyTitle": "No decks yet",
+  "@decksEmptyTitle": {
+    "description": "Heading on the decks screen when the collection has no decks."
+  },
+  "decksEmpty": "Decks hold your cards. Add one to start.",
   "@decksEmpty": {
-    "description": "Shown on the decks screen when the collection has no decks."
+    "description": "Shown below the heading on the decks screen when the collection has no decks."
+  },
+  "loadErrorTitle": "Something went wrong",
+  "@loadErrorTitle": {
+    "description": "Heading shown in place of content that could not be loaded."
+  },
+  "loadErrorBody": "Memuki could not load this. Try again, or restart the app if it keeps happening.",
+  "@loadErrorBody": {
+    "description": "Shown below the heading when content could not be loaded."
+  },
+  "loadErrorRetry": "Try again",
+  "@loadErrorRetry": {
+    "description": "Button that loads content again after it failed to load."
   },
   "startupErrorTitle": "Memuki could not open your data",
   "@startupErrorTitle": {
@@ -731,13 +752,66 @@
   "@deckDefaultName": {
     "description": "Name of the deck made the first time a note is added to a collection without decks."
   },
+  "noteEditorFieldHint": "{field}…",
+  "@noteEditorFieldHint": {
+    "description": "Note editor: faint text in an empty field, from its name.",
+    "placeholders": {"field": {"type": "String"}}
+  },
+  "noteEditorAddKey": "{key} to add",
+  "@noteEditorAddKey": {
+    "description": "Note editor: the key that adds the note, such as 'Ctrl+Enter to add'.",
+    "placeholders": {"key": {"type": "String"}}
+  },
+  "noteEditorSaveKey": "{key} to save",
+  "@noteEditorSaveKey": {
+    "description": "Note editor: the key that saves the note, such as 'Ctrl+Enter to save'.",
+    "placeholders": {"key": {"type": "String"}}
+  },
+  "noteEditorPin": "Keep {field} for the next note",
+  "@noteEditorPin": {
+    "description": "Note editor: button that keeps a field's text after adding, for the next note.",
+    "placeholders": {"field": {"type": "String"}}
+  },
+  "noteEditorUnpin": "Clear {field} after adding",
+  "@noteEditorUnpin": {
+    "description": "Note editor: button that stops keeping a field's text after adding.",
+    "placeholders": {"field": {"type": "String"}}
+  },
+  "noteEditorRecent": "Recently added",
+  "@noteEditorRecent": {
+    "description": "Note editor: button listing the notes added or changed most recently."
+  },
+  "noteEditorPreviewEmpty": "Your cards show here as you type.",
+  "@noteEditorPreviewEmpty": {
+    "description": "Note editor: shown in an empty card outline while the note makes no cards."
+  },
   "homeAddNote": "Add note",
   "@homeAddNote": {
     "description": "Home: button that opens the note editor for a new note."
   },
-  "homeRecentNotes": "Recent notes",
-  "@homeRecentNotes": {
-    "description": "Home: heading over the notes changed most recently."
+  "homeRecentSessions": "Recent study sessions",
+  "@homeRecentSessions": {
+    "description": "Home: heading over the latest study sessions."
+  },
+  "homeSessionToday": "Today {time}",
+  "@homeSessionToday": {
+    "description": "Home: when a study session started, today, such as 'Today 14:20'.",
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "homeSessionYesterday": "Yesterday {time}",
+  "@homeSessionYesterday": {
+    "description": "Home: when a study session started, yesterday, such as 'Yesterday 21:05'.",
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "homeSessionDetail": "{when} · {count, plural, =1{1 review} other{{count} reviews}} · {time}",
+  "@homeSessionDetail": {
+    "description": "Home: a study session's start, review count, and time spent, such as 'Today 14:20 · 23 reviews · 12 min'.",
+    "placeholders": {"when": {"type": "String"}, "count": {"type": "int"}, "time": {"type": "String"}}
+  },
+  "homeSessionRecalled": "{percent}%",
+  "@homeSessionRecalled": {
+    "description": "Home: share of a study session's reviews graded above Again.",
+    "placeholders": {"percent": {"type": "int"}}
   },
   "noteEmpty": "(empty)",
   "@noteEmpty": {
@@ -800,10 +874,6 @@
         "type": "String"
       }
     }
-  },
-  "noteEditorNoCards": "This note makes no cards yet. Fill in what its cards show.",
-  "@noteEditorNoCards": {
-    "description": "Note editor: the note would make no cards; blocks saving."
   },
   "noteEditorCards": "Cards",
   "@noteEditorCards": {
@@ -1016,6 +1086,26 @@
   "studyUndo": "Undo last grade",
   "@studyUndo": {
     "description": "Review: undoes the last grade of this session and shows that card again."
+  },
+  "studyCardActions": "Card actions",
+  "@studyCardActions": {
+    "description": "Review: menu with actions on the card shown, such as suspending it."
+  },
+  "studyEditNote": "Edit note",
+  "@studyEditNote": {
+    "description": "Review: menu entry that opens the card's note in the editor."
+  },
+  "studySuspend": "Suspend card",
+  "@studySuspend": {
+    "description": "Review: menu entry that leaves the card out of study until unsuspended."
+  },
+  "studyBury": "Bury until tomorrow",
+  "@studyBury": {
+    "description": "Review: menu entry that leaves the card out of study until the next day."
+  },
+  "studyBurn": "Burn card",
+  "@studyBurn": {
+    "description": "Review: menu entry that retires the card from reviews as known."
   },
   "studyDoneTitle": "Done for now",
   "@studyDoneTitle": {
@@ -1259,13 +1349,21 @@
   "@cardStateBuried": {
     "description": "A buried card: left out of studying until a later day."
   },
-  "browseEmpty": "No notes yet. Add one from Home.",
-  "@browseEmpty": {
-    "description": "Browser: shown when the collection has no notes."
+  "browseEmptyTitle": "No notes yet",
+  "@browseEmptyTitle": {
+    "description": "Browser: heading shown when the collection has no notes."
   },
-  "browseNoMatches": "Nothing matches. Try other words or filters.",
+  "browseEmpty": "Notes you add show up here.",
+  "@browseEmpty": {
+    "description": "Browser: shown below the heading when the collection has no notes."
+  },
+  "browseNoMatchesTitle": "Nothing matches",
+  "@browseNoMatchesTitle": {
+    "description": "Browser: heading shown when no notes or cards match the search and filters."
+  },
+  "browseNoMatches": "Try other words or filters.",
   "@browseNoMatches": {
-    "description": "Browser: shown when no notes or cards match the search and filters."
+    "description": "Browser: shown below the heading when no notes or cards match the search and filters."
   },
   "browseUntitled": "(empty)",
   "@browseUntitled": {
@@ -1641,17 +1739,28 @@
   "@settingsDayStart": {
     "description": "Settings: the time of day at which a new study day begins."
   },
-  "settingsDayStartValue": "{time} in “{collection}”",
-  "@settingsDayStartValue": {
-    "description": "Settings: the day start of the active collection.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      },
-      "collection": {
-        "type": "String"
-      }
-    }
+  "settingsThisDevice": "This device",
+  "@settingsThisDevice": {
+    "description": "Settings: heading over the settings kept on this device, such as appearance."
+  },
+  "settingsCollectionGroup": "Collection · {collection}",
+  "@settingsCollectionGroup": {
+    "description": "Settings: heading over the settings of the collection being worked on.",
+    "placeholders": {"collection": {"type": "String"}}
+  },
+  "settingsShortcutsDetail": "Keys for the review screen",
+  "@settingsShortcutsDetail": {
+    "description": "Settings: what the keyboard shortcuts page covers."
+  },
+  "settingsNoteTypesCount": "{count, plural, =1{1 note type} other{{count} note types}}",
+  "@settingsNoteTypesCount": {
+    "description": "Settings: how many note types the collection has.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "settingsPresetsCount": "{count, plural, =1{1 preset} other{{count} presets}}",
+  "@settingsPresetsCount": {
+    "description": "Settings: how many study presets the collection has.",
+    "placeholders": {"count": {"type": "int"}}
   },
   "decksStudyOptions": "Study options",
   "@decksStudyOptions": {

@@ -31,18 +31,31 @@ void showNotice(
               textColor: colors.accent.base,
               onPressed: onUndo,
             ),
+      // With an action, a snack bar otherwise stays until it is pressed.
+      persist: false,
+      showCloseIcon: true,
+      closeIconColor: colors.textMuted,
       behavior: SnackBarBehavior.floating,
       width: 420,
       duration: const Duration(seconds: 6),
       backgroundColor: colors.surfaceRaised,
       elevation: 4,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.md,
-        vertical: Spacing.xs,
+      padding: const EdgeInsetsDirectional.only(
+        start: Spacing.md,
+        top: Spacing.xs,
+        bottom: Spacing.xs,
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.sm),
       ),
+    ),
+    // A snack bar fades out over only the first 28% of its exit, so a long
+    // exit gives a fade of about a quarter of a second rather than a blink.
+    // Both durations given: Flutter replaces its controller, cutting off a
+    // notice that is leaving, whenever they differ from the current one's.
+    snackBarAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 250),
+      reverseDuration: Duration(milliseconds: 900),
     ),
   );
 }

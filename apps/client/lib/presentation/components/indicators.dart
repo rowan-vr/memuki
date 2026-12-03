@@ -63,7 +63,7 @@ class ProgressLine extends StatelessWidget {
         ),
         alignment: AlignmentDirectional.centerStart,
         child: AnimatedFractionallySizedBox(
-          duration: Motion.standard,
+          duration: Motion.enabled(context) ? Motion.standard : Duration.zero,
           curve: Motion.settle,
           widthFactor: fraction,
           child: Container(

@@ -35,9 +35,13 @@ class FieldEditor extends StatefulWidget {
     this.allowedMarks,
     this.locale,
     this.toolsOnFocus = false,
+    this.hint,
   });
 
   final FieldController controller;
+
+  /// Faint text shown while the field is empty.
+  final String? hint;
 
   /// The kinds that can be applied: those of [MarkKinds.builtIn] that belong
   /// in fields, by default.
@@ -151,6 +155,7 @@ class _FieldEditorState extends State<FieldEditor> {
                       nodes: field.nodes,
                       onChanged: field.edit,
                       accepts: _topLevel,
+                      hint: widget.hint,
                     ),
                   ),
                 ),

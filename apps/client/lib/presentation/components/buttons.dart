@@ -86,7 +86,8 @@ class QuietButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final radius = BorderRadius.circular(Radii.xs);
+    // Same box as [Button], so its hover lines up with buttons beside it.
+    final radius = BorderRadius.circular(Radii.sm);
     return Pressable(
       onPressed: onPressed,
       borderRadius: radius,
@@ -94,9 +95,9 @@ class QuietButton extends StatelessWidget {
         state: state,
         child: AnimatedContainer(
           duration: Motion.quick,
-          padding: const EdgeInsets.symmetric(
-            horizontal: Spacing.xs + 2,
-            vertical: Spacing.xs,
+          padding: EdgeInsets.symmetric(
+            horizontal: Spacing.md,
+            vertical: context.layout.dense(Spacing.sm + 4),
           ),
           decoration: BoxDecoration(
             color: state.hovered ? colors.accent.soft : null,
@@ -194,7 +195,7 @@ class _Press extends StatelessWidget {
       duration: Motion.quick,
       opacity: state.enabled ? 1 : 0.45,
       child: AnimatedScale(
-        scale: state.pressed ? scale : 1,
+        scale: state.pressed && Motion.enabled(context) ? scale : 1,
         duration: Motion.quick,
         curve: state.pressed ? Motion.settle : Motion.spring,
         child: child,

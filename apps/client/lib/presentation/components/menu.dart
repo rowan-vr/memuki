@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -87,6 +89,7 @@ class MenuItem {
     this.description,
     this.selected = false,
     this.destructive = false,
+    this.shortcut,
   }) : _kind = _MenuItemKind.entry;
 
   /// A thin line between groups of entries.
@@ -97,6 +100,7 @@ class MenuItem {
       description = null,
       selected = false,
       destructive = false,
+      shortcut = null,
       _kind = _MenuItemKind.separator;
 
   /// A caption over the entries, such as what they act on.
@@ -106,6 +110,7 @@ class MenuItem {
       description = null,
       selected = false,
       destructive = false,
+      shortcut = null,
       _kind = _MenuItemKind.heading;
 
   final _MenuItemKind _kind;
@@ -116,6 +121,9 @@ class MenuItem {
 
   /// A line under the label saying what the entry does.
   final String? description;
+
+  /// The key that does the same, shown at the end, such as "E".
+  final String? shortcut;
 
   /// Marked with a check, for the current choice of a [MenuChip].
   final bool selected;
@@ -153,13 +161,22 @@ class _MenuState extends State<Menu> {
   /// start, because it would run off the screen.
   var _alignEnd = false;
 
+  /// Whether the menu opens above the control, because there is not room
+  /// for it below and there is more above.
+  var _above = false;
+
   void _toggle() {
     final box = context.findRenderObject() as RenderBox?;
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (box != null && overlay != null) {
-      final left = box.localToGlobal(Offset.zero, ancestor: overlay).dx;
-      _alignEnd = left + _maxWidth > overlay.size.width;
+      final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+      _alignEnd = topLeft.dx + _maxWidth > overlay.size.width;
+      // shortcut: estimates the menu's height from its items; measure it if
+      // menus with tall entries open on the wrong side.
+      final height = math.min(360.0, widget.items.length * 40.0 + 16);
+      final below = overlay.size.height - topLeft.dy - box.size.height;
+      _above = below < height && topLeft.dy > below;
     }
     _menu.isShowing ? _hide() : _menu.show();
   }
@@ -191,9 +208,19 @@ class _MenuState extends State<Menu> {
     child: CompositedTransformFollower(
       link: _link,
       showWhenUnlinked: false,
-      targetAnchor: _alignEnd ? Alignment.bottomRight : Alignment.bottomLeft,
-      followerAnchor: _alignEnd ? Alignment.topRight : Alignment.topLeft,
-      offset: const Offset(0, Spacing.xs),
+      targetAnchor: switch ((_above, _alignEnd)) {
+        (false, false) => Alignment.bottomLeft,
+        (false, true) => Alignment.bottomRight,
+        (true, false) => Alignment.topLeft,
+        (true, true) => Alignment.topRight,
+      },
+      followerAnchor: switch ((_above, _alignEnd)) {
+        (false, false) => Alignment.topLeft,
+        (false, true) => Alignment.topRight,
+        (true, false) => Alignment.bottomLeft,
+        (true, true) => Alignment.bottomRight,
+      },
+      offset: Offset(0, _above ? -Spacing.xs : Spacing.xs),
       child: _MenuPanel(
         items: widget.items,
         scope: _scope,
@@ -371,6 +398,13 @@ class MenuEntry extends StatelessWidget {
                 ],
               ),
             ),
+            if (item.shortcut case final shortcut?) ...[
+              const SizedBox(width: Spacing.md),
+              Text(
+                shortcut,
+                style: type.caption.copyWith(color: colors.textFaint),
+              ),
+            ],
             if (item.selected) ...[
               const SizedBox(width: Spacing.sm),
               Icon(MemukiIcons.check, size: 16, color: colors.accent.base),

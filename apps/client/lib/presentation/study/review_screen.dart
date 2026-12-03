@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../domain/card_generation.dart';
 import '../../domain/content/card_renderer.dart';
@@ -10,18 +12,47 @@ import '../../domain/content/content_parser.dart';
 import '../../domain/ids.dart';
 import '../../domain/review.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../scheduler/study_day.dart';
 import '../../scheduler/study_queue.dart';
 import '../../services/providers.dart';
+import '../../storage/device_preferences.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
+import '../components/empty_state.dart';
 import '../components/icons.dart';
+import '../components/menu.dart';
+import '../components/notice.dart';
 import '../components/screen.dart';
 import '../content/card_view.dart';
 import '../content/media.dart';
+import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
 import '../settings/review_shortcuts.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
+
+final _log = Logger('memuki.study');
+
+/// The decks reviews were last started from on this device, with when, as
+/// `deckId@utcMillis` entries, newest last.
+const studyStartsKey = 'study.starts';
+
+/// How many starts [studyStartsKey] keeps.
+const _keptStarts = 30;
+
+/// The starts saved under [studyStartsKey], oldest first.
+List<({DeckId deck, DateTime at})> readStudyStarts(DevicePreferences prefs) => [
+  for (final entry
+      in (prefs.getString(studyStartsKey) ?? '')
+          .split(',')
+          .where((e) => e.isNotEmpty))
+    if (entry.split('@') case [final deck, final millis])
+      if (int.tryParse(millis) case final ms?)
+        (
+          deck: DeckId.parse(deck),
+          at: DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+        ),
+];
 
 /// [interval] in the largest unit that fits it, such as "10 min", "3 days",
 /// or "1.5 yr".
@@ -83,6 +114,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   String? _deckName;
   bool _loaded = false;
 
+  /// Loading or grading failed; shown in place of the card.
+  bool _failed = false;
+
   /// What is left today; null in a session of burned cards.
   StudyQueue? _queue;
 
@@ -106,7 +140,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   @override
   void initState() {
     super.initState();
+    _rememberStart();
     _load();
+  }
+
+  /// Saves which deck this review was started from, for Home's sessions.
+  void _rememberStart() {
+    final prefs = ref.read(devicePreferencesProvider);
+    final entries = [
+      ...(prefs.getString(studyStartsKey) ?? '')
+          .split(',')
+          .where((e) => e.isNotEmpty),
+      '${widget.deckId.value}@${_sessionStart.millisecondsSinceEpoch}',
+    ];
+    unawaited(
+      prefs.setString(
+        studyStartsKey,
+        entries.skip(math.max(0, entries.length - _keptStarts)).join(','),
+      ),
+    );
   }
 
   @override
@@ -125,8 +177,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     super.dispose();
   }
 
+  /// Runs [step], showing an error in place of the card when it fails.
+  Future<void> _guard(Future<void> Function() step) async {
+    try {
+      await step();
+    } on Object catch (error, stack) {
+      _log.severe('Review step failed', error, stack);
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
   /// Shows [card], or else the next card of the queue.
-  Future<void> _load({StudyCardId? card}) async {
+  Future<void> _load({StudyCardId? card}) => _guard(() => _show(card: card));
+
+  Future<void> _show({StudyCardId? card}) async {
     _wake?.cancel();
     final deck = await ref
         .read(collectionRepositoryProvider)
@@ -147,6 +211,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     setState(() {
       _deckName = deck?.name;
       _loaded = true;
+      _failed = false;
       _queue = queue;
       _burned = burned;
       _shown = shown;
@@ -238,19 +303,99 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (shown == null || !_revealed || _busy) return;
     setState(() => _busy = true);
     _shownFor.stop();
-    await ref
-        .read(reviewServiceProvider)
-        .review(shown.id, grade, responseTime: _shownFor.elapsed);
-    _graded.add(shown.id);
-    await _load();
+    await _guard(() async {
+      await ref
+          .read(reviewServiceProvider)
+          .review(shown.id, grade, responseTime: _shownFor.elapsed);
+      _graded.add(shown.id);
+      await _show();
+    });
+  }
+
+  /// Takes the card shown out of study with [act], moves on, and offers to
+  /// put it back with [revert], showing it again.
+  Future<void> _setAside(
+    String done,
+    Future<void> Function(StudyCardId id) act,
+    Future<void> Function(StudyCardId id) revert,
+  ) async {
+    final shown = _shown;
+    if (shown == null || _busy) return;
+    setState(() => _busy = true);
+    await _guard(() async {
+      await act(shown.id);
+      await _show();
+    });
+    if (!mounted) return;
+    showNotice(
+      context,
+      done,
+      onUndo: () => _guard(() async {
+        await revert(shown.id);
+        await _show(card: shown.id);
+      }),
+    );
+  }
+
+  Future<void> _suspend() {
+    final repo = ref.read(studyCardRepositoryProvider);
+    return _setAside(
+      AppLocalizations.of(context).browseSuspendedCards(1),
+      (id) => repo.setSuspended([id], true),
+      (id) => repo.setSuspended([id], false),
+    );
+  }
+
+  /// Buries until the next study day starts, as the collection counts days.
+  Future<void> _bury() {
+    final repo = ref.read(studyCardRepositoryProvider);
+    return _setAside(AppLocalizations.of(context).browseBuriedCards(1), (
+      id,
+    ) async {
+      final collection = await ref
+          .read(collectionRepositoryProvider)
+          .collection(_shown!.collection);
+      final now = DateTime.now();
+      final until = StudyDay(
+        utcOffset: now.timeZoneOffset,
+        start: collection?.dayStart ?? StudyDay.defaultStart,
+      ).startAfter(now.toUtc(), 1);
+      await repo.setBuriedUntil([id], until);
+    }, (id) => repo.setBuriedUntil([id], null));
+  }
+
+  Future<void> _burn() {
+    final reviews = ref.read(reviewServiceProvider);
+    return _setAside(
+      AppLocalizations.of(context).browseBurnedCards(1),
+      (id) => reviews.burnAll([id]),
+      reviews.undo,
+    );
+  }
+
+  /// Opens the card's note over the review, then shows the card as edited.
+  Future<void> _edit() async {
+    final shown = _shown;
+    if (shown == null || _busy) return;
+    final card = await ref.read(studyCardRepositoryProvider).card(shown.id);
+    if (card == null || !mounted) return;
+    _shownFor.stop();
+    await editNoteInDialog(context, card.noteId);
+    if (!mounted) return;
+    final revealed = _revealed;
+    await _load(card: shown.id);
+    if (mounted && revealed) setState(() => _revealed = true);
   }
 
   Future<void> _undo() async {
     if (_graded.isEmpty || _busy) return;
     setState(() => _busy = true);
-    final id = _graded.removeLast();
-    await ref.read(reviewServiceProvider).undo(id);
-    await _load(card: id);
+    await _guard(() async {
+      final id = _graded.last;
+      await ref.read(reviewServiceProvider).undo(id);
+      _graded.removeLast();
+      await _show(card: id);
+    });
   }
 
   /// Space and Enter reveal, then grade Good.
@@ -281,15 +426,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final shown = _shown;
     final deckName = _deckName ?? '';
     final shortcuts = ref.watch(reviewShortcutsProvider);
+    String? key(ReviewAction action) =>
+        shortcuts.keys[action]?.map(chordLabel).firstOrNull;
     return Screen(
       title: widget.burned ? l10n.studyBurnedTitle(deckName) : deckName,
-      actions: [
-        IconAction(
-          icon: MemukiIcons.undo,
-          semanticLabel: l10n.studyUndo,
-          onPressed: _graded.isEmpty || _busy ? null : _undo,
-        ),
-      ],
       body: CallbackShortcuts(
         bindings: shortcuts.bindings(
           (action) => switch (action) {
@@ -300,12 +440,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             ReviewAction.easy => _grade(Grade.easy),
             ReviewAction.undo => _undo(),
             ReviewAction.replay => _play(),
+            ReviewAction.edit => _edit(),
+            ReviewAction.suspend => _suspend(),
+            ReviewAction.bury => _bury(),
+            ReviewAction.burn => widget.burned ? null : _burn(),
           },
         ),
         child: Focus(
           focusNode: _focus,
           autofocus: true,
-          child: !_loaded
+          child: _failed
+              ? LoadError(
+                  onRetry: () {
+                    setState(() => _busy = true);
+                    _load();
+                  },
+                )
+              : !_loaded
               ? const SizedBox.expand()
               : shown == null
               ? _Done(
@@ -328,6 +479,47 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   onReveal: _busy ? null : _reveal,
                   onGrade: _busy ? null : _grade,
                   keysHint: _keysHint(l10n, shortcuts),
+                  actions: Menu(
+                    items: [
+                      MenuItem(
+                        label: l10n.studyUndo,
+                        icon: MemukiIcons.undo,
+                        shortcut: key(ReviewAction.undo),
+                        onPressed: _graded.isEmpty || _busy ? null : _undo,
+                      ),
+                      MenuItem(
+                        label: l10n.studyEditNote,
+                        icon: MemukiIcons.edit,
+                        shortcut: key(ReviewAction.edit),
+                        onPressed: _busy ? null : _edit,
+                      ),
+                      const MenuItem.separator(),
+                      MenuItem(
+                        label: l10n.studySuspend,
+                        icon: MemukiIcons.suspend,
+                        shortcut: key(ReviewAction.suspend),
+                        onPressed: _busy ? null : _suspend,
+                      ),
+                      MenuItem(
+                        label: l10n.studyBury,
+                        icon: MemukiIcons.bury,
+                        shortcut: key(ReviewAction.bury),
+                        onPressed: _busy ? null : _bury,
+                      ),
+                      if (!widget.burned)
+                        MenuItem(
+                          label: l10n.studyBurn,
+                          icon: MemukiIcons.burned,
+                          shortcut: key(ReviewAction.burn),
+                          onPressed: _busy ? null : _burn,
+                        ),
+                    ],
+                    builder: (context, toggle) => IconAction(
+                      icon: MemukiIcons.more,
+                      semanticLabel: l10n.studyCardActions,
+                      onPressed: toggle,
+                    ),
+                  ),
                 ),
         ),
       ),
@@ -348,7 +540,11 @@ class _Studying extends StatelessWidget {
     required this.onReveal,
     required this.onGrade,
     required this.keysHint,
+    required this.actions,
   });
+
+  /// The menu of actions on the card, in its top corner.
+  final Widget actions;
 
   /// Null in a session of burned cards, which counts [burnedLeft] instead.
   final StudyQueue? queue;
@@ -449,14 +645,24 @@ class _Studying extends StatelessWidget {
                       const SizedBox(height: Spacing.md),
                       MediaAutoplay(
                         autoplay: shown.autoplay,
-                        child: CardView(
-                          // A new card starts its videos over.
-                          key: ValueKey(shown.id),
-                          card: shown.card,
-                          revealed: revealed,
-                          typed: typed,
-                          typedFocus: typedFocus,
-                          onTyped: onReveal,
+                        child: Stack(
+                          children: [
+                            CardView(
+                              // A new card starts its videos over.
+                              key: ValueKey(shown.id),
+                              card: shown.card,
+                              revealed: revealed,
+                              typed: typed,
+                              typedFocus: typedFocus,
+                              onTyped: onReveal,
+                            ),
+                            // In the card's header, clear of its folded corner.
+                            PositionedDirectional(
+                              top: Spacing.xs,
+                              end: Spacing.xl,
+                              child: actions,
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -479,27 +685,26 @@ class _Studying extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!revealed)
-                    Button(label: l10n.studyShowAnswer, onPressed: onReveal)
-                  else
-                    Row(
-                      children: [
-                        for (final (i, (grade, label, tone))
-                            in grades.indexed) ...[
-                          if (i > 0) const SizedBox(width: Spacing.sm),
-                          Expanded(
-                            child: GradeButton(
-                              label: label,
-                              interval: interval(grade),
-                              tone: tone,
-                              onPressed: onGrade == null
-                                  ? null
-                                  : () => onGrade!(grade),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                  !revealed
+                      ? Button(label: l10n.studyShowAnswer, onPressed: onReveal)
+                      : Row(
+                          children: [
+                            for (final (i, (grade, label, tone))
+                                in grades.indexed) ...[
+                              if (i > 0) const SizedBox(width: Spacing.sm),
+                              Expanded(
+                                child: GradeButton(
+                                  label: label,
+                                  interval: interval(grade),
+                                  tone: tone,
+                                  onPressed: onGrade == null
+                                      ? null
+                                      : () => onGrade!(grade),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                   const SizedBox(height: Spacing.sm),
                   Text(
                     keysHint,
@@ -540,48 +745,30 @@ class _Done extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final nextDue = this.nextDue;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              burnedSession ? l10n.studyBurnedDoneTitle : l10n.studyDoneTitle,
-              style: context.type.title,
+    return EmptyState(
+      icon: burnedSession ? MemukiIcons.burned : MemukiIcons.check,
+      title: burnedSession ? l10n.studyBurnedDoneTitle : l10n.studyDoneTitle,
+      body: burnedSession
+          ? l10n.studyBurnedDoneBody
+          : nextDue == null
+          ? l10n.studyDoneBody
+          : l10n.studyNextDue(
+              TimeOfDay.fromDateTime(nextDue.toLocal()).format(context),
             ),
-            const SizedBox(height: Spacing.sm),
-            Text(
-              burnedSession
-                  ? l10n.studyBurnedDoneBody
-                  : nextDue == null
-                  ? l10n.studyDoneBody
-                  : l10n.studyNextDue(
-                      TimeOfDay.fromDateTime(nextDue.toLocal()).format(context),
-                    ),
-              textAlign: TextAlign.center,
-              style: context.type.body.copyWith(
-                color: context.colors.textMuted,
-              ),
-            ),
-            const SizedBox(height: Spacing.lg),
-            Button(
-              label: l10n.studyBackToDecks,
-              onPressed: () => Navigator.of(context).canPop()
-                  ? Navigator.of(context).pop()
-                  : const DecksRoute().go(context),
-            ),
-            if (!burnedSession && burned > 0) ...[
-              const SizedBox(height: Spacing.sm),
-              QuietButton(
-                label: l10n.studyReviewBurned(burned),
-                icon: MemukiIcons.burned,
-                onPressed: onReviewBurned,
-              ),
-            ],
-          ],
+      actions: [
+        Button(
+          label: l10n.studyBackToDecks,
+          onPressed: () => Navigator.of(context).canPop()
+              ? Navigator.of(context).pop()
+              : const DecksRoute().go(context),
         ),
-      ),
+        if (!burnedSession && burned > 0)
+          QuietButton(
+            label: l10n.studyReviewBurned(burned),
+            icon: MemukiIcons.burned,
+            onPressed: onReviewBurned,
+          ),
+      ],
     );
   }
 }

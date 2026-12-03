@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart' show AudioLogLevel, AudioLogger;
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
@@ -179,6 +180,10 @@ void main() {
     });
 
     mediaTest('says when a sound cannot be played', (tester) async {
+      // The player logs the failure it is made to have; keep the output clean.
+      final level = AudioLogger.logLevel;
+      AudioLogger.logLevel = AudioLogLevel.none;
+      addTearDown(() => AudioLogger.logLevel = level);
       await add(tester, 'chime.mp3', mp3Header);
       await show(tester, '{audio chime.mp3}');
 

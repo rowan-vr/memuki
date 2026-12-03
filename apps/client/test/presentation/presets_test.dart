@@ -266,7 +266,8 @@ void main() {
   presetTest('the day start is picked in settings', (tester) async {
     await pump(tester);
     await tap(tester, find.text('Settings').first);
-    expect(find.text('3:00 AM in “Japanese”'), findsOneWidget);
+    expect(find.text('Collection · Japanese'), findsOneWidget);
+    expect(find.text('3:00 AM'), findsOneWidget);
     await tap(tester, find.text('Next day starts at'));
     await tap(tester, find.text('5:00 AM').last);
     final saved = await tester.runAsync(

@@ -542,7 +542,11 @@ Widget _layout(
 /// [spans] without the whitespace at their ends, which only lays out the
 /// source around blocks, or null when nothing else is left.
 List<InlineSpan>? _trimmed(List<InlineSpan> spans) {
-  bool blank(InlineSpan s) => s is TextSpan && (s.text ?? '').trim().isEmpty;
+  // A mark's span holds its text in children, so it is never blank.
+  bool blank(InlineSpan s) =>
+      s is TextSpan &&
+      (s.children?.isEmpty ?? true) &&
+      (s.text ?? '').trim().isEmpty;
   if (spans.every(blank)) return null;
   final out = [...spans];
   while (blank(out.first)) {
@@ -551,10 +555,10 @@ List<InlineSpan>? _trimmed(List<InlineSpan> spans) {
   while (blank(out.last)) {
     out.removeLast();
   }
-  if (out.first case TextSpan(:final text?, :final style)) {
+  if (out.first case TextSpan(:final text?, :final style, children: null)) {
     out.first = TextSpan(text: text.trimLeft(), style: style);
   }
-  if (out.last case TextSpan(:final text?, :final style)) {
+  if (out.last case TextSpan(:final text?, :final style, children: null)) {
     out.last = TextSpan(text: text.trimRight(), style: style);
   }
   return out;

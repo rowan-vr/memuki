@@ -157,10 +157,7 @@ void main() {
     expect(inList('犬'), findsNothing);
 
     await search(tester, 'nothing like it');
-    expect(
-      find.text('Nothing matches. Try other words or filters.'),
-      findsOneWidget,
-    );
+    expect(find.text('Nothing matches'), findsOneWidget);
   });
 
   browseTest('shows cards with their template, deck, and state', (

@@ -8,15 +8,19 @@ import '../../storage/providers.dart';
 import '../components/animations.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
+import '../components/panel.dart';
 import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
+import '../note_types/note_types_screen.dart';
+import '../presets/presets_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
 import 'appearance_settings.dart';
 
-/// The settings, grouped into pages.
+/// The settings: those kept on this device, then those of the collection
+/// being worked on, each opening its page.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -35,6 +39,13 @@ class SettingsScreen extends ConsumerWidget {
         .value
         ?.where((c) => c.id == active)
         .firstOrNull;
+    final noteTypes = active == null
+        ? null
+        : ref.watch(noteTypesProvider(active)).value?.length;
+    final presets = active == null
+        ? null
+        : ref.watch(presetsProvider(active)).value?.all.length;
+    final muted = context.colors.textMuted;
     return Screen(
       title: l10n.navSettings,
       body: ListView(
@@ -44,57 +55,67 @@ class SettingsScreen extends ConsumerWidget {
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: Entrance(
-                child: RowGroup(
-                  children: [
-                    ListRow(
-                      leading: Icon(
-                        MemukiIcons.appearance,
-                        color: context.colors.textMuted,
-                      ),
-                      title: l10n.settingsAppearance,
-                      subtitle: mode,
-                      onTap: () => const AppearanceRoute().go(context),
-                    ),
-                    ListRow(
-                      leading: Icon(
-                        MemukiIcons.typedAnswer,
-                        color: context.colors.textMuted,
-                      ),
-                      title: l10n.settingsShortcuts,
-                      onTap: () => const ShortcutsRoute().go(context),
-                    ),
-                    ListRow(
-                      leading: Icon(
-                        MemukiIcons.library,
-                        color: context.colors.textMuted,
-                      ),
-                      title: l10n.settingsNoteTypes,
-                      onTap: () => const NoteTypesRoute().go(context),
-                    ),
-                    ListRow(
-                      leading: Icon(
-                        MemukiIcons.study,
-                        color: context.colors.textMuted,
-                      ),
-                      title: l10n.settingsPresets,
-                      onTap: () => const PresetsRoute().go(context),
-                    ),
-                    if (collection != null)
-                      ListRow(
-                        leading: Icon(
-                          MemukiIcons.lightTheme,
-                          color: context.colors.textMuted,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionHeader(title: l10n.settingsThisDevice),
+                  Entrance(
+                    child: RowGroup(
+                      children: [
+                        ListRow(
+                          leading: Icon(MemukiIcons.appearance, color: muted),
+                          title: l10n.settingsAppearance,
+                          subtitle: mode,
+                          onTap: () => const AppearanceRoute().go(context),
                         ),
-                        title: l10n.settingsDayStart,
-                        subtitle: l10n.settingsDayStartValue(
-                          _hour(context, collection.dayStart),
-                          collection.name,
+                        ListRow(
+                          leading: Icon(MemukiIcons.typedAnswer, color: muted),
+                          title: l10n.settingsShortcuts,
+                          subtitle: l10n.settingsShortcutsDetail,
+                          onTap: () => const ShortcutsRoute().go(context),
                         ),
-                        onTap: () => _pickDayStart(context, ref, collection),
+                      ],
+                    ),
+                  ),
+                  if (collection != null) ...[
+                    const SizedBox(height: Spacing.xl),
+                    SectionHeader(
+                      title: l10n.settingsCollectionGroup(collection.name),
+                    ),
+                    Entrance(
+                      index: 1,
+                      child: RowGroup(
+                        children: [
+                          ListRow(
+                            leading: Icon(MemukiIcons.library, color: muted),
+                            title: l10n.settingsNoteTypes,
+                            subtitle: switch (noteTypes) {
+                              final n? => l10n.settingsNoteTypesCount(n),
+                              null => null,
+                            },
+                            onTap: () => const NoteTypesRoute().go(context),
+                          ),
+                          ListRow(
+                            leading: Icon(MemukiIcons.study, color: muted),
+                            title: l10n.settingsPresets,
+                            subtitle: switch (presets) {
+                              final n? => l10n.settingsPresetsCount(n),
+                              null => null,
+                            },
+                            onTap: () => const PresetsRoute().go(context),
+                          ),
+                          ListRow(
+                            leading: Icon(MemukiIcons.lightTheme, color: muted),
+                            title: l10n.settingsDayStart,
+                            subtitle: _hour(context, collection.dayStart),
+                            onTap: () =>
+                                _pickDayStart(context, ref, collection),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),

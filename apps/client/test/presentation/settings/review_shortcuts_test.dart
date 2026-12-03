@@ -84,7 +84,7 @@ void main() {
       expect((ctrlG.key as SingleActivator).trigger, LogicalKeyboardKey.keyG);
       ctrlG.value();
       expect(run, [ReviewAction.good]);
-      expect(bindings, hasLength(9));
+      expect(bindings, hasLength(13));
     });
   });
 

@@ -1,3 +1,4 @@
+import 'ids.dart';
 import 'review.dart';
 
 /// The reviews of one study day.
@@ -115,3 +116,83 @@ double? retention(Iterable<ReviewDay> days) {
   }
   return of == 0 ? null : recalled / of;
 }
+
+/// A stretch of reviews with no long break, worked out from the review
+/// history (reviews don't record a session).
+final class StudySession {
+  StudySession({
+    required this.start,
+    required this.end,
+    required this.deckIds,
+    required this.reviews,
+    required this.recalled,
+    required this.time,
+    required this.burned,
+  });
+
+  /// When the first and last reviews of the session were made, in UTC.
+  final DateTime start;
+  final DateTime end;
+
+  /// The decks of the cards reviewed.
+  final Set<DeckId> deckIds;
+  final int reviews;
+
+  /// Reviews graded above Again.
+  final int recalled;
+
+  /// The response time of its reviews, where it was recorded.
+  final Duration time;
+
+  /// Whether it went through burned cards, as a session of its own.
+  final bool burned;
+
+  /// Groups [reviews], oldest first, into sessions, newest first: a new one
+  /// starts after a break longer than [gap], or on switching between burned
+  /// and other cards.
+  static List<StudySession> group(
+    Iterable<SessionReview> reviews, {
+    Duration gap = const Duration(minutes: 30),
+  }) {
+    final sessions = <StudySession>[];
+    StudySession? open;
+    for (final r in reviews) {
+      final current = open;
+      if (current != null &&
+          r.at.difference(current.end) <= gap &&
+          r.burned == current.burned) {
+        open = StudySession(
+          start: current.start,
+          end: r.at,
+          deckIds: {...current.deckIds, r.deckId},
+          reviews: current.reviews + 1,
+          recalled: current.recalled + (r.recalled ? 1 : 0),
+          time: current.time + r.time,
+          burned: current.burned,
+        );
+      } else {
+        if (current != null) sessions.add(current);
+        open = StudySession(
+          start: r.at,
+          end: r.at,
+          deckIds: {r.deckId},
+          reviews: 1,
+          recalled: r.recalled ? 1 : 0,
+          time: r.time,
+          burned: r.burned,
+        );
+      }
+    }
+    if (open != null) sessions.add(open);
+    return sessions.reversed.toList();
+  }
+}
+
+/// One review, as [StudySession.group] needs it.
+typedef SessionReview = ({
+  DateTime at,
+  DeckId deckId,
+  bool recalled,
+  Duration time,
+  bool burned,
+});

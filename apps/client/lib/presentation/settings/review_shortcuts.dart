@@ -6,7 +6,19 @@ import '../../storage/device_preferences.dart';
 import '../../storage/providers.dart';
 
 /// What a key does on the review screen.
-enum ReviewAction { primary, again, hard, good, easy, undo, replay }
+enum ReviewAction {
+  primary,
+  again,
+  hard,
+  good,
+  easy,
+  undo,
+  replay,
+  edit,
+  suspend,
+  bury,
+  burn,
+}
 
 /// A key with the modifiers held while pressing it.
 typedef KeyChord = ({
@@ -60,6 +72,19 @@ class ReviewShortcuts {
     ReviewAction.easy: [plainKey(LogicalKeyboardKey.digit4)],
     ReviewAction.undo: [plainKey(LogicalKeyboardKey.keyZ)],
     ReviewAction.replay: [plainKey(LogicalKeyboardKey.keyR)],
+    // As in Anki where it has one: E, @ and -.
+    ReviewAction.edit: [plainKey(LogicalKeyboardKey.keyE)],
+    ReviewAction.suspend: [
+      (
+        key: LogicalKeyboardKey.digit2,
+        control: false,
+        shift: true,
+        alt: false,
+        meta: false,
+      ),
+    ],
+    ReviewAction.bury: [plainKey(LogicalKeyboardKey.minus)],
+    ReviewAction.burn: [plainKey(LogicalKeyboardKey.keyB)],
   });
 
   final Map<ReviewAction, List<KeyChord>> keys;

@@ -5,6 +5,7 @@ import '../../domain/content/content_node.dart';
 import '../../domain/content/mark_kinds.dart';
 import '../../domain/content/typed_answer.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../components/animations.dart';
 import '../components/card_frame.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
@@ -112,13 +113,23 @@ class CardView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             side(card.front, front: true),
-            if (revealed) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Spacing.lg),
-                child: Divider(height: 1, thickness: 1, color: colors.border),
+            if (revealed)
+              Entrance(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Spacing.lg),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: colors.border,
+                      ),
+                    ),
+                    side(card.back, front: false),
+                  ],
+                ),
               ),
-              side(card.back, front: false),
-            ],
           ],
         ),
       ),

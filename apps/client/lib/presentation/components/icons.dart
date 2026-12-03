@@ -27,6 +27,7 @@ abstract final class MemukiIcons {
   static const burned = LucideIcons.flame;
   static const stats = LucideIcons.chartColumn;
   static const history = LucideIcons.history;
+  static const pin = LucideIcons.pin;
   static const calendar = LucideIcons.calendarDays;
   static const library = LucideIcons.library;
   static const book = LucideIcons.bookOpen;

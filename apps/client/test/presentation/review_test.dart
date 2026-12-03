@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/review.dart';
+import 'package:memuki/domain/study_card.dart';
 import 'package:memuki/l10n/generated/app_localizations_en.dart';
+import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/content/media.dart';
 import 'package:memuki/presentation/decks/decks_screen.dart';
 import 'package:memuki/presentation/shell/app_shell.dart';
@@ -253,6 +255,41 @@ void main() {
     await key(tester, LogicalKeyboardKey.enter);
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.text('犬'), findsOneWidget, reason: 'Enter grades Good');
+  });
+
+  reviewTest('the card menu suspends with undo, and B burns', (tester) async {
+    await seed(tester, ['猫', '犬']);
+    await study(tester);
+    Future<StudyCard> card(String front) async =>
+        (await tester.runAsync(() async {
+          final collection = (await repos.collections.collections()).single;
+          final note = (await repos.notes.notes(collection.id))
+              .firstWhere((n) => n.fields.values.first == front);
+          return (await repos.cards.cardsOfNote(note.id)).single;
+        }))!;
+    expect(find.text('猫'), findsOneWidget);
+
+    await tester.tap(find.byIcon(MemukiIcons.more));
+    await settle(tester);
+    expect(find.text('-'), findsOneWidget, reason: 'its key is shown');
+    await tester.tap(find.text('Suspend card'));
+    await settle(tester);
+    expect(find.text('犬'), findsOneWidget);
+    expect((await card('猫')).suspended, isTrue);
+    expect(find.text('Suspended 1 card'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(find.text('猫'), findsOneWidget, reason: 'put back, shown again');
+    expect((await card('猫')).suspended, isFalse);
+
+    await key(tester, LogicalKeyboardKey.keyB);
+    expect(find.text('犬'), findsOneWidget);
+    final cat = (await card('猫')).id;
+    final burned = await tester.runAsync(
+      () => repos.cards.schedulingState(cat),
+    );
+    expect(burned!.state, StudyCardState.burned);
   });
 
   reviewTest('keys chosen in the settings replace the defaults', (
