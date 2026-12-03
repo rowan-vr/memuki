@@ -1,8 +1,8 @@
 # Memuki — Development Roadmap
 
-> **Last updated:** 2026-10-30
-> **Scope:** 8 milestones, 21 phases (0–19, with Phase 5 split into 5a and 5b)
-> **Sequence:** Linux → Sync → Mobile → Web → Advanced Mining → Extensions → Education
+> **Last updated:** 2026-12-03
+> **Scope:** 8 milestones, 23 phases (0–22)
+> **Sequence:** Linux → Anki import and sync → Mobile and web → Sharing → Mining → Advanced mining → Extensions → Education
 
 See [VISION.md](VISION.md) for principles, [REQUIREMENTS.md](REQUIREMENTS.md) for requirements, and [ARCHITECTURE.md](ARCHITECTURE.md) for design and the decision log.
 
@@ -13,13 +13,13 @@ A phase is complete when its acceptance criteria and tests pass, not after a fix
 | Milestone | Phases | Objective | Scope | Progress |
 |---|---|---|---|---|
 | A — Functional SRS | 0–4 | Working Linux SRS application | Committed | In progress |
-| B — Desktop Mining & Migration | 5a–6 | Dictionary mining and Anki import | Committed | Not started |
-| C — Synchronization | 7–8 | Reliable offline-first multi-device sync | Committed | Not started |
-| D — Mobile & Anki Replacement | 9–11 | iOS/Android parity and 30-day Anki-free trial | Committed | Not started |
-| E — Web Application | 12–13 | Flutter Web at app.memuki.net | Planned | Not started |
-| F — Advanced Mining | 14–15 | OCR, documents, audio, and video | Horizon | Not started |
-| G — Extension Ecosystem | 16–17 | Plugin SDK and first-party browser extension | Horizon | Not started |
-| H — Education | 18–19 | Courses, classrooms, teachers, and reporting | Horizon | Not started |
+| B — Anki Import & Synchronization | 5–7 | Repeatable Anki import and reliable offline-first multi-device sync | Committed | Not started |
+| C — Mobile & Web | 8–12 | iOS/Android study and management, and Flutter Web at app.memuki.net | Committed | Not started |
+| D — Sharing & Community | 13–14 | Shared decks and a web community environment | Committed | Not started |
+| E — Mining & Dictionaries | 15–16 | Dictionaries and mining on all platforms, and 30-day Anki-free trial | Committed | Not started |
+| F — Advanced Mining | 17–18 | OCR, documents, audio, and video | Horizon | Not started |
+| G — Extension Ecosystem | 19–20 | Plugin SDK and first-party browser extension | Horizon | Not started |
+| H — Education | 21–22 | Courses, classrooms, teachers, and reporting | Horizon | Not started |
 
 Task-level work is tracked as issues under the matching [GitHub milestones](https://github.com/rowan-vr/memuki/milestones). This document tracks phase status and acceptance criteria.
 
@@ -31,7 +31,7 @@ Scope:
 
 ### Anki during development
 
-Anki remains the primary study tool until Milestone D. Collections imported before then are test copies. There is no incremental or two-way exchange with Anki; the final migration happens at the start of the Phase 11 trial.
+From Milestone B, Memuki is used for daily study, starting from an imported Anki collection. Until Milestone E, new notes are created by hand in Memuki or mined in Anki and brought over by importing again; a repeated import adds new notes and leaves notes already imported unchanged. Exchange is one-way: Memuki does not write changes back to Anki. Anki is no longer needed once the Milestone E trial (Phase 16) completes.
 
 ---
 
@@ -120,7 +120,7 @@ Persistence:
 
 ### Decisions
 
-These shape the schema and the sync design in Phases 7–8, so they are settled here rather than later.
+These shape the schema and the sync design in Phases 6–7, so they are settled here rather than later.
 
 | Decision | Direction | Status |
 |---|---|---|
@@ -371,7 +371,7 @@ Quality:
 
 | Decision | Direction | Status |
 |---|---|---|
-| Reference collection | Two synthetic tiers built by a seeded generator script, so the same seed gives the same collection; the generated database is not committed. **Heavy** (budgets are set against it): 30,000 notes, about 40,000 cards, about 1,000,000 review events. **Stress** (measured, no budgets): five times heavy, 150,000 notes and about 5,000,000 review events. Notes: Vocabulary 60%, Basic 20%, Basic + Reverse 10%, Cloze 10%. Cards: 15% new, 5% learning, 70% review, 5% suspended, 5% burned; about 300 due on the measurement day (scaled for stress). 20 decks nested up to three levels. 2% of notes deleted with their review events kept. Audio references on 30% of Vocabulary notes, backed by small placeholder files. Installed dictionaries are added in Phase 5a | Decided |
+| Reference collection | Two synthetic tiers built by a seeded generator script, so the same seed gives the same collection; the generated database is not committed. **Heavy** (budgets are set against it): 30,000 notes, about 40,000 cards, about 1,000,000 review events. **Stress** (measured, no budgets): five times heavy, 150,000 notes and about 5,000,000 review events. Notes: Vocabulary 60%, Basic 20%, Basic + Reverse 10%, Cloze 10%. Cards: 15% new, 5% learning, 70% review, 5% suspended, 5% burned; about 300 due on the measurement day (scaled for stress). 20 decks nested up to three levels. 2% of notes deleted with their review events kept. Audio references on 30% of Vocabulary notes, backed by small placeholder files. Installed dictionaries are added in Phase 15 | Decided |
 
 ### Acceptance Criteria — Milestone A
 
@@ -387,137 +387,13 @@ Quality:
 
 ---
 
-# Milestone B — Desktop Mining & Migration
+# Milestone B — Anki Import and Synchronization
 
-## Phase 5a — Dictionary Infrastructure and Japanese Search
-
-**Status:** Not started
-
-**Goal:** Fast, offline dictionary search for Japanese.
-
-### Implementation
-
-Provider architecture:
-
-- Subject-independent `KnowledgeProvider` interface.
-- Normalized knowledge entries:
-  - Headwords and concepts.
-  - Languages and translation languages.
-  - Readings and pronunciations.
-  - Definitions and meanings.
-  - Alternative forms.
-  - Grammatical information.
-  - Example sentences.
-  - Related concepts.
-  - Frequency metadata.
-  - Source and licensing information.
-- Multiple providers per lookup with priorities and per-source attribution.
-
-Storage and packages:
-
-- Indexed offline dictionary storage, separate from collections.
-- Versioned dictionary packages.
-- Install, remove, and update packages.
-- Report storage usage per package.
-
-Japanese search:
-
-- JMdict or Jitendex.
-- KANJIDIC2.
-- Optional KanjiVG stroke-order data.
-- Deinflection of conjugated forms, implemented in Memuki.
-- Kana and kanji lookup, including prefix search.
-- A tokenization/indexing strategy suitable for CJK text.
-
-Quick Lookup:
-
-- Global lookup interface searching installed providers.
-- Multiple results and detailed entry view.
-
-Dictionary licences, including source-specific terms such as EDRDG's, are reviewed before redistribution. Packages carry their own licence and attribution metadata, independent of the code licence.
-
-### Decisions
-
-| Decision | Direction | Status |
-|---|---|---|
-| Primary Japanese dictionary | JMdict or Jitendex | Open |
-| CJK search indexing | FTS5 trigram, custom tokenizer, or dedicated index. Trigram covers three or more characters; shorter substrings need a fallback | Open |
-| Dictionary package format | Prebuilt SQLite database, versioned, with licence and attribution metadata | Proposed |
-| EDRDG licence conditions | Reviewed before redistribution | To verify |
-
-### Acceptance Criteria
-
-- Japanese words, including conjugated forms, can be looked up offline.
-- Multiple dictionaries contribute to one result set with attribution.
-- Packages can be installed, updated, and removed without affecting collections.
-
----
-
-## Phase 5b — Search-Based Mining and Second Language
+## Phase 5 — Anki Import and Data Portability
 
 **Status:** Not started
 
-**Goal:** Turn dictionary results into notes, and validate the architecture with a second language.
-
-### Implementation
-
-Mining:
-
-- Selection of definitions and metadata from results.
-- Configurable mining profiles.
-- Field mapping from entries to note fields.
-- Card previews.
-- Duplicate detection.
-- Editing before saving.
-- Dictionary provenance stored on created notes.
-
-Mining pipeline:
-
-1. Input or search.
-2. Knowledge-provider lookup.
-3. Optional enrichment.
-4. Field mapping.
-5. Duplicate checking.
-6. Note preview.
-7. Note creation and card generation.
-
-Second language:
-
-- Kaikki/Wiktionary structured data importer.
-- At least one non-Japanese language validated end to end.
-- Differing language and definition-language combinations.
-
-Future or optional providers: CC-CEDICT, FreeDict, Korean learner dictionaries where licensing permits, subject-specific providers.
-
-### Decisions
-
-| Decision | Direction | Status |
-|---|---|---|
-| Second validation language | — | Open |
-| Duplicate detection criteria | — | Open |
-
-### Out of scope
-
-- OCR and camera capture.
-- PDF and video processing.
-- Browser extension.
-- AnkiConnect and Yomitan integration.
-- Public plugin marketplace.
-
-### Acceptance Criteria
-
-- A dictionary result becomes an editable note in a few actions.
-- The same pipeline works for a second language.
-- No language-specific fields are hardcoded into the SRS core.
-- Dictionary attribution is preserved on created notes.
-
----
-
-## Phase 6 — Anki Import and Data Portability
-
-**Status:** Not started
-
-**Goal:** Import existing Anki collections without losing learning history.
+**Goal:** Import existing Anki collections without losing learning history, and import them again to bring over notes added in Anki.
 
 ### Implementation
 
@@ -525,6 +401,7 @@ Future or optional providers: CC-CEDICT, FreeDict, Korean learner dictionaries w
 - Import decks, notes, note types, fields, templates, tags, cards, media, review history, and scheduling state where compatible.
 - Convert Anki templates into Memuki templates. Styling and scripts are not imported.
 - Preserve original identifiers and provenance.
+- Repeated imports of the same collection: notes and cards are matched by their original Anki identifiers; new ones are added, and ones already imported are left unchanged, including their Memuki scheduling state and review history.
 - Import preview, duplicate detection, and selective import.
 - Validation and detailed import reports, including everything that was converted lossily or dropped.
 - Explicit handling of Anki scheduler-version differences.
@@ -539,26 +416,23 @@ Future or optional providers: CC-CEDICT, FreeDict, Korean learner dictionaries w
 
 | Decision | Direction | Status |
 |---|---|---|
-| Anki as a source | One-time migration; no incremental or two-way exchange | Decided |
+| Anki as a source | One-way import that can be repeated; no two-way exchange | Decided |
+| Repeated imports | Matched by original Anki note and card identifiers; new items added, imported items left unchanged | Proposed |
 | Anki templates | Converted to Memuki templates; styling and scripts not imported | Decided |
 | Scheduling state | Phase, step, interval, ease, and lapse count kept where compatible | Decided |
 | Burning on import | Not automatic; preview reports cards at or above the burn threshold and offers to burn them | Proposed |
 
-### Acceptance Criteria — Milestone B
+### Acceptance Criteria
 
 - Representative Anki collections import correctly.
 - Review history is preserved to the extent supported.
 - Unsupported content is reported.
+- Importing an updated export of the same collection adds new notes and changes no notes, cards, or progress already in Memuki.
 - A verified backup can be restored.
-- Desktop studying, dictionary lookup, editing, and mining work without Anki Desktop.
-
-**Milestone B complete: Memuki has a complete desktop study and mining workflow.**
 
 ---
 
-# Milestone C — Synchronization
-
-## Phase 7 — Sync Server and Protocol
+## Phase 6 — Sync Server and Protocol
 
 **Status:** Not started
 
@@ -619,7 +493,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 
 ---
 
-## Phase 8 — Conflict Resolution and Reliability
+## Phase 7 — Conflict Resolution and Reliability
 
 **Status:** Not started
 
@@ -662,20 +536,21 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - The server is restored from backup.
 - A client performs a full rebootstrap.
 
-### Acceptance Criteria — Milestone C
+### Acceptance Criteria — Milestone B
 
+- Anki collections can be imported, and imported again without duplicates or lost progress.
 - Concurrent offline activity does not silently lose notes or review history.
 - Recovery and conflict tests pass.
 - Clients converge to a consistent state.
 - Server outages do not prevent studying.
 
-**Milestone C complete: Memuki has reliable offline-first synchronization.**
+**Milestone B complete: Memuki holds an imported collection and syncs it reliably between desktop installations.**
 
 ---
 
-# Milestone D — Mobile and Anki Replacement
+# Milestone C — Mobile and Web
 
-## Phase 9 — Android and iOS Study Client
+## Phase 8 — Android and iOS Study Client
 
 **Status:** Not started
 
@@ -714,7 +589,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 
 ---
 
-## Phase 10 — Mobile Management and Dictionary Mining
+## Phase 9 — Mobile Management
 
 **Status:** Not started
 
@@ -727,14 +602,8 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - Note creation and editing.
 - Template management.
 - Supported bulk operations.
-- Mining profile management.
-- Dictionary installation and updates.
-- Offline dictionary search and Quick Lookup.
-- Dictionary entry inspection.
-- Duplicate detection.
 - Note and card previews.
-- Search-based note generation.
-- File import and export.
+- File import and export, including Anki import.
 - Backup and restore.
 - Japanese IME and furigana support.
 - Robust handling of lifecycle interruptions.
@@ -744,18 +613,18 @@ Desktop may use denser multi-panel layouts; mobile exposes the same functionalit
 ### Acceptance Criteria
 
 - Create and edit notes entirely on mobile.
-- Search offline dictionaries.
-- Generate cards from dictionary entries.
-- Manage templates and mining profiles.
+- Manage collections, decks, and templates on mobile.
 - Review without desktop access.
+
+Dictionary search and mining on mobile are part of Milestone E.
 
 ---
 
-## Phase 11 — Mobile Parity and Production Readiness
+## Phase 10 — Mobile Parity and Production Readiness
 
 **Status:** Not started
 
-**Goal:** A reliable daily Anki replacement across desktop and mobile.
+**Goal:** Production-ready daily study and editing across desktop and mobile.
 
 ### Implementation
 
@@ -771,7 +640,6 @@ Desktop may use denser multi-panel layouts; mobile exposes the same functionalit
 - iOS signing and TestFlight workflows.
 - Crash diagnostics.
 - Windows and macOS desktop validation before claiming support.
-- Final migration from Anki, with Anki kept available as a fallback.
 
 ### Decisions
 
@@ -779,34 +647,15 @@ Desktop may use denser multi-panel layouts; mobile exposes the same functionalit
 |---|---|---|
 | Crash diagnostics provider | Reports exclude study content | Open |
 
-### Final acceptance test
+### Acceptance Criteria
 
-**30 consecutive days without opening Anki on desktop or mobile.**
-
-The trial covers:
-
-- Regular reviews.
-- Dictionary mining.
-- Note editing.
-- Synchronization.
-- Offline use.
-- Media handling.
-- Collection management.
-
-### Acceptance Criteria — Milestone D
-
-- All core learning workflows function across desktop and mobile.
-- Sync is reliable.
+- Studying, note editing, and collection management work on desktop and mobile.
+- Android and iOS release builds are automated.
 - No critical migration or review blockers remain.
-- The 30-day trial completes successfully.
-
-**Milestone D complete: Memuki replaces Anki for everyday use.**
 
 ---
 
-# Milestone E — Web Application
-
-## Phase 12 — Browser Runtime and Storage
+## Phase 11 — Browser Runtime and Storage
 
 **Status:** Not started
 
@@ -815,13 +664,11 @@ The trial covers:
 ### Implementation
 
 - Flutter Web target in `apps/client/`.
-- Shared domain, scheduling, mining, and UI.
+- Shared domain, scheduling, and UI.
 - Web persistence using the approach validated in the Phase 1 spike.
 - Browser storage compatibility and fallbacks.
 - Transactional operations and browser migration validation.
-- Local dictionary indexing.
 - Web-compatible media storage.
-- Dictionary package imports.
 - File import/export through browser APIs.
 - Storage quota and eviction handling, including a persistent storage request.
 - Explicit handling of private-browsing limitations.
@@ -845,8 +692,6 @@ The trial covers:
 
 - Open Memuki in a browser.
 - Create and edit notes.
-- Search installed dictionaries.
-- Generate cards.
 - Study and store reviews locally.
 - Sync with native installations.
 - Data survives refreshes and restarts in supported browser modes.
@@ -854,7 +699,7 @@ The trial covers:
 
 ---
 
-## Phase 13 — Offline Web and Production Deployment
+## Phase 12 — Offline Web and Production Deployment
 
 **Status:** Not started
 
@@ -881,22 +726,289 @@ The trial covers:
 | PWA/service-worker strategy | — | Open |
 | Hosting for app.memuki.net | — | Open |
 
-### Acceptance Criteria — Milestone E
+### Acceptance Criteria — Milestone C
+
+- Study and edit offline on Android and iOS, with reviews syncing to desktop.
+- Mobile management covers the workflows of the desktop client.
 
 - `app.memuki.net` serves the Flutter Web client over HTTPS.
-- Users can study, search, mine through lookup, edit, and sync.
+- Users can study, search notes, edit, and sync.
 - Supported browsers perform documented offline study workflows.
 - Deployment and rollback are automated.
 - Unsynced data is protected as far as browser capabilities permit.
 - Storage limitations are communicated clearly.
 
-**Milestone E complete: Memuki is accessible through the browser.**
+**Milestone C complete: Memuki is used daily on desktop, mobile, and the web.**
+
+---
+
+# Milestone D — Sharing and Community
+
+## Phase 13 — Shared Decks
+
+**Status:** Not started
+
+**Goal:** Publish decks and subscribe to decks others publish, with each learner's progress kept personal.
+
+### Implementation
+
+Publishing:
+
+- Publish a deck from any collection. Publishing copies the deck, its subdecks, and the note types, templates, tags, and media they use into a published collection; the author keeps studying and editing the original, and changes to it are published on sync.
+- The author's scheduling state and review history are never published.
+- Visibility: private (invite link), unlisted, or public.
+- Licence and attribution metadata, required for public decks.
+- Co-authors with write access through access control on the published collection.
+- Updates: new, changed, and deleted notes are published as change batches through the existing sync protocol.
+- Unpublishing, and author account deletion, with defined behaviour for existing subscribers.
+- Storage quotas for published media.
+
+Subscribing:
+
+- Subscribe from a link, or from the catalog (Phase 14).
+- The subscriber picks a collection and a place in its deck tree; the deck can be moved or renamed later without affecting updates.
+- The deck and the note types it uses are copied into that collection; notes keep their published identifiers, so updates are matched by identifier, not by location.
+- Cards, scheduling state, and review history of subscribed decks belong to the subscriber.
+- Author updates are downloaded on sync but applied only when the subscriber accepts them. The subscriber is told who updated which deck and how many notes were added, changed, and deleted, and can preview the changes, update, or skip. Skipped updates stay available, and later updates are combined with them.
+- Updating never resets progress; deleted notes keep their review history.
+- Personal edits and tags on shared notes, and handling of author changes to the same note.
+- Fork: copy a shared deck into a personal collection that receives no further updates.
+- Unsubscribe, keeping a personal copy or removing the deck.
+- Subscribed decks study offline; updates arrive on the next sync.
+
+### Decisions
+
+| Decision | Direction | Status |
+|---|---|---|
+| Unit of sharing | Decks. Collections remain the unit of sync and access control (D11, D53) | Decided |
+| Subscriber progress | A personal copy in the subscriber's collection, kept up to date by matching identifiers, as repeated Anki imports do (Phase 5) | Decided |
+| Duplicate note types | Subscribing copies the deck's note types, which can duplicate similar ones already in the collection; merging is not part of this phase | Proposed |
+| Applying author updates | Only when the subscriber accepts them; never automatic | Decided |
+| Personal edits to shared notes | Kept over author updates, or replaced by them with a notice | Open |
+| Encryption of shared decks | Public decks cannot be end-to-end encrypted; depends on the encryption decision in Phase 6 | Open |
+
+### Acceptance Criteria
+
+- An author publishes a deck and another account subscribes to it from a link.
+- Author updates are applied only after the subscriber accepts them, and never reset progress.
+- A subscriber's progress is never visible to the author or other subscribers.
+- Unsubscribing or unpublishing never deletes a subscriber's review history.
+
+---
+
+## Phase 14 — Community Web Environment
+
+**Status:** Not started
+
+**Goal:** Find, preview, and share decks and note types through a public web environment.
+
+### Implementation
+
+- Public catalog of shared decks: search, and filters for language, subject, and licence.
+- Deck pages: description, sample cards rendered from their Memuki templates, note types, size, update history, and author.
+- Subscribe links that open the deck in Memuki: the installed app on desktop and mobile, and app.memuki.net on the web.
+- Catalog browsing in the app on desktop and mobile.
+- Author profiles.
+- Ratings and comments.
+- Quick study: study a shared deck from its page without subscribing; progress stays on the device and is kept when subscribing afterwards.
+- App Clips: open a shared deck from a link in a small iOS App Clip and study it without installing Memuki; an Android equivalent where available.
+- Standalone sharing of note types and templates.
+- Catalog metadata kept by a separate catalog service that reads public decks; the sync server stays content-agnostic.
+- Moderation: reporting, content removal, copyright takedown requests, rate limits, and spam protection.
+- Terms of use and a content policy.
+- Pages readable without an account and indexable by search engines.
+- Accessibility and localization.
+
+### Decisions
+
+| Decision | Direction | Status |
+|---|---|---|
+| Catalog service | Separate service reading public decks; sync server stays content-agnostic | Proposed |
+| Community web stack | Flutter Web, shared with app.memuki.net, or a server-rendered site for search indexing | Open |
+| Ratings and comments | Included; moderation approach undecided | Open |
+| App Clips | Fit within the App Clip size limit from a Flutter build; Android equivalent (Play Instant or alternative) | To verify |
+
+### Acceptance Criteria — Milestone D
+
+- Public decks can be found, previewed, and quick-studied on the web without an account.
+- Author updates are applied only after the subscriber accepts them, and never reset progress.
+- A deck can be subscribed to from its web page in a few actions.
+- Note types and templates can be shared and reused.
+- Content can be reported, and reported content can be removed.
+
+**Milestone D complete: learners share and find decks through Memuki.**
+
+---
+
+# Milestone E — Mining and Dictionaries
+
+## Phase 15 — Dictionary Infrastructure and Distribution
+
+**Status:** Not started
+
+**Goal:** Fast, offline dictionary search for Japanese, with dictionary packages distributed through the catalog.
+
+### Implementation
+
+Provider architecture:
+
+- Subject-independent `KnowledgeProvider` interface.
+- Normalized knowledge entries:
+  - Headwords and concepts.
+  - Languages and translation languages.
+  - Readings and pronunciations.
+  - Definitions and meanings.
+  - Alternative forms.
+  - Grammatical information.
+  - Example sentences.
+  - Related concepts.
+  - Frequency metadata.
+  - Source and licensing information.
+- Multiple providers per lookup with priorities and per-source attribution.
+
+Storage and packages:
+
+- Indexed offline dictionary storage, separate from collections.
+- Versioned dictionary packages.
+- Install, remove, and update packages.
+- Report storage usage per package.
+
+Distribution:
+
+- Dictionary packages published in the catalog (Phase 14), with pages showing their licence, attribution, size, and version.
+- Install and update packages from the app or from a catalog link.
+- Packages are not synced; each device installs them from the catalog.
+
+Japanese search:
+
+- JMdict or Jitendex.
+- KANJIDIC2.
+- Optional KanjiVG stroke-order data.
+- Deinflection of conjugated forms, implemented in Memuki.
+- Kana and kanji lookup, including prefix search.
+- A tokenization/indexing strategy suitable for CJK text.
+
+Quick Lookup:
+
+- Global lookup interface searching installed providers.
+- Multiple results and detailed entry view.
+
+Platforms:
+
+- Dictionary storage, package management, search, and Quick Lookup on desktop, mobile, and web.
+- On web: local dictionary indexing, and package imports through browser APIs within storage quotas.
+
+Dictionary licences, including source-specific terms such as EDRDG's, are reviewed before redistribution. Packages carry their own licence and attribution metadata, independent of the code licence.
+
+### Decisions
+
+| Decision | Direction | Status |
+|---|---|---|
+| Primary Japanese dictionary | JMdict or Jitendex | Open |
+| CJK search indexing | FTS5 trigram, custom tokenizer, or dedicated index. Trigram covers three or more characters; shorter substrings need a fallback | Open |
+| Dictionary package format | Prebuilt SQLite database, versioned, with licence and attribution metadata | Proposed |
+| EDRDG licence conditions | Reviewed before redistribution | To verify |
+
+### Acceptance Criteria
+
+- Japanese words, including conjugated forms, can be looked up offline.
+- Multiple dictionaries contribute to one result set with attribution.
+- Packages can be installed, updated, and removed without affecting collections.
+- Packages can be found and installed through the catalog on desktop, mobile, and web.
+
+---
+
+## Phase 16 — Search-Based Mining and Second Language
+
+**Status:** Not started
+
+**Goal:** Turn dictionary results into notes, and validate the architecture with a second language.
+
+### Implementation
+
+Mining:
+
+- Selection of definitions and metadata from results.
+- Configurable mining profiles.
+- Field mapping from entries to note fields.
+- Card previews.
+- Duplicate detection.
+- Editing before saving.
+- Dictionary provenance stored on created notes.
+- The same mining workflow on desktop, mobile, and web, with touch-optimized screens on mobile.
+- Mining profiles shared and reused through the catalog.
+
+Mining pipeline:
+
+1. Input or search.
+2. Knowledge-provider lookup.
+3. Optional enrichment.
+4. Field mapping.
+5. Duplicate checking.
+6. Note preview.
+7. Note creation and card generation.
+
+Second language:
+
+- Kaikki/Wiktionary structured data importer.
+- At least one non-Japanese language validated end to end.
+- Differing language and definition-language combinations.
+
+Future or optional providers: CC-CEDICT, FreeDict, Korean learner dictionaries where licensing permits, subject-specific providers.
+
+### Decisions
+
+| Decision | Direction | Status |
+|---|---|---|
+| Second validation language | — | Open |
+| Duplicate detection criteria | — | Open |
+
+### Out of scope
+
+- OCR and camera capture.
+- PDF and video processing.
+- Browser extension.
+- AnkiConnect and Yomitan integration.
+- Public plugin marketplace.
+
+### Acceptance Criteria
+
+- A dictionary result becomes an editable note in a few actions.
+- The same pipeline works for a second language.
+- No language-specific fields are hardcoded into the SRS core.
+- Dictionary attribution is preserved on created notes.
+- Notes can be mined on desktop, mobile, and web.
+
+### Anki replacement trial
+
+The final migration from Anki happens at the start of the trial: a last import of the Anki collection, with Anki kept available as a fallback.
+
+**30 consecutive days without opening Anki on desktop or mobile.**
+
+The trial covers:
+
+- Regular reviews.
+- Dictionary mining.
+- Note editing.
+- Synchronization.
+- Offline use.
+- Media handling.
+- Collection management.
+
+### Acceptance Criteria — Milestone E
+
+- Japanese and a second language can be looked up and mined offline on all supported platforms.
+- Dictionaries can be installed from the catalog.
+- All core learning workflows function across desktop, mobile, and web.
+- The 30-day trial completes successfully.
+
+**Milestone E complete: Memuki replaces Anki for everyday use.**
 
 ---
 
 # Milestone F — Advanced Mining (Horizon)
 
-## Phase 14 — OCR and Image Capture
+## Phase 17 — OCR and Image Capture
 
 **Status:** Not started
 
@@ -928,7 +1040,7 @@ The trial covers:
 
 ---
 
-## Phase 15 — Documents and Rich Media
+## Phase 18 — Documents and Rich Media
 
 **Status:** Not started
 
@@ -967,7 +1079,7 @@ All capture providers feed the existing mining pipeline.
 
 # Milestone G — Extension Ecosystem (Horizon)
 
-## Phase 16 — Public Plugin SDK
+## Phase 19 — Public Plugin SDK
 
 **Status:** Not started
 
@@ -1012,7 +1124,7 @@ WASM or another portable sandbox is evaluated. Downloaded executable code may no
 
 ---
 
-## Phase 17 — Browser Extension and Distribution
+## Phase 20 — Browser Extension and Distribution
 
 **Status:** Not started
 
@@ -1061,7 +1173,7 @@ WASM or another portable sandbox is evaluated. Downloaded executable code may no
 
 # Milestone H — Education Platform (Horizon)
 
-## Phase 18 — Courses and Classrooms
+## Phase 21 — Courses and Classrooms
 
 **Status:** Not started
 
@@ -1072,7 +1184,7 @@ WASM or another portable sandbox is evaluated. Downloaded executable code may no
 - Organization model; teacher and student roles.
 - Classroom management and enrollment.
 - Courses, study materials, assignments, and deadlines.
-- Content distribution through shared collections, which separate institution-managed material from personal material.
+- Content distribution through shared collections (Milestone D), which separate institution-managed material from personal material.
 - Institutional tooling built as separate clients of the sync server; the server remains content-agnostic.
 - Managed note types, templates, and recommended mining profiles.
 - Assignment sync.
@@ -1097,7 +1209,7 @@ WASM or another portable sandbox is evaluated. Downloaded executable code may no
 
 ---
 
-## Phase 19 — School Administration and Reporting
+## Phase 22 — School Administration and Reporting
 
 **Status:** Not started
 
@@ -1143,7 +1255,7 @@ The personal application remains fully functional without a school subscription.
 
 Numeric targets are not fixed yet. Phase 4 establishes a reference collection and a measurement harness; budgets are set from those baselines and enforced from then on.
 
-Reference collection: a heavy tier (30,000 notes, about 1,000,000 review events) that budgets are set against, and a five-times stress tier that is measured without budgets. Installed dictionaries are added in Phase 5a. See the [Phase 4 decisions](#decisions-4) for the full composition.
+Reference collection: a heavy tier (30,000 notes, about 1,000,000 review events) that budgets are set against, and a five-times stress tier that is measured without budgets. Installed dictionaries are added in Phase 15. See the [Phase 4 decisions](#decisions-4) for the full composition.
 
 Tracked metrics:
 
@@ -1240,7 +1352,7 @@ Other rules:
 
 # Deferred functionality
 
-- FSRS scheduling and parameter optimization: after Milestone D (not required for the Anki-replacement trial); exact placement TBD (proposed: before Web).
+- FSRS scheduling and parameter optimization: after Milestone E (not required for the Anki-replacement trial); exact placement TBD.
 - OCR and camera mining: Milestone F.
 - PDF, audio, and video mining: Milestone F.
 - Browser extension and public executable plugins: Milestone G.
@@ -1248,6 +1360,7 @@ Other rules:
 - Apple Watch: not planned for any current milestone.
 - AnkiConnect and Yomitan integration: not planned.
 - AI-generated content: optional, never a core dependency.
+- Project website (front page and downloads): not scheduled.
 
 Search-based dictionary mining is the only mining method through Milestone E.
 
