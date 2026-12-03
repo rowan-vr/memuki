@@ -4,7 +4,9 @@ name: CLA
 # signatures/cla.json on the unprotected `cla-signatures` branch.
 #
 # pull_request_target is required to comment on pull requests from forks. The
-# job never checks out pull request code.
+# job never checks out pull request code. GitHub blocks pull_request_target in
+# public repositories unless an Actions event policy allows it, so the
+# repository's Actions policies allow it for this workflow only.
 
 on:
   issue_comment:
@@ -28,7 +30,8 @@ jobs:
          github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
     runs-on: ubuntu-latest
     steps:
-      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+      # StepSecurity's maintained fork of the archived contributor-assistant/github-action.
+      - uses: step-security/contributor-assistant-github-action@b9bd60bf1b766fa48dae03427059187137236239 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
