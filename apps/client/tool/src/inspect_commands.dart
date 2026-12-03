@@ -7,11 +7,13 @@ import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
 import 'package:memuki/domain/study_card.dart';
+import 'package:memuki/import/anki/anki_package.dart';
 
 import 'runner.dart';
 import 'session.dart';
 
 List<Command<void>> inspectCommands() => [
+  _AnkiInspectCommand(),
   ActionCommand(
     'info',
     'Show the schema version, clock, and row counts.',
@@ -642,4 +644,87 @@ Future<void> _check(Session s) async {
   s.out.writeln(
     problems == 0 ? '\nNo problems found.' : '\n$problems problems.',
   );
+}
+
+/// Reads an Anki package without touching the Memuki database.
+class _AnkiInspectCommand extends Command<void> {
+  @override
+  String get name => 'anki-inspect';
+
+  @override
+  String get description =>
+      'Show what an Anki .apkg or .colpkg holds, as the importer reads it.';
+
+  @override
+  String get invocation => '${runner!.executableName} $name <file>';
+
+  @override
+  Future<void> run() async {
+    final rest = argResults!.rest;
+    if (rest.isEmpty) usageException('Missing <file>.');
+    final out = (runner! as MemukiRunner).out;
+    final watch = Stopwatch()..start();
+    final AnkiPackage pkg;
+    try {
+      pkg = AnkiPackage.open(rest.first);
+    } on FormatException catch (e) {
+      throw ToolException(e.message);
+    } on FileSystemException catch (e) {
+      throw ToolException('${e.message}: ${e.path}');
+    }
+    final readMs = watch.elapsedMilliseconds;
+    try {
+      out
+        ..writeln(
+          '${pkg.format.name}, scheduler v${pkg.schedulerVersion}, '
+          'read in $readMs ms',
+        )
+        ..writeln(
+          '${pkg.notes.length} notes, ${pkg.cards.length} cards, '
+          '${pkg.reviews.length} reviews',
+        )
+        ..writeln('\nDecks:');
+      for (final d in pkg.decks) {
+        out.writeln('  ${d.name}${d.isFiltered ? ' (filtered)' : ''}');
+      }
+      final used = pkg.notes.map((n) => n.noteTypeId).toSet();
+      out.writeln('\nNote types:');
+      for (final t in pkg.noteTypes) {
+        final notes = pkg.notes.where((n) => n.noteTypeId == t.id).length;
+        out
+          ..writeln(
+            '  ${t.name}${t.isCloze ? ' (cloze)' : ''}: $notes notes'
+            '${used.contains(t.id) ? '' : ' (unused)'}',
+          )
+          ..writeln('    fields: ${t.fields.join(', ')}')
+          ..writeln(
+            '    templates: ${t.templates.map((x) => x.name).join(', ')}',
+          );
+      }
+      const states = {0: 'new', 1: 'learning', 2: 'review', 3: 'relearning'};
+      const queues = {-1: 'suspended', -2: 'buried', -3: 'buried'};
+      final counts = <String, int>{};
+      for (final c in pkg.cards) {
+        final state = queues[c.queue] ?? states[c.type] ?? 'type ${c.type}';
+        counts[state] = (counts[state] ?? 0) + 1;
+      }
+      out.writeln(
+        '\nCards: ${counts.entries.map((e) => '${e.value} ${e.key}').join(', ')}',
+      );
+      watch.reset();
+      final missing = [
+        for (final n in pkg.mediaNames)
+          if (pkg.readMedia(n) == null) n,
+      ];
+      out.writeln(
+        'Media: ${pkg.mediaNames.length} files, ${missing.length} '
+        'missing, read in ${watch.elapsedMilliseconds} ms',
+      );
+      for (final n in missing.take(10)) {
+        out.writeln('  missing: $n');
+      }
+    } finally {
+      pkg.close();
+    }
+  }
 }
