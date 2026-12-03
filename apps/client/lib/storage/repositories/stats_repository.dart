@@ -53,6 +53,26 @@ class StatsRepository {
     );
   }
 
+  /// How many reviews of [collection] are in effect today, counted as the
+  /// days of [stats] count them, again whenever reviews change. Reads only
+  /// today's reviews.
+  Stream<int> watchReviewedToday(
+    Collection collection, {
+    DateTime Function() now = DateTime.now,
+  }) => watchTables(_db, [_db.reviewEvents, _db.visibleStudyCards], () async {
+    final at = now();
+    final utc = at.toUtc();
+    final day = StudyDay(
+      utcOffset: at.timeZoneOffset,
+      start: collection.dayStart,
+    );
+    return (await _reviewsBetween(
+      collection.id,
+      day.startOf(utc),
+      utc.add(const Duration(minutes: 1)),
+    )).length;
+  });
+
   /// The [limit] latest study sessions of [collection] (see
   /// [StudySession.group]) from the last [days] days, again whenever reviews
   /// change.
@@ -70,28 +90,55 @@ class StatsRepository {
     ),
   );
 
+  /// The [limit] latest study sessions of [collection] since [since].
   Future<List<StudySession>> sessions(
     CollectionId collection, {
     required int limit,
     required DateTime since,
-  }) async {
+  }) async => StudySession.group(
+    await _reviewsBetween(
+      collection,
+      since,
+      DateTime.now().toUtc().add(const Duration(minutes: 1)),
+    ),
+  ).take(limit).toList();
+
+  /// The reviews in effect of [collection] from [from] until [until],
+  /// oldest first.
+  Future<List<SessionReview>> _reviewsBetween(
+    CollectionId collection,
+    DateTime from,
+    DateTime until,
+  ) async {
     const millis = UtcMillisConverter();
     final (cardsSql, cardsVars) = _cards(collection, null);
     final rows = await _db
         .customSelect(
-          '$_cancelled'
+          // An undo comes after the review it cancels, so only undos from
+          // [from] on can cancel one of these.
+          'WITH undo AS ('
+          '  SELECT id, undone_event_id FROM review_events'
+          "  WHERE kind = 'undo' AND at >= ?1),"
+          ' cancelled AS ('
+          '  SELECT undone_event_id FROM undo'
+          '  WHERE id NOT IN (SELECT undone_event_id FROM undo))'
           ' SELECT r.at, c.deck_id, r.grade, r.response_time,'
           "  r.state_before = 'burned' AS burned"
           ' FROM review_events r'
           ' JOIN study_cards c ON c.id = r.study_card_id'
-          " WHERE r.kind = 'review' AND r.grade IS NOT NULL AND r.at >= ?"
+          " WHERE r.kind = 'review' AND r.grade IS NOT NULL"
+          '  AND r.at >= ?1 AND r.at < ?2'
           '  AND r.study_card_id IN ($cardsSql)'
           '  AND r.id NOT IN (SELECT undone_event_id FROM cancelled)'
           ' ORDER BY r.at',
-          variables: [Variable.withInt(millis.toSql(since)), ...cardsVars],
+          variables: [
+            Variable.withInt(millis.toSql(from)),
+            Variable.withInt(millis.toSql(until)),
+            ...cardsVars,
+          ],
         )
         .get();
-    return StudySession.group([
+    return [
       for (final row in rows)
         (
           at: millis.fromSql(row.read<int>('at')),
@@ -100,7 +147,7 @@ class StatsRepository {
           time: Duration(milliseconds: row.read<int?>('response_time') ?? 0),
           burned: row.read<bool>('burned'),
         ),
-    ]).take(limit).toList();
+    ];
   }
 
   /// Undo events and the reviews they cancel, as SQL `WITH` tables. An undo

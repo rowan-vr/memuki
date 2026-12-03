@@ -26,6 +26,13 @@ class StudyCardRepository {
     return row == null ? null : _card(row);
   }
 
+  /// The visible cards among [ids].
+  Future<List<StudyCard>> cards(Iterable<StudyCardId> ids) =>
+      (_db.select(_db.studyCards)
+            ..where((c) => c.id.isInValues(ids) & _db.isVisibleCard(c.id)))
+          .map(_card)
+          .get();
+
   Future<List<StudyCard>> cardsOfNote(NoteId noteId) =>
       (_db.select(_db.studyCards)..where(
             (c) => c.noteId.equalsValue(noteId) & _db.isVisibleCard(c.id),
@@ -67,9 +74,20 @@ class StudyCardRepository {
     DeckId deckId, {
     required DateTime now,
     required DateTime dueBefore,
+  }) async => queueCandidatesIn(
+    (await _deckTree.subtree(deckId)).toList(),
+    now: now,
+    dueBefore: dueBefore,
+  );
+
+  /// The cards in [deckIds] that a study queue can show, as
+  /// [queueCandidates] does.
+  Future<List<(StudyCard, SchedulingState?)>> queueCandidatesIn(
+    List<DeckId> deckIds, {
+    required DateTime now,
+    required DateTime dueBefore,
   }) async {
     final millis = const UtcMillisConverter().toSql;
-    final deckIds = (await _deckTree.subtree(deckId)).toList();
     final cards = _db.studyCards;
     final templates = _db.studyCardTemplates;
     final states = _db.schedulingStates;
@@ -132,6 +150,36 @@ class StudyCardRepository {
           // Event IDs are UUIDv7, so they sort by time.
           ..orderBy([OrderingTerm(expression: states.lastEventId)]);
     return [for (final row in await query.get()) row.readTable(cards).id];
+  }
+
+  /// How many burned cards each of [deckIds] holds itself, counted as
+  /// [burnedCards] does. Decks without any are left out.
+  Future<Map<DeckId, int>> burnedCounts(
+    List<DeckId> deckIds, {
+    required DateTime now,
+  }) async {
+    final millis = const UtcMillisConverter().toSql;
+    final cards = _db.studyCards;
+    final states = _db.schedulingStates;
+    final count = cards.id.count();
+    final query =
+        _db.selectOnly(cards).join([
+            innerJoin(states, states.studyCardId.equalsExp(cards.id)),
+          ])
+          ..addColumns([cards.deckId, count])
+          ..where(
+            cards.deckId.isInValues(deckIds) &
+                _db.isVisibleCard(cards.id) &
+                cards.suspended.not() &
+                (cards.buriedUntil.isNull() |
+                    cards.buriedUntil.isSmallerOrEqualValue(millis(now))) &
+                states.state.equalsValue(StudyCardState.burned),
+          )
+          ..groupBy([cards.deckId]);
+    return {
+      for (final row in await query.get())
+        deckIdConverter.fromSql(row.read(cards.deckId)!): row.read(count)!,
+    };
   }
 
   /// Creates a card in a deck of its note's collection, with a new-card

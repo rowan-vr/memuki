@@ -7,6 +7,7 @@ import 'package:memuki/domain/review.dart';
 import 'package:memuki/domain/study_card.dart';
 import 'package:memuki/scheduler/scheduler_registry.dart';
 import 'package:memuki/scheduler/steps_sm2/steps_sm2_scheduler.dart';
+import 'package:memuki/scheduler/study_queue.dart';
 import 'package:memuki/services/review_service.dart';
 import 'package:memuki/services/study_queue_service.dart';
 import 'package:memuki/storage/repositories/repository_exceptions.dart';
@@ -325,6 +326,50 @@ void main() {
       await reviews.review(first.id, Grade.good);
       expect((await queues.queue(japanese.deck.id)).next, sibling.id);
     });
+  });
+
+  Object? shape(StudyQueue q) =>
+      (q.next, q.newCount, q.learningCount, q.reviewCount, q.nextDue);
+
+  test('deck queues match each deck\'s own queue, from one read', () async {
+    final n5 = await japanese.addDeck('N5', parentId: japanese.deck.id);
+    final other = await japanese.addDeck('Other');
+    await setLimits(japanese.preset.id, newCards: 3);
+    final top = await addNotes(4);
+    final sub = await addNotes(3, deckId: n5.id);
+    await addNotes(2, deckId: other.id);
+    await reviews.review(top.first.id, Grade.good);
+    await reviews.review(sub.first.id, Grade.easy);
+    await reviews.burn(sub.last.id);
+
+    final all = await queues.deckQueues(japanese.id);
+    for (final deck in [japanese.deck.id, n5.id, other.id]) {
+      expect(shape(all[deck]!.queue), shape(await queues.queue(deck)));
+    }
+    // A deck's burned cards include its subdecks'.
+    expect(all[japanese.deck.id]!.burned, 1);
+    expect(all[n5.id]!.burned, 1);
+    expect(all[other.id]!.burned, 0);
+  });
+
+  test('a queue updated after each answer matches one read again', () async {
+    await setLimits(japanese.preset.id, newCards: 4, reviewsPerDay: 2);
+    final cards = await addNotes(6);
+    for (final card in cards.take(3)) {
+      await reviews.review(card.id, Grade.easy);
+    }
+    now = now.add(const Duration(days: 14));
+    final source = await queues.load(japanese.id);
+    final grades = [Grade.again, Grade.good, Grade.good, Grade.again];
+    for (var i = 0; i < 8; i++) {
+      final queue = source.queueOf(japanese.deck.id, now: now);
+      expect(shape(queue), shape(await queues.queue(japanese.deck.id)));
+      final next = queue.next;
+      if (next == null) break;
+      final state = await reviews.review(next, grades[i % grades.length]);
+      source.answered(state, now);
+      now = now.add(const Duration(minutes: 11));
+    }
   });
 
   test('rejects unknown decks', () async {

@@ -33,20 +33,15 @@ typedef DeckStudy = ({StudyQueue queue, int burned});
 
 /// What each deck of a collection has to study, as cards and reviews
 /// change (see [DeckStudy]).
-// shortcut: builds a queue per deck and does not tick over at the day's
-// start; share one pass over the cards when collections get large.
+// shortcut: does not tick over at the day's start; add a timer when decks
+// stay open overnight.
 final deckQueuesProvider = StreamProvider.autoDispose
     .family<Map<DeckId, DeckStudy>, CollectionId>((ref, collection) async* {
       final db = ref.watch(databaseProvider);
       final service = ref.watch(studyQueueServiceProvider);
-      final decks = await ref.watch(decksProvider(collection).future);
-      Future<Map<DeckId, DeckStudy>> queues() async => {
-        for (final deck in decks)
-          deck.id: (
-            queue: await service.queue(deck.id),
-            burned: (await service.burned(deck.id)).length,
-          ),
-      };
+      // Deck changes, and a deck's choice of preset, come through here.
+      await ref.watch(decksProvider(collection).future);
+      Future<Map<DeckId, DeckStudy>> queues() => service.deckQueues(collection);
       yield await queues();
       await for (final _ in db.tableUpdates(
         TableUpdateQuery.onAllTables([

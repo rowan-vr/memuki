@@ -45,13 +45,38 @@ The results are printed on a `PERF` line and written to `build/integration_respo
 | `coldStartMs` | Opening the database and media store as `main()` does, until Home has loaded. The Flutter engine's own start is not included. |
 | `cardToCardMs` | From grading a card Good until the next card is drawn, over 50 cards of `Deck 0`: median, p95, max. |
 | `browseSearchMs` | From typing a query in Browse until the result count is drawn, less the 300 ms typing delay, for five plain-text queries; `browseCounts` shows the counts they reached. |
+| `statsOpenMs` | From opening Stats until its numbers are drawn, for the whole collection. |
 | `maxRssMb`, `currentRssMb` | Memory used by the app process at the end. |
 
 Dictionary lookup is measured from Phase 15, and mobile memory and battery from Milestone C.
 
 ## Baselines
 
-### 2026-12-03 — heavy tier
+### 2026-12-03 — heavy tier, after #260
+
+Same machine and collection as the baseline below, with the queue and Home fixes of #260. The database now runs on a background isolate, as it does in the app; the baseline below ran it on the UI thread.
+
+| Metric | Result |
+|---|---|
+| Cold start to Home | 2,410 ms |
+| Card to card | median 99 ms, p95 117 ms, max 2,031 ms (the first card) |
+| Browse search `あ` (2,779 notes) | 156 ms |
+| Browse search `かき` (36 notes) | 21 ms |
+| Browse search `meaning 12` (987 notes) | 77 ms |
+| Browse search `example` (8,970 notes) | 396 ms |
+| Browse search `zzz` (no notes) | 11 ms |
+| Stats open | 1,918 ms |
+| Memory | 430 MB peak, 432 MB at the end |
+
+What changed:
+
+- Deck counts for every deck come from one read of the collection: its decks and presets, the cards a queue can show, and today's reviews.
+- The review screen keeps that read and updates it after each answer instead of reading again; the first card still pays for the read.
+- Home's Today panel counts only today's reviews instead of computing the whole statistics.
+
+Where the time goes now: the collection read (about 800 ms: candidate cards about 430 ms, today's reviews about 210 ms), Home's recent sessions (about 700 ms, as the generator puts about 6,000 reviews in each recent day), and Stats, which adds up the whole review history on every open behind its loading skeleton.
+
+### 2026-12-03 — heavy tier, before #260
 
 `main` at a746fbe, profile build. AMD Ryzen 7 5800H (8 cores, 16 threads), 32 GB RAM, Arch Linux (kernel 7.3.6), Hyprland. Seed 1: 40,452 cards, 1,142,381 review events, 354 review cards due today.
 

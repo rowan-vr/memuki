@@ -35,7 +35,8 @@ void main() {
     final start = Stopwatch()..start();
     final file = File(_dbPath);
     final db = MemukiDatabase(
-      NativeDatabase(file),
+      // A background isolate, as driftDatabase opens the app's database.
+      NativeDatabase.createInBackground(file),
       replayHistory: historyReplay(allSchedulers),
     );
     await db.ensureOpen();
@@ -132,6 +133,13 @@ void main() {
     }
     results['browseSearchMs'] = searches;
     results['browseCounts'] = counts;
+
+    // Stats: from opening the page until its numbers are drawn.
+    final stats = Stopwatch()..start();
+    const StatsRoute().go(tester.element(find.byType(Scaffold).last));
+    // Shown only once the statistics have loaded.
+    await _untilLoaded(tester, find.text('Reviewed today'));
+    results['statsOpenMs'] = stats.elapsedMilliseconds;
 
     results['maxRssMb'] = ProcessInfo.maxRss ~/ (1 << 20);
     results['currentRssMb'] = ProcessInfo.currentRss ~/ (1 << 20);

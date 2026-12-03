@@ -25,6 +25,14 @@ import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../theme/spacing.dart';
 
+/// How many reviews a collection has had today.
+final reviewedTodayProvider = StreamProvider.autoDispose
+    .family<int, CollectionId>((ref, collectionId) async* {
+      final collection = (await ref.watch(collectionsProvider.future))
+          .firstWhere((c) => c.id == collectionId);
+      yield* ref.watch(statsRepositoryProvider).watchReviewedToday(collection);
+    });
+
 /// A collection's latest study sessions, newest first.
 final recentSessionsProvider = StreamProvider.autoDispose
     .family<List<StudySession>, CollectionId>(
@@ -102,13 +110,7 @@ class _Today extends ConsumerWidget {
     final colors = context.colors;
     final decks = ref.watch(decksProvider(collection)).value;
     final queues = ref.watch(deckQueuesProvider(collection)).value;
-    // shortcut: loads the whole review history for one number; give the
-    // stats repository a today-only count if Home gets slow.
-    final reviewed = ref
-        .watch(statsProvider((collection, null)))
-        .value
-        ?.todays
-        ?.reviews;
+    final reviewed = ref.watch(reviewedTodayProvider(collection)).value;
     // A deck's queue counts the decks below it, so only the top ones add up.
     final top = [
       for (final deck in decks ?? const <Deck>[])
