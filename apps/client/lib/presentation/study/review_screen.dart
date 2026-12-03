@@ -15,6 +15,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../scheduler/study_day.dart';
 import '../../scheduler/study_queue.dart';
 import '../../services/providers.dart';
+import '../../services/study_queue_service.dart';
 import '../../storage/device_preferences.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
@@ -120,6 +121,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   /// What is left today; null in a session of burned cards.
   StudyQueue? _queue;
 
+  /// What the queue is built from, kept up to date after each answer and
+  /// read again after anything else.
+  QueueSource? _source;
+
   /// The deck's burned cards not yet graded this session.
   List<StudyCardId> _burned = const [];
   _Shown? _shown;
@@ -190,15 +195,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   /// Shows [card], or else the next card of the queue.
   Future<void> _load({StudyCardId? card}) => _guard(() => _show(card: card));
 
-  Future<void> _show({StudyCardId? card}) async {
+  Future<void> _show({StudyCardId? card, bool reload = true}) async {
     _wake?.cancel();
+    if (reload) _source = null;
     final deck = await ref
         .read(collectionRepositoryProvider)
         .deck(widget.deckId);
     final service = ref.read(studyQueueServiceProvider);
-    final queue = widget.burned
-        ? null
-        : await service.queue(widget.deckId, sessionStart: _sessionStart);
+    final StudyQueue? queue;
+    if (widget.burned) {
+      queue = null;
+    } else {
+      if (deck == null) throw StateError('Deck ${widget.deckId} is gone');
+      final source = _source ??= await service.load(deck.collectionId);
+      queue = source.queueOf(
+        widget.deckId,
+        now: DateTime.now().toUtc(),
+        sessionStart: _sessionStart,
+      );
+    }
     final graded = _graded.toSet();
     final burned = [
       for (final id in await service.burned(widget.deckId))
@@ -304,11 +319,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     setState(() => _busy = true);
     _shownFor.stop();
     await _guard(() async {
-      await ref
+      final state = await ref
           .read(reviewServiceProvider)
           .review(shown.id, grade, responseTime: _shownFor.elapsed);
+      _source?.answered(state, DateTime.now().toUtc());
       _graded.add(shown.id);
-      await _show();
+      await _show(reload: false);
     });
   }
 

@@ -51,75 +51,224 @@ class StudyQueueService {
     DeckId deckId, {
     Set<StudyCardId> skip = const {},
     DateTime? sessionStart,
-  }) => _db.transaction(() async {
+  }) async {
     final studied = await _collections.deck(deckId);
     if (studied == null) {
       throw EntityNotFoundException('Deck $deckId does not exist');
     }
-    final collection = (await _collections.collection(studied.collectionId))!;
-    final now = _now();
-    final day = StudyDay(utcOffset: now.utcOffset, start: collection.dayStart);
+    return (await load(
+      studied.collectionId,
+    )).queueOf(deckId, now: _now().at, skip: skip, sessionStart: sessionStart);
+  }
 
-    final allDecks = await _collections.decks(collection.id);
-    final children = <DeckId, List<DeckId>>{};
-    for (final deck in allDecks) {
-      if (deck.parentId case final parent?) {
-        (children[parent] ??= []).add(deck.id);
+  /// The queue and burned card count of every deck of [collectionId], from
+  /// one read of the collection.
+  Future<Map<DeckId, ({StudyQueue queue, int burned})>> deckQueues(
+    CollectionId collectionId,
+  ) async {
+    final source = await load(collectionId);
+    final now = _now().at;
+    final burned = await _cards.burnedCounts(
+      source.presets.keys.toList(),
+      now: now,
+    );
+    return {
+      for (final deckId in source.presets.keys)
+        deckId: (
+          queue: source.queueOf(deckId, now: now),
+          burned: source
+              .subtree(deckId)
+              .fold(0, (sum, id) => sum + (burned[id] ?? 0)),
+        ),
+    };
+  }
+
+  /// What the queues of [collectionId] are built from, read now.
+  Future<QueueSource> load(CollectionId collectionId) =>
+      _db.transaction(() async {
+        final collection = (await _collections.collection(collectionId))!;
+        final now = _now();
+        final day = StudyDay(
+          utcOffset: now.utcOffset,
+          start: collection.dayStart,
+        );
+        final allDecks = await _collections.decks(collection.id);
+        final presets = {
+          for (final deck in allDecks)
+            deck.id: (await _presets.effectivePreset(deck.id)).version,
+        };
+        // Learning cards due within the learn-ahead window can be shown even
+        // when it reaches into tomorrow.
+        final ahead = now.at.add(StudyQueue.learnAhead);
+        final tomorrow = day.startAfter(now.at, 1);
+        final cards = await _cards.queueCandidatesIn(
+          presets.keys.toList(),
+          now: now.at,
+          dueBefore: ahead.isAfter(tomorrow) ? ahead : tomorrow,
+        );
+        final source = QueueSource._(
+          day: day,
+          parents: {for (final deck in allDecks) deck.id: deck.parentId},
+          presets: presets,
+          cards: [
+            for (final (card, state) in cards)
+              QueueCard(
+                noteId: card.noteId,
+                deckId: card.deckId,
+                state: state ?? _engine.initial(card.id),
+              ),
+          ],
+        );
+        await _readStudiedToday(source, collection.id, day.startOf(now.at));
+        return source;
+      });
+
+  /// The burned cards of [deckId] and the decks below it for a session of
+  /// burned cards, the ones reviewed longest ago first. Daily limits and
+  /// sibling burying do not apply to them.
+  Future<List<StudyCardId>> burned(DeckId deckId) =>
+      _cards.burnedCards(deckId, now: _now().at);
+
+  /// Adds the reviews in effect since [since] to [source]. Only today's
+  /// events are read: an undo always comes after the event it cancels, so
+  /// whether one of today's events is in effect depends only on later
+  /// events.
+  Future<void> _readStudiedToday(
+    QueueSource source,
+    CollectionId collectionId,
+    DateTime since,
+  ) async {
+    final events = await _reviews.eventsSince(collectionId, since);
+    final cards = {
+      for (final card in await _cards.cards(events.keys)) card.id: card,
+    };
+    for (final MapEntry(key: cardId, value: history) in events.entries) {
+      final card = cards[cardId];
+      if (card == null) continue;
+      for (final event in ReviewHistory(history).actions) {
+        if (event.kind != ReviewEventKind.review) continue;
+        source._studied(
+          card.id,
+          card.noteId,
+          card.deckId,
+          event.stateBefore,
+          event.at,
+        );
       }
     }
-    final parents = {for (final deck in allDecks) deck.id: deck.parentId};
-    final decks = <DeckId, QueueDeck>{};
+  }
+}
+
+/// What the study queues of a collection are built from: its decks and
+/// their presets, the cards a queue can show, and what was studied today.
+/// Building a queue from it reads nothing, so one read serves every deck,
+/// and a study session keeps it up to date after each answer.
+final class QueueSource {
+  QueueSource._({
+    required this.day,
+    required this._parents,
+    required this.presets,
+    required this._cards,
+  }) {
+    for (final MapEntry(key: id, value: parent) in _parents.entries) {
+      if (parent != null) (_children[parent] ??= []).add(id);
+    }
+  }
+
+  final StudyDay day;
+
+  /// The effective preset of each deck.
+  final Map<DeckId, PresetVersion> presets;
+
+  final Map<DeckId, DeckId?> _parents;
+  final _children = <DeckId, List<DeckId>>{};
+  final List<QueueCard> _cards;
+  final _newDone = <DeckId, int>{};
+  final _reviewsDone = <DeckId, int>{};
+
+  /// Today's reviews that may bury siblings, in order.
+  final _studiedReviews =
+      <({StudyCardId card, NoteId note, StudyCardState before, DateTime at})>[];
+
+  /// [deckId] and the decks below it.
+  Iterable<DeckId> subtree(DeckId deckId) sync* {
     final pending = [deckId];
     while (pending.isNotEmpty) {
       final id = pending.removeLast();
-      final limits = (await _presets.effectivePreset(id)).version;
-      decks[id] = QueueDeck(
-        id: id,
-        parentId: id == deckId ? null : parents[id],
-        newCardsPerDay: limits.newCardsPerDay,
-        reviewsPerDay: limits.reviewsPerDay,
-      );
-      pending.addAll(children[id] ?? const []);
+      yield id;
+      pending.addAll(_children[id] ?? const []);
     }
+  }
 
-    // Learning cards due within the learn-ahead window can be shown even
-    // when it reaches into tomorrow.
-    final ahead = now.at.add(StudyQueue.learnAhead);
-    final tomorrow = day.startAfter(now.at, 1);
-    final cards = await _cards.queueCandidates(
-      deckId,
-      now: now.at,
-      dueBefore: ahead.isAfter(tomorrow) ? ahead : tomorrow,
+  void _studied(
+    StudyCardId card,
+    NoteId note,
+    DeckId deck,
+    StudyCardState before,
+    DateTime at,
+  ) {
+    _studiedReviews.add((card: card, note: note, before: before, at: at));
+    final done = switch (before) {
+      StudyCardState.newCard => _newDone,
+      StudyCardState.review => _reviewsDone,
+      _ => null,
+    };
+    done?.update(deck, (n) => n + 1, ifAbsent: () => 1);
+  }
+
+  /// Records that [state] is the state of a card after it was reviewed at
+  /// [at], as the review service saved it, so the next queue follows
+  /// without reading again.
+  void answered(SchedulingState state, DateTime at) {
+    final i = _cards.indexWhere((c) => c.id == state.studyCardId);
+    if (i < 0) return;
+    final card = _cards[i];
+    _studied(card.id, card.noteId, card.deckId, card.state.state, at);
+    _cards[i] = QueueCard(
+      noteId: card.noteId,
+      deckId: card.deckId,
+      state: state,
     );
-    final preset = (await _presets.effectivePreset(deckId)).version;
-    final (:newDone, :reviewsDone, :burying) = await _studiedToday(
-      decks.keys.toSet(),
-      collection.id,
-      since: day.startOf(now.at),
-      buriesSiblings: (event) => switch (event.stateBefore) {
-        StudyCardState.learning ||
-        StudyCardState.relearning => switch (preset.buryLearningSiblings) {
-          LearningSiblingBury.day => true,
-          LearningSiblingBury.session =>
-            sessionStart != null && !event.at.isBefore(sessionStart),
-          LearningSiblingBury.never => false,
-        },
-        _ => true,
-      },
-    );
+  }
+
+  /// The queue of [deckId] and the decks below it at [now], as
+  /// [StudyQueueService.queue] describes.
+  StudyQueue queueOf(
+    DeckId deckId, {
+    required DateTime now,
+    Set<StudyCardId> skip = const {},
+    DateTime? sessionStart,
+  }) {
+    final preset = presets[deckId]!;
+    final decks = {
+      for (final id in subtree(deckId))
+        id: QueueDeck(
+          id: id,
+          parentId: id == deckId ? null : _parents[id],
+          newCardsPerDay: presets[id]!.newCardsPerDay,
+          reviewsPerDay: presets[id]!.reviewsPerDay,
+        ),
+    };
+    final burying = <StudyCardId, NoteId>{
+      for (final r in _studiedReviews)
+        if (switch (r.before) {
+          StudyCardState.learning ||
+          StudyCardState.relearning => switch (preset.buryLearningSiblings) {
+            LearningSiblingBury.day => true,
+            LearningSiblingBury.session =>
+              sessionStart != null && !r.at.isBefore(sessionStart),
+            LearningSiblingBury.never => false,
+          },
+          _ => true,
+        })
+          r.card: r.note,
+    };
     return StudyQueue.build(
       decks: decks,
-      cards: [
-        for (final (card, state) in cards)
-          QueueCard(
-            noteId: card.noteId,
-            deckId: card.deckId,
-            state: state ?? _engine.initial(card.id),
-          ),
-      ],
-      newDone: newDone,
-      reviewsDone: reviewsDone,
-      now: now.at,
+      cards: _cards,
+      newDone: _newDone,
+      reviewsDone: _reviewsDone,
+      now: now,
       day: day,
       studiedToday: burying,
       skip: skip,
@@ -128,53 +277,5 @@ class StudyQueueService {
       buryNewSiblings: preset.buryNewSiblings,
       buryReviewSiblings: preset.buryReviewSiblings,
     );
-  });
-
-  /// The burned cards of [deckId] and the decks below it for a session of
-  /// burned cards, the ones reviewed longest ago first. Daily limits and
-  /// sibling burying do not apply to them.
-  Future<List<StudyCardId>> burned(DeckId deckId) =>
-      _cards.burnedCards(deckId, now: _now().at);
-
-  /// The new cards and reviews studied since [since] in [deckIds], by deck
-  /// of the card, and the cards of the whole collection whose reviews since
-  /// then bury their siblings, by [buriesSiblings], with their notes.
-  ///
-  /// Only today's events are read: an undo always comes after the event it
-  /// cancels, so whether one of today's events is in effect depends only on
-  /// later events.
-  Future<
-    ({
-      Map<DeckId, int> newDone,
-      Map<DeckId, int> reviewsDone,
-      Map<StudyCardId, NoteId> burying,
-    })
-  >
-  _studiedToday(
-    Set<DeckId> deckIds,
-    CollectionId collectionId, {
-    required DateTime since,
-    required bool Function(ReviewEvent review) buriesSiblings,
-  }) async {
-    final newDone = <DeckId, int>{};
-    final reviewsDone = <DeckId, int>{};
-    final burying = <StudyCardId, NoteId>{};
-    for (final MapEntry(key: cardId, value: events)
-        in (await _reviews.eventsSince(collectionId, since)).entries) {
-      final card = await _cards.card(cardId);
-      if (card == null) continue;
-      for (final event in ReviewHistory(events).actions) {
-        if (event.kind != ReviewEventKind.review) continue;
-        if (buriesSiblings(event)) burying[cardId] = card.noteId;
-        if (!deckIds.contains(card.deckId)) continue;
-        final done = switch (event.stateBefore) {
-          StudyCardState.newCard => newDone,
-          StudyCardState.review => reviewsDone,
-          _ => null,
-        };
-        done?.update(card.deckId, (n) => n + 1, ifAbsent: () => 1);
-      }
-    }
-    return (newDone: newDone, reviewsDone: reviewsDone, burying: burying);
   }
 }

@@ -119,6 +119,27 @@ void main() {
     },
   );
 
+  test('counts today\'s reviews in effect as the stats do', () async {
+    final (_, a) = await seeded.addNote('a');
+    final (_, b) = await seeded.addNote('b');
+    final reviews = service();
+    clock = DateTime.utc(2026, 3, 8, 23);
+    await reviews.review(a.id, Grade.good);
+    clock = DateTime.utc(2026, 3, 9, 9);
+    await reviews.review(a.id, Grade.again);
+    await reviews.review(b.id, Grade.good);
+    await reviews.review(b.id, Grade.good);
+    await reviews.undo(b.id);
+
+    final today = await StatsRepository(db)
+        .watchReviewedToday(seeded.collection, now: () => clock)
+        .first;
+    expect(today, 2, reason: 'yesterday\'s and the undone review are out');
+    final stats = await StatsRepository(db)
+        .stats(seeded.collection, now: clock);
+    expect(today, stats.todays!.reviews);
+  });
+
   test('groups recent reviews into sessions, newest first', () async {
     final other = await seeded.addDeck('Other');
     final (_, a) = await seeded.addNote('a');
