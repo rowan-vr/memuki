@@ -21,6 +21,7 @@ import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/shortcuts_screen.dart';
 import '../shell/app_shell.dart';
+import '../stats/stats_screen.dart';
 import '../study/review_screen.dart';
 
 part 'router.g.dart';
@@ -75,6 +76,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ],
         ),
       ],
+    ),
+    TypedStatefulShellBranch<StatsBranchData>(
+      routes: [TypedGoRoute<StatsRoute>(path: '/stats')],
     ),
     TypedStatefulShellBranch<SettingsBranchData>(
       routes: [
@@ -132,6 +136,10 @@ class BrowseBranchData extends StatefulShellBranchData {
   const BrowseBranchData();
 }
 
+class StatsBranchData extends StatefulShellBranchData {
+  const StatsBranchData();
+}
+
 class SettingsBranchData extends StatefulShellBranchData {
   const SettingsBranchData();
 }
@@ -155,6 +163,21 @@ class DecksRoute extends GoRouteData with $DecksRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const DecksScreen();
+}
+
+/// Statistics, of the deck with [deck] when given.
+class StatsRoute extends GoRouteData with $StatsRoute {
+  const StatsRoute({this.deck});
+
+  final String? deck;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => StatsScreen(
+    deckId: switch (deck) {
+      final id? => DeckId.parse(id),
+      null => null,
+    },
+  );
 }
 
 /// The Basic browser, in the shell.

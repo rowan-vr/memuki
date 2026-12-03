@@ -8,12 +8,16 @@ name: Compliance (full)
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .ort.yml
       - REUSE.toml
       - "**/pubspec.lock"
       - compliance/**
       - .github/workflows/compliance-full.yml
+  # Also on main, so pull requests can restore its scan cache.
+  push:
+    branches: [main]
+    paths: *paths
   schedule:
     - cron: "41 3 * * 1"
   release:
@@ -43,15 +47,25 @@ jobs:
         with:
           persist-credentials: false
 
-      # Scan results are stored per package version, so later runs only scan what changed.
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      # Scan results are stored per package version, so later runs only scan
+      # what changed. Pull requests can restore caches saved on main.
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ env.ORT_HOME }}
-          key: ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}
-          restore-keys: ort-
+          key: ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-${{ github.run_id }}
+          restore-keys: |
+            ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-
+            ort-
 
       - name: Run ORT
         run: compliance/ort/run.sh "$RUNNER_TEMP/ort"
+
+      # Saved even when ORT reports violations, so a finished scan is not lost.
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        if: always()
+        with:
+          path: ${{ env.ORT_HOME }}
+          key: ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-${{ github.run_id }}
 
       - name: Upload results
         if: always()

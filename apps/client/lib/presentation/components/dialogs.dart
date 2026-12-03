@@ -145,6 +145,20 @@ Future<Choice<T>?> choose<T>(
 
 /// A dialog with [title] over [body], and Cancel beside a button labelled
 /// [confirm] when there is one.
+/// Shows [body] under [title], with a Close button.
+Future<void> showDetails(
+  BuildContext context, {
+  required String title,
+  required Widget body,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => _DialogFrame(
+    title: title,
+    body: body,
+    cancel: AppLocalizations.of(context).commonClose,
+  ),
+);
+
 /// Waits for a key press, with [title] and [message], and completes with the
 /// key and the modifiers held. Modifier keys alone are ignored; Esc cancels,
 /// and Tab is left to move focus.
@@ -196,10 +210,14 @@ class _DialogFrame extends StatelessWidget {
     required this.body,
     this.confirm,
     this.onConfirm,
+    this.cancel,
   });
 
   final String title;
   final Widget body;
+
+  /// The dismiss button's label; Cancel by default.
+  final String? cancel;
   final String? confirm;
   final VoidCallback? onConfirm;
 
@@ -233,7 +251,7 @@ class _DialogFrame extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   QuietButton(
-                    label: l10n.commonCancel,
+                    label: cancel ?? l10n.commonCancel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   if (confirm case final confirm?) ...[

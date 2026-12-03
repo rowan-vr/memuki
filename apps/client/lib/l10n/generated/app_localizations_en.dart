@@ -1950,4 +1950,190 @@ class AppLocalizationsEn extends AppLocalizations {
   String shortcutMoved(String key, String action) {
     return '$key moved from $action';
   }
+
+  @override
+  String get navStats => 'Stats';
+
+  @override
+  String get statsTitle => 'Statistics';
+
+  @override
+  String get statsDeck => 'Deck';
+
+  @override
+  String get statsPeriod => 'Period';
+
+  @override
+  String get statsPeriodMonth => '1 month';
+
+  @override
+  String get statsPeriodQuarter => '3 months';
+
+  @override
+  String get statsPeriodYear => '1 year';
+
+  @override
+  String get statsPeriodAll => 'All time';
+
+  @override
+  String get statsReviewedToday => 'Reviewed today';
+
+  @override
+  String statsTimeSpent(String time) {
+    return '$time spent';
+  }
+
+  @override
+  String get statsDueToday => 'Due today';
+
+  @override
+  String get statsDueBody => 'Learning and review cards';
+
+  @override
+  String get statsRetention => 'Retention';
+
+  @override
+  String statsRetentionBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Of $count reviews',
+      one: 'Of 1 review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsRetentionNone => 'No reviews of review cards yet';
+
+  @override
+  String get statsStreak => 'Streak';
+
+  @override
+  String statsDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsLongest(String days) {
+    return 'Longest: $days';
+  }
+
+  @override
+  String get statsCards => 'Cards';
+
+  @override
+  String statsCardsTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsActivity => 'Reviews';
+
+  @override
+  String get statsActivityPerDay => 'Per day';
+
+  @override
+  String get statsActivityPerWeek => 'Per week';
+
+  @override
+  String get statsActivityPerMonth => 'Per month';
+
+  @override
+  String get statsActivityEmpty => 'No reviews in this period';
+
+  @override
+  String get statsCalendar => 'Daily activity';
+
+  @override
+  String statsCalendarCell(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+      zero: 'No reviews',
+    );
+    return '$_temp0 · $date';
+  }
+
+  @override
+  String get statsCalendarLess => 'Less';
+
+  @override
+  String get statsCalendarMore => 'More';
+
+  @override
+  String get decksStats => 'Statistics';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get browseReviewHistory => 'Review history';
+
+  @override
+  String get historyEmpty => 'This card has not been reviewed yet.';
+
+  @override
+  String get historyBurn => 'Burned';
+
+  @override
+  String get historyUnburn => 'Unburned';
+
+  @override
+  String get historyReschedule => 'Rescheduled';
+
+  @override
+  String historyUndone(String event) {
+    return '$event, undone';
+  }
+
+  @override
+  String historyNext(String interval) {
+    return 'Next in $interval';
+  }
+
+  @override
+  String historySeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get statsRangeMonth => 'Last 30 days';
+
+  @override
+  String get statsRangeQuarter => 'Last 3 months';
+
+  @override
+  String get statsRangeYear => 'Last 12 months';
+
+  @override
+  String get statsRangeAll => 'All time';
+
+  @override
+  String get statsRangeHint => 'Follows the selected period';
+
+  @override
+  String get statsCardsEmpty => 'No cards yet';
+
+  @override
+  String statsShare(String percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get statsUnderMinute => '< 1 min';
 }

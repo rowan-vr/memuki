@@ -2937,6 +2937,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{key} moved from {action}'**
   String shortcutMoved(String key, String action);
+
+  /// Navigation: the statistics destination.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get navStats;
+
+  /// Statistics: screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statsTitle;
+
+  /// Statistics: screen-reader label of the deck filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deck'**
+  String get statsDeck;
+
+  /// Statistics: screen-reader label of the period choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get statsPeriod;
+
+  /// Statistics: period of the last 30 days.
+  ///
+  /// In en, this message translates to:
+  /// **'1 month'**
+  String get statsPeriodMonth;
+
+  /// Statistics: period of the last 90 days.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get statsPeriodQuarter;
+
+  /// Statistics: period of the last 365 days.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get statsPeriodYear;
+
+  /// Statistics: period covering every review.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statsPeriodAll;
+
+  /// Statistics: tile with today's review count.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed today'**
+  String get statsReviewedToday;
+
+  /// Statistics: time spent on today's reviews, such as '12 min spent'.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} spent'**
+  String statsTimeSpent(String time);
+
+  /// Statistics: tile with the cards due before the next study day.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get statsDueToday;
+
+  /// Statistics: what the due count covers.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning and review cards'**
+  String get statsDueBody;
+
+  /// Statistics: tile with the share of review-card reviews recalled in the period.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention'**
+  String get statsRetention;
+
+  /// Statistics: how many reviews the retention is measured on.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Of 1 review} other{Of {count} reviews}}'**
+  String statsRetentionBody(int count);
+
+  /// Statistics: retention when there is nothing to measure.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews of review cards yet'**
+  String get statsRetentionNone;
+
+  /// Statistics: tile with the current streak of study days.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get statsStreak;
+
+  /// Statistics: a number of days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String statsDays(int count);
+
+  /// Statistics: the longest streak, such as 'Longest: 12 days'.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest: {days}'**
+  String statsLongest(String days);
+
+  /// Statistics: section with the cards in each state.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get statsCards;
+
+  /// Statistics: total number of cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card} other{{count} cards}}'**
+  String statsCardsTotal(int count);
+
+  /// Statistics: section with the review activity chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get statsActivity;
+
+  /// Statistics: the activity chart has one bar per day.
+  ///
+  /// In en, this message translates to:
+  /// **'Per day'**
+  String get statsActivityPerDay;
+
+  /// Statistics: the activity chart has one bar per week.
+  ///
+  /// In en, this message translates to:
+  /// **'Per week'**
+  String get statsActivityPerWeek;
+
+  /// Statistics: the activity chart has one bar per month.
+  ///
+  /// In en, this message translates to:
+  /// **'Per month'**
+  String get statsActivityPerMonth;
+
+  /// Statistics: empty review activity chart.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews in this period'**
+  String get statsActivityEmpty;
+
+  /// Statistics: section with the calendar of the past year.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily activity'**
+  String get statsCalendar;
+
+  /// Statistics: tooltip of a calendar day.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No reviews} =1{1 review} other{{count} reviews}} · {date}'**
+  String statsCalendarCell(int count, String date);
+
+  /// Statistics: calendar legend, the low end.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get statsCalendarLess;
+
+  /// Statistics: calendar legend, the high end.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get statsCalendarMore;
+
+  /// Decks: deck menu entry that opens its statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get decksStats;
+
+  /// Dialogs: button that closes a dialog that only shows something.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// Browser: action and dialog title showing one card's review history.
+  ///
+  /// In en, this message translates to:
+  /// **'Review history'**
+  String get browseReviewHistory;
+
+  /// Review history: shown when the card has no events.
+  ///
+  /// In en, this message translates to:
+  /// **'This card has not been reviewed yet.'**
+  String get historyEmpty;
+
+  /// Review history: the card was burned by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Burned'**
+  String get historyBurn;
+
+  /// Review history: a burned card was returned to reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Unburned'**
+  String get historyUnburn;
+
+  /// Review history: the card was rescheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescheduled'**
+  String get historyReschedule;
+
+  /// Review history: screen-reader text of an undone event.
+  ///
+  /// In en, this message translates to:
+  /// **'{event}, undone'**
+  String historyUndone(String event);
+
+  /// Review history: when the card came due after the event.
+  ///
+  /// In en, this message translates to:
+  /// **'Next in {interval}'**
+  String historyNext(String interval);
+
+  /// Review history: response time in seconds, such as '4.2 s'.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String historySeconds(String seconds);
+
+  /// Statistics: tag on figures that follow the selected period of one month.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get statsRangeMonth;
+
+  /// Statistics: tag on figures that follow the selected period of three months.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 3 months'**
+  String get statsRangeQuarter;
+
+  /// Statistics: tag on figures that follow the selected period of one year.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 12 months'**
+  String get statsRangeYear;
+
+  /// Statistics: tag on figures that follow the selected period covering every review.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statsRangeAll;
+
+  /// Statistics: tooltip of the period tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the selected period'**
+  String get statsRangeHint;
+
+  /// Statistics: card distribution when there are no cards.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards yet'**
+  String get statsCardsEmpty;
+
+  /// Statistics: a share of cards, such as '42%'.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String statsShare(String percent);
+
+  /// Statistics: time spent when it is more than nothing but under a minute.
+  ///
+  /// In en, this message translates to:
+  /// **'< 1 min'**
+  String get statsUnderMinute;
 }
 
 class _AppLocalizationsDelegate

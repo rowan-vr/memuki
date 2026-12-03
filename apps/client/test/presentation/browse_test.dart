@@ -20,6 +20,8 @@ import 'package:memuki/presentation/components/segmented_choice.dart';
 import 'package:memuki/presentation/components/text_input.dart';
 import 'package:memuki/presentation/content/field_editor.dart';
 import 'package:memuki/presentation/notes/note_editor_screen.dart';
+import 'package:memuki/scheduler/schedulers.dart';
+import 'package:memuki/services/review_service.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
@@ -674,6 +676,40 @@ void main() {
       );
       await settle(tester);
       expect(find.text('2 cards selected'), findsNothing);
+    });
+
+    browseTest('shows a card row’s review history, undone ones struck', (
+      tester,
+    ) async {
+      await pump(tester);
+      final (_, card) = await noteOf(tester, '猫');
+      await tester.runAsync(() async {
+        final reviews = ReviewService(
+          db: repos.db,
+          collections: repos.collections,
+          presets: repos.presets,
+          cards: repos.cards,
+          notes: repos.notes,
+          tags: repos.tags,
+          reviews: repos.reviews,
+          schedulers: allSchedulers,
+        );
+        await reviews.review(card.id, Grade.good);
+        await reviews.review(card.id, Grade.easy);
+        await reviews.undo(card.id);
+      });
+      await rowKind(tester, 'Cards');
+
+      await rightClick(tester, '猫');
+      await pick(tester, 'Review history');
+      expect(find.text('Good'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Easy, undone')), findsOneWidget);
+      await pick(tester, 'Close');
+      expect(find.text('Good'), findsNothing);
+
+      await rightClick(tester, '犬');
+      await pick(tester, 'Review history');
+      expect(find.text('This card has not been reviewed yet.'), findsOneWidget);
     });
 
     browseTest('deletes the selected notes after asking', (tester) async {
