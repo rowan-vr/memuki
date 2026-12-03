@@ -213,7 +213,9 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
             Align(
               alignment: AlignmentDirectional.topStart,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.textScalerOf(context).scale(760),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

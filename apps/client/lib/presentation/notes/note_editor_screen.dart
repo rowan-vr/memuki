@@ -538,147 +538,166 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         child: Screen(
           title: title,
           onClose: widget.onClose,
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final form = [
-                if (_saved == null) ...[
-                  _Pickers(
-                    collection: _collection!,
-                    type: type,
-                    deckId: _deckId,
-                    onType: _pickType,
-                    onDeck: (deck) => setState(() => _deckId = deck),
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                ],
-                for (final (i, field) in type.fields.indexed) ...[
-                  if (i > 0) const SizedBox(height: Spacing.lg),
-                  _Field(
-                    key: ValueKey(field.id),
-                    field: field,
-                    pinned: _saved == null
-                        ? _pinned.contains(field.id.value)
-                        : null,
-                    onPin: () => _togglePin(field.id),
-                    controller: _controller(field.id),
-                    missing: missing.contains(field.id),
-                    duplicate: _duplicate && type.duplicateCheck == field.id,
-                  ),
-                ],
-                const SizedBox(height: Spacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.noteEditorTags,
-                        style: context.type.label,
-                      ),
+          // Tab follows the widget order, not positions: a field's toolbar
+          // appearing on focus moves the fields below it.
+          body: FocusTraversalGroup(
+            policy: WidgetOrderTraversalPolicy(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final form = [
+                  if (_saved == null) ...[
+                    _Pickers(
+                      collection: _collection!,
+                      type: type,
+                      deckId: _deckId,
+                      onType: _pickType,
+                      onDeck: (deck) => setState(() => _deckId = deck),
                     ),
-                    if (_saved == null)
-                      _PinButton(
-                        pinned: _pinTags,
-                        label: _pinTags
-                            ? l10n.noteEditorUnpin(l10n.noteEditorTags)
-                            : l10n.noteEditorPin(l10n.noteEditorTags),
-                        onPressed: _togglePinTags,
-                      ),
+                    const SizedBox(height: Spacing.lg),
                   ],
-                ),
-                const SizedBox(height: Spacing.xs),
-                TagEditor(
-                  tags: _tags,
-                  all: [...allTags, ..._newTags.values],
-                  onAdd: _addTag,
-                  onAddNew: (name) => _addNewTag(name, allTags),
-                  onRemove: _removeTag,
-                ),
-                const SizedBox(height: Spacing.xl),
-                Row(
-                  spacing: Spacing.md,
-                  children: [
-                    Button(
-                      label: _saved == null
-                          ? l10n.noteEditorAdd
-                          : l10n.commonSave,
-                      icon: _saved == null
-                          ? MemukiIcons.add
-                          : MemukiIcons.check,
-                      onPressed: canSave ? () => _save(type) : null,
+                  for (final (i, field) in type.fields.indexed) ...[
+                    if (i > 0) const SizedBox(height: Spacing.lg),
+                    _Field(
+                      key: ValueKey(field.id),
+                      field: field,
+                      pinned: _saved == null
+                          ? _pinned.contains(field.id.value)
+                          : null,
+                      onPin: () => _togglePin(field.id),
+                      controller: _controller(field.id),
+                      missing: missing.contains(field.id),
+                      duplicate: _duplicate && type.duplicateCheck == field.id,
                     ),
-                    Expanded(
-                      child: Text(
-                        _saved == null
-                            ? l10n.noteEditorAddKey(_saveKeyLabel)
-                            : l10n.noteEditorSaveKey(_saveKeyLabel),
-                        style: context.type.caption.copyWith(
-                          color: context.colors.textFaint,
+                  ],
+                  const SizedBox(height: Spacing.lg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.noteEditorTags,
+                          style: context.type.label,
                         ),
                       ),
-                    ),
-                    if (_saved == null)
-                      _RecentNotes(collection: _collection!)
-                    else
-                      QuietButton(
-                        label: l10n.noteEditorDelete,
-                        icon: MemukiIcons.delete,
-                        onPressed: _busy ? null : _delete,
-                      ),
-                  ],
-                ),
-              ];
-              final preview = [
-                SectionHeader(title: l10n.noteEditorCards),
-                _Preview(
-                  cards: cards,
-                  fields: fieldsByName(type, values),
-                  initial: widget.card,
-                ),
-              ];
-              Widget column(List<Widget> children, double maxWidth) => ListView(
-                padding: const EdgeInsets.all(Spacing.lg),
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxWidth),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-              // Side by side, the preview stays in view while the fields scroll.
-              if (constraints.maxWidth < _sideBySideWidth) {
-                return column([
-                  ...form,
-                  const SizedBox(height: Spacing.xl),
-                  ...preview,
-                ], _formWidth);
-              }
-              // The preview sits right beside the fields, not at the far edge.
-              return Align(
-                alignment: AlignmentDirectional.topStart,
-                child: SizedBox(
-                  width: math.min(
-                    constraints.maxWidth,
-                    _formWidth + _previewWidth + Spacing.lg * 3,
-                  ),
-                  height: constraints.maxHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: column(form, _formWidth)),
-                      SizedBox(
-                        width: _previewWidth + Spacing.lg * 2,
-                        child: column(preview, _previewWidth),
-                      ),
+                      if (_saved == null)
+                        _PinButton(
+                          pinned: _pinTags,
+                          label: _pinTags
+                              ? l10n.noteEditorUnpin(l10n.noteEditorTags)
+                              : l10n.noteEditorPin(l10n.noteEditorTags),
+                          onPressed: _togglePinTags,
+                        ),
                     ],
                   ),
-                ),
-              );
-            },
+                  const SizedBox(height: Spacing.xs),
+                  TagEditor(
+                    tags: _tags,
+                    all: [...allTags, ..._newTags.values],
+                    onAdd: _addTag,
+                    onAddNew: (name) => _addNewTag(name, allTags),
+                    onRemove: _removeTag,
+                  ),
+                  const SizedBox(height: Spacing.xl),
+                  // Wraps rather than overflows at a large text size; the
+                  // trailing action keeps to the right while it fits.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: Spacing.sm,
+                    children: [
+                      Wrap(
+                        spacing: Spacing.md,
+                        runSpacing: Spacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Button(
+                            label: _saved == null
+                                ? l10n.noteEditorAdd
+                                : l10n.commonSave,
+                            icon: _saved == null
+                                ? MemukiIcons.add
+                                : MemukiIcons.check,
+                            onPressed: canSave ? () => _save(type) : null,
+                          ),
+                          Text(
+                            _saved == null
+                                ? l10n.noteEditorAddKey(_saveKeyLabel)
+                                : l10n.noteEditorSaveKey(_saveKeyLabel),
+                            style: context.type.caption.copyWith(
+                              color: context.colors.textFaint,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_saved == null)
+                        _RecentNotes(collection: _collection!)
+                      else
+                        QuietButton(
+                          label: l10n.noteEditorDelete,
+                          icon: MemukiIcons.delete,
+                          onPressed: _busy ? null : _delete,
+                        ),
+                    ],
+                  ),
+                ];
+                final preview = [
+                  SectionHeader(title: l10n.noteEditorCards),
+                  _Preview(
+                    cards: cards,
+                    fields: fieldsByName(type, values),
+                    initial: widget.card,
+                  ),
+                ];
+                Widget column(List<Widget> children, double maxWidth) =>
+                    ListView(
+                      padding: const EdgeInsets.all(Spacing.lg),
+                      children: [
+                        Align(
+                          alignment: AlignmentDirectional.topStart,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxWidth),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                // Widths grow with the text size, keeping the line lengths.
+                final grow = MediaQuery.textScalerOf(context).scale(1);
+                // Side by side, the preview stays in view while the fields scroll.
+                if (constraints.maxWidth < (_sideBySideWidth * grow)) {
+                  return column([
+                    ...form,
+                    const SizedBox(height: Spacing.xl),
+                    ...preview,
+                  ], _formWidth * grow);
+                }
+                // The preview sits right beside the fields, not at the far edge.
+                return Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: SizedBox(
+                    width: math.min(
+                      constraints.maxWidth,
+                      (_formWidth * grow) +
+                          (_previewWidth * grow) +
+                          Spacing.lg * 3,
+                    ),
+                    height: constraints.maxHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: column(form, _formWidth * grow)),
+                        SizedBox(
+                          width: (_previewWidth * grow) + Spacing.lg * 2,
+                          child: column(preview, _previewWidth * grow),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

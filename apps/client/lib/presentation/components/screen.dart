@@ -134,8 +134,8 @@ class IconAction extends StatelessWidget {
       borderRadius: radius,
       builder: (context, state) => AnimatedContainer(
         duration: Motion.quick,
-        width: 40,
-        height: 40,
+        width: MediaQuery.textScalerOf(context).scale(40),
+        height: MediaQuery.textScalerOf(context).scale(40),
         decoration: BoxDecoration(
           color: state.pressed
               ? colors.border

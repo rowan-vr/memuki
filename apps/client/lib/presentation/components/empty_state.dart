@@ -29,34 +29,37 @@ class EmptyState extends StatelessWidget {
     final colors = context.colors;
     final body = this.body;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Entrance(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 32, color: colors.textFaint),
-                const SizedBox(height: Spacing.md),
-              ],
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: context.type.title,
-              ),
-              if (body != null) ...[
-                const SizedBox(height: Spacing.sm),
+      // Scrolls when a large text size makes it taller than its space.
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.lg),
+          child: Entrance(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 32, color: colors.textFaint),
+                  const SizedBox(height: Spacing.md),
+                ],
                 Text(
-                  body,
+                  title,
                   textAlign: TextAlign.center,
-                  style: context.type.body.copyWith(color: colors.textMuted),
+                  style: context.type.title,
                 ),
+                if (body != null) ...[
+                  const SizedBox(height: Spacing.sm),
+                  Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: context.type.body.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                for (final (i, action) in actions.indexed) ...[
+                  SizedBox(height: i == 0 ? Spacing.lg : Spacing.sm),
+                  action,
+                ],
               ],
-              for (final (i, action) in actions.indexed) ...[
-                SizedBox(height: i == 0 ? Spacing.lg : Spacing.sm),
-                action,
-              ],
-            ],
+            ),
           ),
         ),
       ),

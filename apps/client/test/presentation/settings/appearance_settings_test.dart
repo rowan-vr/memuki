@@ -64,6 +64,82 @@ void main() {
         ThemeMode.light,
       );
     });
+
+    test('high contrast is light or dark as chosen', () async {
+      const light = AppearanceSettings(mode: ModeChoice.highContrast);
+      expect(light.themeMode, ThemeMode.light);
+      final lightColors = light.theme.extension<MemukiColors>()!;
+      expect(lightColors.mode, ColorMode.contrastLight);
+      expect(lightColors.increasedContrast, isTrue);
+
+      const dark = AppearanceSettings(
+        mode: ModeChoice.highContrast,
+        highContrast: Brightness.dark,
+      );
+      expect(dark.themeMode, ThemeMode.dark);
+      expect(
+        dark.darkTheme.extension<MemukiColors>()!.mode,
+        ColorMode.contrastDark,
+      );
+
+      final prefs = MemoryDevicePreferences();
+      await dark.write(prefs);
+      expect(AppearanceSettings.read(prefs), dark);
+    });
+
+    test('increased contrast is saved and applies to every theme', () async {
+      const settings = AppearanceSettings(contrast: true);
+      final prefs = MemoryDevicePreferences();
+      await settings.write(prefs);
+      expect(AppearanceSettings.read(prefs), settings);
+      for (final theme in [settings.theme, settings.darkTheme]) {
+        expect(theme.extension<MemukiColors>()!.increasedContrast, isTrue);
+      }
+    });
+
+    test('the platform asking for high contrast increases it', () {
+      const plain = AppearanceSettings();
+      expect(plain.theme.extension<MemukiColors>()!.increasedContrast, false);
+      for (final theme in [
+        plain.highContrastTheme,
+        plain.highContrastDarkTheme,
+      ]) {
+        expect(theme.extension<MemukiColors>()!.increasedContrast, isTrue);
+      }
+    });
+  });
+
+  testWidgets('high contrast offers light and dark, and hides the contrast '
+      'setting', (tester) async {
+    final prefs = MemoryDevicePreferences();
+    await tester.pumpApp(size: const Size(1280, 1400), preferences: prefs);
+    try {
+      await _openAppearance(tester);
+      expect(find.text('Increased'), findsOneWidget);
+
+      await tester.tap(find.text('Increased'));
+      await tester.pumpAndSettle();
+      expect(_app(tester).colors.increasedContrast, isTrue);
+
+      await tester.tap(find.text('High contrast'));
+      await tester.pumpAndSettle();
+      expect(_app(tester).colors.mode, ColorMode.contrastLight);
+      expect(find.text('Increased'), findsNothing);
+
+      // The second Dark: the one under High contrast.
+      await tester.tap(find.text('Dark').last);
+      await tester.pumpAndSettle();
+      expect(_app(tester).colors.mode, ColorMode.contrastDark);
+      expect(AppearanceSettings.read(prefs).highContrast, Brightness.dark);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    }
   });
 
   testWidgets('settings change the appearance at once and save it', (

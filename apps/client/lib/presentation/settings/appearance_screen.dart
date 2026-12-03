@@ -38,7 +38,9 @@ class AppearanceScreen extends ConsumerWidget {
           Align(
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.textScalerOf(context).scale(640),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -50,32 +52,82 @@ class AppearanceScreen extends ConsumerWidget {
                           _Setting(
                             first: true,
                             label: l10n.settingsMode,
-                            child: SegmentedChoice(
-                              choices: [
-                                Choice(
-                                  ModeChoice.system,
-                                  l10n.settingsModeSystem,
-                                  icon: icons ? MemukiIcons.systemTheme : null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SegmentedChoice(
+                                  choices: [
+                                    Choice(
+                                      ModeChoice.system,
+                                      l10n.settingsModeSystem,
+                                      icon: icons
+                                          ? MemukiIcons.systemTheme
+                                          : null,
+                                    ),
+                                    Choice(
+                                      ModeChoice.light,
+                                      l10n.settingsModeLight,
+                                      icon: icons
+                                          ? MemukiIcons.lightTheme
+                                          : null,
+                                    ),
+                                    Choice(
+                                      ModeChoice.dark,
+                                      l10n.settingsModeDark,
+                                      icon: icons
+                                          ? MemukiIcons.darkTheme
+                                          : null,
+                                    ),
+                                    Choice(
+                                      ModeChoice.sepia,
+                                      l10n.settingsModeSepia,
+                                      icon: icons
+                                          ? MemukiIcons.sepiaTheme
+                                          : null,
+                                    ),
+                                    Choice(
+                                      ModeChoice.highContrast,
+                                      l10n.settingsModeContrast,
+                                      icon: icons
+                                          ? MemukiIcons.contrastTheme
+                                          : null,
+                                    ),
+                                  ],
+                                  selected: appearance.mode,
+                                  onSelected: (v) =>
+                                      change((s) => s.copyWith(mode: v)),
                                 ),
-                                Choice(
-                                  ModeChoice.light,
-                                  l10n.settingsModeLight,
-                                  icon: icons ? MemukiIcons.lightTheme : null,
-                                ),
-                                Choice(
-                                  ModeChoice.dark,
-                                  l10n.settingsModeDark,
-                                  icon: icons ? MemukiIcons.darkTheme : null,
-                                ),
-                                Choice(
-                                  ModeChoice.sepia,
-                                  l10n.settingsModeSepia,
-                                  icon: icons ? MemukiIcons.sepiaTheme : null,
-                                ),
+                                // High contrast comes in light and dark.
+                                if (appearance.mode ==
+                                    ModeChoice.highContrast) ...[
+                                  const SizedBox(height: Spacing.sm),
+                                  Semantics(
+                                    label: l10n.settingsHighContrastShade,
+                                    child: SegmentedChoice(
+                                      choices: [
+                                        Choice(
+                                          Brightness.light,
+                                          l10n.settingsModeLight,
+                                          icon: icons
+                                              ? MemukiIcons.lightTheme
+                                              : null,
+                                        ),
+                                        Choice(
+                                          Brightness.dark,
+                                          l10n.settingsModeDark,
+                                          icon: icons
+                                              ? MemukiIcons.darkTheme
+                                              : null,
+                                        ),
+                                      ],
+                                      selected: appearance.highContrast,
+                                      onSelected: (v) => change(
+                                        (s) => s.copyWith(highContrast: v),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
-                              selected: appearance.mode,
-                              onSelected: (v) =>
-                                  change((s) => s.copyWith(mode: v)),
                             ),
                           ),
                           _Setting(
@@ -124,6 +176,20 @@ class AppearanceScreen extends ConsumerWidget {
                                   change((s) => s.copyWith(density: v)),
                             ),
                           ),
+                          // High contrast already has it.
+                          if (appearance.mode != ModeChoice.highContrast)
+                            _Setting(
+                              label: l10n.settingsContrast,
+                              child: SegmentedChoice(
+                                choices: [
+                                  Choice(false, l10n.contrastStandard),
+                                  Choice(true, l10n.contrastIncreased),
+                                ],
+                                selected: appearance.contrast,
+                                onSelected: (v) =>
+                                    change((s) => s.copyWith(contrast: v)),
+                              ),
+                            ),
                         ],
                       ),
                     ),

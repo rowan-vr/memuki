@@ -114,7 +114,7 @@ class _NotecardPainter extends CustomPainter {
       Offset(size.width - Spacing.lg, 56),
       Paint()
         ..color = colors.swatches[MemukiAccent.coral]!.base.withValues(
-          alpha: 0.45,
+          alpha: colors.increasedContrast ? 1 : 0.45,
         )
         ..strokeWidth = 1.5,
     );

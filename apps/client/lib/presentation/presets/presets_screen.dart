@@ -87,7 +87,9 @@ class PresetsScreen extends ConsumerWidget {
           Align(
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.textScalerOf(context).scale(640),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

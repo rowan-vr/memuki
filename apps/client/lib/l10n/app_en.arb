@@ -97,6 +97,14 @@
   "@settingsModeSepia": {
     "description": "Colour mode with warm, aged-paper colours."
   },
+  "settingsModeContrast": "High contrast",
+  "@settingsModeContrast": {
+    "description": "Colour mode with black and white, strong borders, and strong colours; light or dark."
+  },
+  "settingsHighContrastShade": "High contrast in light or dark",
+  "@settingsHighContrastShade": {
+    "description": "Accessibility label for the light/dark choice shown under the mode when high contrast is chosen."
+  },
   "settingsAccent": "Accent colour",
   "@settingsAccent": {
     "description": "Label for the accent colour setting."
@@ -156,6 +164,18 @@
   "densityCompact": "Compact",
   "@densityCompact": {
     "description": "Density option with less space, fitting more on screen."
+  },
+  "settingsContrast": "Contrast",
+  "@settingsContrast": {
+    "description": "Label for the setting that strengthens faint text and borders in every colour mode."
+  },
+  "contrastStandard": "Standard",
+  "@contrastStandard": {
+    "description": "Contrast option: the colour mode as designed."
+  },
+  "contrastIncreased": "Increased",
+  "@contrastIncreased": {
+    "description": "Contrast option: faint and muted text and borders made easier to read."
   },
   "settingsPreviewMeaning": "cat",
   "@settingsPreviewMeaning": {

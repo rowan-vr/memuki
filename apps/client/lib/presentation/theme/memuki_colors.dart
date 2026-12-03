@@ -6,7 +6,9 @@ import 'contrast.dart';
 enum ColorMode {
   light(Brightness.light),
   dark(Brightness.dark),
-  sepia(Brightness.light);
+  sepia(Brightness.light),
+  contrastLight(Brightness.light),
+  contrastDark(Brightness.dark);
 
   const ColorMode(this.brightness);
 
@@ -37,6 +39,7 @@ class ToneColors {
     required Color background,
     required Color text,
     required double softness,
+    double ratio = 4.5,
   }) {
     final soft = Color.lerp(background, base, softness)!;
     const white = Color(0xFFFFFFFF);
@@ -52,8 +55,11 @@ class ToneColors {
         soft,
         base,
         text.computeLuminance() < 0.5
-            ? HSLColor.fromColor(base).withLightness(0.2).toColor()
+            ? HSLColor.fromColor(base)
+                  .withLightness(ratio > 4.5 ? 0.1 : 0.2)
+                  .toColor()
             : text,
+        ratio: ratio,
       ),
     );
   }
@@ -84,6 +90,7 @@ class ToneColors {
 class MemukiColors extends ThemeExtension<MemukiColors> {
   const MemukiColors({
     required this.mode,
+    this.increasedContrast = false,
     required this.background,
     required this.surface,
     required this.surfaceRaised,
@@ -102,30 +109,49 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
     required this.swatches,
   });
 
-  factory MemukiColors.of(ColorMode mode, MemukiAccent accent) {
+  /// The palette for [mode] and [accent]. With [contrast], faint text,
+  /// muted text, and borders are strengthened to [contrastFaint],
+  /// [contrastMuted], and [contrastBorder] against every surface, and accents
+  /// read as text on them. High-contrast modes always have it.
+  factory MemukiColors.of(
+    ColorMode mode,
+    MemukiAccent accent, {
+    bool contrast = false,
+  }) {
     final n = _neutrals[mode]!;
     final hues = _hues[mode]!;
-    final dark = mode == ColorMode.dark;
+    final dark = mode.brightness == Brightness.dark;
+    final strong =
+        contrast ||
+        mode == ColorMode.contrastLight ||
+        mode == ColorMode.contrastDark;
+    final surfaces = [n.background, n.surface, n.raised, n.sunken];
+    Color raise(Color c, double ratio) =>
+        strong ? _reaching(c, n.text, surfaces, ratio) : c;
+    Color accentOf(Color c) => strong ? _reaching(c, n.text, surfaces, 4.5) : c;
     ToneColors tone(Color base, {double? softness}) => ToneColors.of(
       base,
       background: n.surface,
       text: n.text,
       softness: softness ?? (dark ? 0.24 : 0.16),
+      // Text on tints at AAA where contrast is increased.
+      ratio: strong ? contrastMuted : 4.5,
     );
     // Grade buttons are large tinted areas on paper, so they take a stronger
     // tint than chips to read as their colour.
     ToneColors grade(Color base) => tone(base, softness: dark ? 0.24 : 0.34);
     return MemukiColors(
       mode: mode,
+      increasedContrast: strong,
       background: n.background,
       surface: n.surface,
       surfaceRaised: n.raised,
       surfaceSunken: n.sunken,
-      border: n.border,
+      border: raise(n.border, contrastBorder),
       text: n.text,
-      textMuted: n.muted,
-      textFaint: n.faint,
-      accent: tone(hues.accents[accent]!),
+      textMuted: raise(n.muted, contrastMuted),
+      textFaint: raise(n.faint, contrastFaint),
+      accent: tone(accentOf(hues.accents[accent]!)),
       danger: hues.accents[MemukiAccent.coral]!,
       again: grade(hues.again),
       hard: grade(hues.hard),
@@ -134,12 +160,23 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
       burned: grade(hues.burned),
       swatches: {
         for (final MapEntry(:key, :value) in hues.accents.entries)
-          key: tone(value),
+          key: tone(accentOf(value)),
       },
     );
   }
 
+  /// The contrast ratios faint text, muted text, and borders reach against
+  /// every surface with increased contrast: WCAG AA for text, AAA for muted
+  /// text, and the non-text minimum for borders.
+  static const contrastFaint = 4.5;
+  static const contrastMuted = 7.0;
+  static const contrastBorder = 3.0;
+
   final ColorMode mode;
+
+  /// Whether faint text, borders, and text on tints are strengthened: in
+  /// the high-contrast modes, or with the contrast setting.
+  final bool increasedContrast;
 
   Brightness get brightness => mode.brightness;
 
@@ -194,6 +231,7 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
     return MemukiColors(
       mode: t < 0.5 ? mode : other.mode,
+      increasedContrast: t < 0.5 ? increasedContrast : other.increasedContrast,
       background: c(background, other.background),
       surface: c(surface, other.surface),
       surfaceRaised: c(surfaceRaised, other.surfaceRaised),
@@ -215,6 +253,23 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
       },
     );
   }
+}
+
+/// The colour on the way from [from] to [towards] closest to [from] that
+/// reaches [ratio] against every one of [backgrounds], or [towards].
+Color _reaching(
+  Color from,
+  Color towards,
+  List<Color> backgrounds,
+  double ratio,
+) {
+  for (var t = 0.0; t <= 1; t += 0.05) {
+    final color = Color.lerp(from, towards, t)!;
+    if (backgrounds.every((b) => contrastRatio(color, b) >= ratio)) {
+      return color;
+    }
+  }
+  return towards;
 }
 
 typedef _Neutrals = ({
@@ -259,6 +314,27 @@ const _neutrals = <ColorMode, _Neutrals>{
     muted: Color(0xFF63523F),
     faint: Color(0xFF9C8A72),
   ),
+  // Pure black and white, panels told apart by their borders.
+  ColorMode.contrastLight: (
+    background: Color(0xFFFFFFFF),
+    surface: Color(0xFFFFFFFF),
+    raised: Color(0xFFFFFFFF),
+    sunken: Color(0xFFEFEFEF),
+    border: Color(0xFF6B6B6B),
+    text: Color(0xFF000000),
+    muted: Color(0xFF2E2E2E),
+    faint: Color(0xFF4F4F4F),
+  ),
+  ColorMode.contrastDark: (
+    background: Color(0xFF000000),
+    surface: Color(0xFF000000),
+    raised: Color(0xFF121212),
+    sunken: Color(0xFF1C1C1C),
+    border: Color(0xFF9E9E9E),
+    text: Color(0xFFFFFFFF),
+    muted: Color(0xFFDEDEDE),
+    faint: Color(0xFFBDBDBD),
+  ),
 };
 
 typedef _Hues = ({
@@ -280,37 +356,40 @@ const _paperAccents = {
   MemukiAccent.grey: Color(0xFF55524D),
 };
 
+const _darkAccents = {
+  MemukiAccent.coral: Color(0xFFEF8C79),
+  MemukiAccent.orange: Color(0xFFF0A461),
+  MemukiAccent.mustard: Color(0xFFE2BE5E),
+  MemukiAccent.green: Color(0xFF80C79C),
+  MemukiAccent.blue: Color(0xFF86ABE2),
+  MemukiAccent.purple: Color(0xFFB99FE6),
+  MemukiAccent.grey: Color(0xFFB6B2AB),
+};
+
+const _Hues _paperHues = (
+  accents: _paperAccents,
+  again: Color(0xFFD9725F),
+  hard: Color(0xFFDDAA48),
+  good: Color(0xFF79AE86),
+  easy: Color(0xFF6E9AD6),
+  burned: Color(0xFFE08A3C),
+);
+
+const _Hues _darkHues = (
+  accents: _darkAccents,
+  again: Color(0xFFD8735F),
+  hard: Color(0xFFD9A84B),
+  good: Color(0xFF6FAA80),
+  easy: Color(0xFF7A9FCF),
+  burned: Color(0xFFE08A3C),
+);
+
+/// High-contrast modes start from the same hues; accents are strengthened
+/// when the palette is built.
 const _hues = <ColorMode, _Hues>{
-  ColorMode.light: (
-    accents: _paperAccents,
-    again: Color(0xFFD9725F),
-    hard: Color(0xFFDDAA48),
-    good: Color(0xFF79AE86),
-    easy: Color(0xFF6E9AD6),
-    burned: Color(0xFFE08A3C),
-  ),
-  ColorMode.sepia: (
-    accents: _paperAccents,
-    again: Color(0xFFD9725F),
-    hard: Color(0xFFDDAA48),
-    good: Color(0xFF79AE86),
-    easy: Color(0xFF6E9AD6),
-    burned: Color(0xFFE08A3C),
-  ),
-  ColorMode.dark: (
-    accents: {
-      MemukiAccent.coral: Color(0xFFEF8C79),
-      MemukiAccent.orange: Color(0xFFF0A461),
-      MemukiAccent.mustard: Color(0xFFE2BE5E),
-      MemukiAccent.green: Color(0xFF80C79C),
-      MemukiAccent.blue: Color(0xFF86ABE2),
-      MemukiAccent.purple: Color(0xFFB99FE6),
-      MemukiAccent.grey: Color(0xFFB6B2AB),
-    },
-    again: Color(0xFFD8735F),
-    hard: Color(0xFFD9A84B),
-    good: Color(0xFF6FAA80),
-    easy: Color(0xFF7A9FCF),
-    burned: Color(0xFFE08A3C),
-  ),
+  ColorMode.light: _paperHues,
+  ColorMode.sepia: _paperHues,
+  ColorMode.contrastLight: _paperHues,
+  ColorMode.dark: _darkHues,
+  ColorMode.contrastDark: _darkHues,
 };

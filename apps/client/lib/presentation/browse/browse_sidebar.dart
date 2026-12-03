@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../domain/collection.dart';
 import '../../domain/ids.dart';
@@ -111,6 +112,9 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
       if (open(BrowseSection.decks))
         for (final (deck, depth, parent) in _visible(w.decks, (d) => d.id))
           _Item(
+            // Keyed so a row isn't reused at another depth, which would
+            // animate its indent.
+            key: ValueKey(deck.id),
             label: deck.name,
             depth: depth,
             tree: true,
@@ -134,6 +138,7 @@ class _BrowseSidebarState extends State<BrowseSidebar> {
         if (open(BrowseSection.tags))
           for (final (tag, depth, parent) in _visible(w.tags, (t) => t.id))
             _Item(
+              key: ValueKey(tag.id),
               label: tag.name,
               depth: depth,
               tree: true,
@@ -260,6 +265,7 @@ class _Icon extends StatelessWidget {
 /// every depth, whether or not an item has items below it.
 class _Item extends StatelessWidget {
   const _Item({
+    super.key,
     required this.label,
     required this.leading,
     required this.selected,
@@ -289,7 +295,8 @@ class _Item extends StatelessWidget {
     final colors = context.colors;
     final l10n = AppLocalizations.of(context);
     final expanded = this.expanded;
-    return Pressable(
+    // Tree keys: Right shows the items below the focused row, Left hides them.
+    final row = Pressable(
       onPressed: onTap,
       selected: selected,
       borderRadius: BorderRadius.circular(Radii.xs),
@@ -313,11 +320,12 @@ class _Item extends StatelessWidget {
           children: [
             if (tree)
               SizedBox(
-                width: _chevron,
+                width: MediaQuery.textScalerOf(context).scale(_chevron),
                 child: expanded == null
                     ? null
                     : Semantics(
                         button: true,
+                        expanded: expanded,
                         label: expanded
                             ? l10n.browseCollapse(label)
                             : l10n.browseExpand(label),
@@ -355,6 +363,19 @@ class _Item extends StatelessWidget {
           ],
         ),
       ),
+    );
+    final toggle = onToggle;
+    if (expanded == null || toggle == null) return row;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          if (!expanded) toggle();
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          if (expanded) toggle();
+        },
+      },
+      child: row,
     );
   }
 }

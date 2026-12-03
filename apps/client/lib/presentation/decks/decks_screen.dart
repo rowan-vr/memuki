@@ -221,7 +221,9 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
           Align(
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.textScalerOf(context).scale(640),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -480,7 +482,7 @@ class _DeckRow extends StatelessWidget {
         children: [
           SizedBox(width: depth * Spacing.lg),
           SizedBox.square(
-            dimension: 28,
+            dimension: MediaQuery.textScalerOf(context).scale(28),
             child: switch (collapsed) {
               null => null,
               final collapsed => Pressable(
@@ -601,7 +603,6 @@ class _DeckRow extends StatelessWidget {
   }
 }
 
-/// A count of cards to study, faint when there are none.
 /// Pulsing stand-ins for a deck's three counts while its queue loads.
 class _CountsLoading extends StatelessWidget {
   const _CountsLoading();
@@ -612,9 +613,9 @@ class _CountsLoading extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < 3; i++)
-          const SizedBox(
-            width: 40,
-            child: Align(
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(40),
+            child: const Align(
               alignment: AlignmentDirectional.centerEnd,
               child: SizedBox(width: 18, child: SkeletonBar(height: 12)),
             ),
@@ -624,6 +625,8 @@ class _CountsLoading extends StatelessWidget {
   );
 }
 
+/// A count of cards to study, faint when there are none. Its slot grows
+/// with the text size so counts keep apart.
 class _Count extends StatelessWidget {
   const _Count(this.count, this.color);
 
@@ -632,7 +635,7 @@ class _Count extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 40,
+    width: MediaQuery.textScalerOf(context).scale(40),
     child: Text(
       '$count',
       textAlign: TextAlign.end,

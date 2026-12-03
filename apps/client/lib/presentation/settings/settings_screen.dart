@@ -32,6 +32,7 @@ class SettingsScreen extends ConsumerWidget {
       ModeChoice.light => l10n.settingsModeLight,
       ModeChoice.dark => l10n.settingsModeDark,
       ModeChoice.sepia => l10n.settingsModeSepia,
+      ModeChoice.highContrast => l10n.settingsModeContrast,
     };
     final active = ref.watch(activeCollectionProvider(l10n)).value;
     final collection = ref
@@ -54,7 +55,9 @@ class SettingsScreen extends ConsumerWidget {
           Align(
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.textScalerOf(context).scale(640),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

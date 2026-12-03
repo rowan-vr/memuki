@@ -132,7 +132,14 @@ class _Segment<T> extends StatelessWidget {
               Icon(choice.icon, size: 16, color: fg),
               const SizedBox(width: Spacing.xs + 2),
             ],
-            Text(choice.label, style: context.type.label.copyWith(color: fg)),
+            Flexible(
+              child: Text(
+                choice.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.label.copyWith(color: fg),
+              ),
+            ),
           ],
         ),
       ),

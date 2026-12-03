@@ -82,53 +82,63 @@ class BasicBrowseView extends StatelessWidget {
     child: rows.isEmpty
         // No [empty] yet means the rows are still loading.
         ? empty ?? const _Skeleton()
-        : LayoutBuilder(
-            builder: (context, constraints) {
-              final cards = rows.first is BrowsedCard;
-              if (!cards && constraints.maxWidth < gridFrom) {
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: Spacing.lg),
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) => _item(context, i, grid: false),
-                );
-              }
-              // Rows of tiles built as they scroll in, each as tall as its
-              // fullest tile, so text wraps rather than being cut short.
-              // Columns follow the width, fewer beside the editor.
-              const gap = Spacing.md;
-              final room = constraints.maxWidth - 2 * Spacing.md;
-              final columns = ((room + gap) / (_tileWidth + gap)).floor().clamp(
-                1,
-                _maxColumns,
-              );
-              return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(
-                  Spacing.md,
-                  Spacing.md,
-                  Spacing.md,
-                  Spacing.lg,
-                ),
-                itemCount: (rows.length / columns).ceil(),
-                itemBuilder: (context, row) => Padding(
-                  padding: const EdgeInsets.only(bottom: gap),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var c = 0; c < columns; c++) ...[
-                          if (c > 0) const SizedBox(width: gap),
-                          Expanded(
-                            child: row * columns + c < rows.length
-                                ? _item(context, row * columns + c, grid: true)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ],
+        // One Tab stop for the rows, which the arrow keys and Enter move
+        // through, rather than one per row.
+        : Focus(
+            child: ExcludeFocus(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final cards = rows.first is BrowsedCard;
+                  if (!cards && constraints.maxWidth < gridFrom) {
+                    return ListView.builder(
+                      padding: const EdgeInsets.only(bottom: Spacing.lg),
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) =>
+                          _item(context, i, grid: false),
+                    );
+                  }
+                  // Rows of tiles built as they scroll in, each as tall as its
+                  // fullest tile, so text wraps rather than being cut short.
+                  // Columns follow the width, fewer beside the editor.
+                  const gap = Spacing.md;
+                  final room = constraints.maxWidth - 2 * Spacing.md;
+                  final columns = ((room + gap) / (_tileWidth + gap))
+                      .floor()
+                      .clamp(1, _maxColumns);
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(
+                      Spacing.md,
+                      Spacing.md,
+                      Spacing.md,
+                      Spacing.lg,
                     ),
-                  ),
-                ),
-              );
-            },
+                    itemCount: (rows.length / columns).ceil(),
+                    itemBuilder: (context, row) => Padding(
+                      padding: const EdgeInsets.only(bottom: gap),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var c = 0; c < columns; c++) ...[
+                              if (c > 0) const SizedBox(width: gap),
+                              Expanded(
+                                child: row * columns + c < rows.length
+                                    ? _item(
+                                        context,
+                                        row * columns + c,
+                                        grid: true,
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
   );
 

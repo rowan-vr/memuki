@@ -67,13 +67,14 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Row(
+      // A Wrap so a large text size moves the action below the title.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: context.type.heading),
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: context.type.heading),
           ),
           ?action,
         ],

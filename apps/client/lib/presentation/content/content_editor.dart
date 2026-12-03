@@ -7,6 +7,7 @@ import '../../domain/content/content_writer.dart';
 import '../../domain/content/marked_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../components/icons.dart';
+import '../components/pressable.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_type.dart';
 import '../theme/radii.dart';
@@ -586,14 +587,15 @@ class _SourceEditorState extends State<_SourceEditor> {
     final l10n = AppLocalizations.of(context);
     final source = _source;
     if (source == null) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(
+      return Pressable(
+        onPressed: () => setState(
           () => _source = TextEditingController(
             text: writeContent([widget.mark]),
           ),
         ),
-        child: ContentView([widget.mark], style: type.body),
+        semanticLabel: l10n.editorSource,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        builder: (context, _) => ContentView([widget.mark], style: type.body),
       );
     }
     return TextField(
