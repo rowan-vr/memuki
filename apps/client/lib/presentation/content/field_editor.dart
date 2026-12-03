@@ -129,13 +129,22 @@ class _FieldEditorState extends State<FieldEditor> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!widget.toolsOnFocus || _focused || picking) ...[
-                  _Toolbar(session: _session),
-                  if (_session.blocks.entries.any(
-                    (e) => _inToolbox(_session, e.key, e.value),
-                  )) ...[
-                    const SizedBox(height: Spacing.xs),
-                    _Toolbox(session: _session),
-                  ],
+                  // Left out of Tab order, which goes field to field.
+                  FocusTraversalGroup(
+                    descendantsAreTraversable: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Toolbar(session: _session),
+                        if (_session.blocks.entries.any(
+                          (e) => _inToolbox(_session, e.key, e.value),
+                        )) ...[
+                          const SizedBox(height: Spacing.xs),
+                          _Toolbox(session: _session),
+                        ],
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: Spacing.xs),
                 ],
                 Container(
@@ -468,8 +477,8 @@ class _ToolButton extends StatelessWidget {
               : colors.textMuted;
           return AnimatedContainer(
             duration: Motion.enabled(context) ? Motion.quick : Duration.zero,
-            width: 34,
-            height: 34,
+            width: MediaQuery.textScalerOf(context).scale(34),
+            height: MediaQuery.textScalerOf(context).scale(34),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active

@@ -95,6 +95,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModeSepia => 'Sepia';
 
   @override
+  String get settingsModeContrast => 'High contrast';
+
+  @override
+  String get settingsHighContrastShade => 'High contrast in light or dark';
+
+  @override
   String get settingsAccent => 'Accent colour';
 
   @override
@@ -138,6 +144,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get densityCompact => 'Compact';
+
+  @override
+  String get settingsContrast => 'Contrast';
+
+  @override
+  String get contrastStandard => 'Standard';
+
+  @override
+  String get contrastIncreased => 'Increased';
 
   @override
   String get settingsPreviewMeaning => 'cat';

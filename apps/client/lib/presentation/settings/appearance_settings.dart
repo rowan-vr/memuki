@@ -8,8 +8,9 @@ import '../theme/memuki_colors.dart';
 import '../theme/memuki_layout.dart';
 
 /// The colour mode the user chose. [system] follows the platform between
-/// light and dark; sepia is only ever chosen explicitly.
-enum ModeChoice { system, light, dark, sepia }
+/// light and dark; sepia and the high-contrast modes are only ever chosen
+/// explicitly.
+enum ModeChoice { system, light, dark, sepia, highContrast }
 
 /// The appearance the user chose for this device.
 @immutable
@@ -19,6 +20,8 @@ class AppearanceSettings {
     this.accent = MemukiAccent.blue,
     this.cardStyle = CardStyle.notecard,
     this.density = Density.comfortable,
+    this.contrast = false,
+    this.highContrast = Brightness.light,
   });
 
   /// Reads the settings from [prefs]. Missing or unknown values fall back to
@@ -35,6 +38,12 @@ class AppearanceSettings {
       accent: read(_accentKey, MemukiAccent.values, defaults.accent),
       cardStyle: read(_cardStyleKey, CardStyle.values, defaults.cardStyle),
       density: read(_densityKey, Density.values, defaults.density),
+      contrast: prefs.getString(_contrastKey) == 'true',
+      highContrast: read(
+        _highContrastKey,
+        Brightness.values,
+        defaults.highContrast,
+      ),
     );
   }
 
@@ -42,22 +51,35 @@ class AppearanceSettings {
   static const _accentKey = 'appearance.accent';
   static const _cardStyleKey = 'appearance.cardStyle';
   static const _densityKey = 'appearance.density';
+  static const _contrastKey = 'appearance.contrast';
+  static const _highContrastKey = 'appearance.highContrast';
 
   final ModeChoice mode;
   final MemukiAccent accent;
   final CardStyle cardStyle;
   final Density density;
 
+  /// Whether faint and muted text and borders are strengthened in every
+  /// mode.
+  final bool contrast;
+
+  /// Light or dark, for the high-contrast mode.
+  final Brightness highContrast;
+
   AppearanceSettings copyWith({
     ModeChoice? mode,
     MemukiAccent? accent,
     CardStyle? cardStyle,
     Density? density,
+    bool? contrast,
+    Brightness? highContrast,
   }) => AppearanceSettings(
     mode: mode ?? this.mode,
     accent: accent ?? this.accent,
     cardStyle: cardStyle ?? this.cardStyle,
     density: density ?? this.density,
+    contrast: contrast ?? this.contrast,
+    highContrast: highContrast ?? this.highContrast,
   );
 
   Future<void> write(DevicePreferences prefs) async {
@@ -65,31 +87,50 @@ class AppearanceSettings {
     await prefs.setString(_accentKey, accent.name);
     await prefs.setString(_cardStyleKey, cardStyle.name);
     await prefs.setString(_densityKey, density.name);
+    await prefs.setString(_contrastKey, '$contrast');
+    await prefs.setString(_highContrastKey, highContrast.name);
   }
 
-  /// The theme used while the platform is light: light, or sepia when
+  ColorMode get _lightMode => switch (mode) {
+    ModeChoice.sepia => ColorMode.sepia,
+    ModeChoice.highContrast => ColorMode.contrastLight,
+    _ => ColorMode.light,
+  };
+
+  ColorMode get _darkMode =>
+      mode == ModeChoice.highContrast ? ColorMode.contrastDark : ColorMode.dark;
+
+  /// The theme used while the platform is light: light, or the light mode
   /// chosen.
-  ThemeData get theme =>
-      _build(mode == ModeChoice.sepia ? ColorMode.sepia : ColorMode.light);
+  ThemeData get theme => _build(_lightMode);
 
   /// The theme used while the platform is dark.
-  ThemeData get darkTheme => _build(ColorMode.dark);
+  ThemeData get darkTheme => _build(_darkMode);
+
+  /// [theme] and [darkTheme] with increased contrast, for when the platform
+  /// asks for it.
+  ThemeData get highContrastTheme => _build(_lightMode, contrast: true);
+  ThemeData get highContrastDarkTheme => _build(_darkMode, contrast: true);
 
   /// Which of [theme] and [darkTheme] applies.
   ThemeMode get themeMode => switch (mode) {
     ModeChoice.system => ThemeMode.system,
     ModeChoice.light || ModeChoice.sepia => ThemeMode.light,
     ModeChoice.dark => ThemeMode.dark,
+    ModeChoice.highContrast =>
+      highContrast == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
   };
 
-  ThemeData _build(ColorMode colorMode) => AppTheme.build(
-    Appearance(
-      mode: colorMode,
-      accent: accent,
-      cardStyle: cardStyle,
-      density: density,
-    ),
-  );
+  ThemeData _build(ColorMode colorMode, {bool contrast = false}) =>
+      AppTheme.build(
+        Appearance(
+          mode: colorMode,
+          accent: accent,
+          cardStyle: cardStyle,
+          density: density,
+          contrast: contrast || this.contrast,
+        ),
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -97,10 +138,13 @@ class AppearanceSettings {
       other.mode == mode &&
       other.accent == accent &&
       other.cardStyle == cardStyle &&
-      other.density == density;
+      other.density == density &&
+      other.contrast == contrast &&
+      other.highContrast == highContrast;
 
   @override
-  int get hashCode => Object.hash(mode, accent, cardStyle, density);
+  int get hashCode =>
+      Object.hash(mode, accent, cardStyle, density, contrast, highContrast);
 }
 
 /// The appearance for this device, saved in its preferences.

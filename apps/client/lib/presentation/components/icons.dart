@@ -35,6 +35,7 @@ abstract final class MemukiIcons {
   static const lightTheme = LucideIcons.sun;
   static const darkTheme = LucideIcons.moon;
   static const sepiaTheme = LucideIcons.coffee;
+  static const contrastTheme = LucideIcons.contrast;
   static const appearance = LucideIcons.palette;
   static const warning = LucideIcons.triangleAlert;
   static const emphasis = LucideIcons.highlighter;

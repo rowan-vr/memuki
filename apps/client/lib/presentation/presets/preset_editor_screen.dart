@@ -939,11 +939,15 @@ class _AdvancedSwitch extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: () => onChanged(!value),
-          child: Text(
-            AppLocalizations.of(context).presetShowAdvancedToggle,
-            style: context.type.label.copyWith(color: context.colors.textMuted),
+        Flexible(
+          child: GestureDetector(
+            onTap: () => onChanged(!value),
+            child: Text(
+              AppLocalizations.of(context).presetShowAdvancedToggle,
+              style: context.type.label.copyWith(
+                color: context.colors.textMuted,
+              ),
+            ),
           ),
         ),
         Transform.scale(

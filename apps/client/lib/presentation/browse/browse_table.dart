@@ -462,13 +462,19 @@ class BrowseTable extends StatelessWidget {
         Expanded(
           child: rows.isEmpty
               ? empty ?? const SizedBox.shrink()
-              : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: Spacing.lg),
-                  // Rows are one line, so their height is measured once.
-                  prototypeItem: row(0),
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) =>
-                      row(i, key: i == cursor ? cursorKey : ValueKey(i)),
+              // One Tab stop for the rows, which the arrow keys and Enter
+              // move through, rather than one per row.
+              : Focus(
+                  child: ExcludeFocus(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(bottom: Spacing.lg),
+                      // Rows are one line, so their height is measured once.
+                      prototypeItem: row(0),
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) =>
+                          row(i, key: i == cursor ? cursorKey : ValueKey(i)),
+                    ),
+                  ),
                 ),
         ),
       ],
@@ -561,8 +567,8 @@ class BrowseColumnsMenu extends StatelessWidget {
         semanticLabel: l10n.browseColumns,
         borderRadius: BorderRadius.circular(Radii.sm),
         builder: (context, state) => Container(
-          width: 34,
-          height: 34,
+          width: MediaQuery.textScalerOf(context).scale(34),
+          height: MediaQuery.textScalerOf(context).scale(34),
           decoration: BoxDecoration(
             color: state.pressed
                 ? colors.border

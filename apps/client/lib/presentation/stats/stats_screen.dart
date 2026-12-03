@@ -105,7 +105,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           Align(
             alignment: AlignmentDirectional.topStart,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1280),
+              // Wider at a large text size, up to the whole window.
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.textScalerOf(context).scale(1280),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -181,7 +184,11 @@ class _TileGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final perRow = constraints.maxWidth >= _tilesInRow ? 4 : 2;
+      final perRow =
+          constraints.maxWidth >=
+              MediaQuery.textScalerOf(context).scale(_tilesInRow)
+          ? 4
+          : 2;
       final rows = [
         for (var i = 0; i < tiles.length; i += perRow)
           tiles.sublist(i, math.min(i + perRow, tiles.length)),
@@ -331,9 +338,12 @@ class _Body extends StatelessWidget {
         const SizedBox(height: Spacing.md),
         LayoutBuilder(
           builder: (context, constraints) =>
-              constraints.maxWidth >= _chartsSideBySide
+              // Stacked at a large text size, so each chart has the width.
+              constraints.maxWidth >=
+                  MediaQuery.textScalerOf(context).scale(_chartsSideBySide)
               ? SizedBox(
-                  height: 340,
+                  // Grows with the text size, which the legends and labels need.
+                  height: MediaQuery.textScalerOf(context).scale(340),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: Spacing.md,
@@ -347,7 +357,12 @@ class _Body extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: Spacing.md,
                   children: [
-                    SizedBox(height: 320, child: reviews),
+                    // Narrow: the header and legend wrap at a large text size, so the
+                    // whole box grows with it.
+                    SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(320),
+                      child: reviews,
+                    ),
                     cards,
                   ],
                 ),
@@ -657,7 +672,7 @@ class _CardDonutState extends State<_CardDonut> {
                     style: context.type.label.copyWith(color: colors.text),
                   ),
                   SizedBox(
-                    width: 56,
+                    width: MediaQuery.textScalerOf(context).scale(56),
                     child: Text(
                       share(n),
                       textAlign: TextAlign.end,
@@ -674,7 +689,8 @@ class _CardDonutState extends State<_CardDonut> {
     );
 
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth >= 400
+      builder: (context, constraints) =>
+          constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(400)
           ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -682,7 +698,9 @@ class _CardDonutState extends State<_CardDonut> {
                 const SizedBox(width: Spacing.lg),
                 Flexible(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 280),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.textScalerOf(context).scale(280),
+                    ),
                     child: legend,
                   ),
                 ),
@@ -880,7 +898,8 @@ class _Activity extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 36,
+                        reservedSize: MediaQuery.textScalerOf(context)
+                            .scale(36),
                         interval: step,
                         getTitlesWidget: (value, meta) => SideTitleWidget(
                           meta: meta,
@@ -891,7 +910,8 @@ class _Activity extends StatelessWidget {
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 28,
+                        reservedSize: MediaQuery.textScalerOf(context)
+                            .scale(28),
                         getTitlesWidget: (value, meta) {
                           final i = value.toInt();
                           // Every few bars counting back from the last, so
@@ -902,7 +922,12 @@ class _Activity extends StatelessWidget {
                           return SideTitleWidget(
                             meta: meta,
                             space: 6,
-                            child: Text(label(starts[i]), style: axis),
+                            child: Text(
+                              label(starts[i]),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: axis,
+                            ),
                           );
                         },
                       ),
@@ -1022,10 +1047,14 @@ class _Calendar extends StatelessWidget {
             colors.surfaceSunken,
           );
     final label = context.type.caption.copyWith(color: colors.textMuted);
+    // The label room grows with the text size.
+    final scaler = MediaQuery.textScalerOf(context);
+    final labelWidth = scaler.scale(_labelWidth);
+    final monthsHeight = scaler.scale(18);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final room = constraints.maxWidth - _labelWidth;
+        final room = constraints.maxWidth - labelWidth;
         // As many recent weeks as fit cells of at least 10 px, up to a year.
         final weeks = math.min(
           _maxWeeks,
@@ -1078,7 +1107,7 @@ class _Calendar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 18,
+              height: monthsHeight,
               width: weeks * (cell + _gap),
               child: Stack(
                 children: [
@@ -1127,7 +1156,7 @@ class _Calendar extends StatelessWidget {
         final weekdays = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 22),
+            SizedBox(height: monthsHeight + 4),
             for (var d = 0; d < 7; d++)
               SizedBox(
                 height: cell + _gap,
@@ -1136,6 +1165,10 @@ class _Calendar extends StatelessWidget {
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(
                           DateFormat.E(locale).format(dateOf(0, d)),
+                          // Taller than a row at a large text size; the
+                          // rows either side have no label.
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
                           style: label.copyWith(fontSize: 11),
                         ),
                       )
@@ -1150,7 +1183,7 @@ class _Calendar extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: _labelWidth, child: weekdays),
+                SizedBox(width: labelWidth, child: weekdays),
                 Expanded(child: grid),
               ],
             ),

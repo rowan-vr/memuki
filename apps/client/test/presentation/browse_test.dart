@@ -181,6 +181,57 @@ void main() {
     expect(find.byType(BrowseScreen), findsOneWidget);
   });
 
+  /// The hint of the text field that has focus, or null.
+  String? focusedHint() {
+    String? hint;
+    FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
+      if (e.widget case final TextField field) {
+        hint = field.decoration?.labelText ?? field.decoration?.hintText;
+        return false;
+      }
+      return true;
+    });
+    return hint;
+  }
+
+  browseTest('Tab goes pane by pane and reaches every field in the editor', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(inList('猫'));
+    await settle(tester);
+    final hints = <String>[];
+    for (var i = 0; i < 80; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      if (focusedHint() case final hint? when !hints.contains(hint)) {
+        hints.add(hint);
+      }
+    }
+    // The rows are one stop, so Tab gets past them to the editor, and the
+    // fields come in order however their toolbars move them.
+    expect(
+      hints.where((h) => h != 'Search'),
+      containsAllInOrder(['Front…', 'Back…', 'Add tags']),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  browseTest('arrow keys fold the focused sidebar item', (tester) async {
+    await pump(tester);
+    expect(find.text('godan'), findsOneWidget);
+    Focus.of(tester.element(find.text('verbs'))).requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await settle(tester);
+    expect(find.text('godan'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await settle(tester);
+    expect(find.text('godan'), findsOneWidget);
+  });
+
   browseTest('filters from the sidebar through the chips', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Grammar'));

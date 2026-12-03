@@ -118,8 +118,8 @@ class _BarItem extends StatelessWidget {
               AnimatedContainer(
                 duration: Motion.quick,
                 curve: Motion.settle,
-                width: 56,
-                height: 30,
+                width: MediaQuery.textScalerOf(context).scale(56),
+                height: MediaQuery.textScalerOf(context).scale(30),
                 decoration: BoxDecoration(
                   color: state.hovered && !selected
                       ? colors.surfaceSunken
@@ -180,7 +180,11 @@ class NavRail extends StatelessWidget {
       child: SafeArea(
         right: false,
         child: SizedBox(
-          width: extended ? 232 : 88,
+          // 232 and 88 at the normal text size: padding and icon stay, the
+          // room for labels grows with the text.
+          width: extended
+              ? 104 + MediaQuery.textScalerOf(context).scale(128)
+              : 40 + MediaQuery.textScalerOf(context).scale(48),
           child: ListView(
             padding: EdgeInsets.symmetric(
               horizontal: extended ? Spacing.md : Spacing.sm,

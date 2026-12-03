@@ -16,6 +16,9 @@ class MemukiApp extends ConsumerWidget {
       theme: appearance.theme,
       darkTheme: appearance.darkTheme,
       themeMode: appearance.themeMode,
+      // Used when the platform asks for high contrast.
+      highContrastTheme: appearance.highContrastTheme,
+      highContrastDarkTheme: appearance.highContrastDarkTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),

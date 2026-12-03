@@ -233,7 +233,9 @@ class _DialogFrame extends StatelessWidget {
         side: BorderSide(color: colors.border),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.textScalerOf(context).scale(420),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(Spacing.lg),
           child: Column(
@@ -247,17 +249,17 @@ class _DialogFrame extends StatelessWidget {
               const SizedBox(height: Spacing.sm),
               body,
               const SizedBox(height: Spacing.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: Spacing.sm,
+                runSpacing: Spacing.sm,
                 children: [
                   QuietButton(
                     label: cancel ?? l10n.commonCancel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
-                  if (confirm case final confirm?) ...[
-                    const SizedBox(width: Spacing.sm),
+                  if (confirm case final confirm?)
                     Button(label: confirm, onPressed: onConfirm),
-                  ],
                 ],
               ),
             ],

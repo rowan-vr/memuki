@@ -171,10 +171,14 @@ class _MenuState extends State<Menu> {
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (box != null && overlay != null) {
       final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-      _alignEnd = topLeft.dx + _maxWidth > overlay.size.width;
+      final scaler = MediaQuery.textScalerOf(context);
+      _alignEnd = topLeft.dx + scaler.scale(_maxWidth) > overlay.size.width;
       // shortcut: estimates the menu's height from its items; measure it if
       // menus with tall entries open on the wrong side.
-      final height = math.min(360.0, widget.items.length * 40.0 + 16);
+      final height = math.min(
+        scaler.scale(360),
+        widget.items.length * scaler.scale(40) + 16,
+      );
       final below = overlay.size.height - topLeft.dy - box.size.height;
       _above = below < height && topLeft.dy > below;
     }
@@ -239,7 +243,7 @@ class _MenuPanel extends StatelessWidget {
     required this.scope,
     required this.onClose,
     required this.maxWidth,
-    this.maxHeight = 360,
+    this.maxHeight,
   });
 
   final List<MenuItem> items;
@@ -249,7 +253,9 @@ class _MenuPanel extends StatelessWidget {
   final FocusScopeNode scope;
   final VoidCallback onClose;
   final double maxWidth;
-  final double maxHeight;
+
+  /// 360 at the normal text size when not given.
+  final double? maxHeight;
 
   @override
   Widget build(BuildContext context) => TapRegion(
@@ -260,10 +266,11 @@ class _MenuPanel extends StatelessWidget {
         node: scope,
         autofocus: true,
         child: ConstrainedBox(
+          // Wider and taller at a large text size, so labels stay on a line.
           constraints: BoxConstraints(
-            minWidth: 160,
-            maxWidth: maxWidth,
-            maxHeight: maxHeight,
+            minWidth: MediaQuery.textScalerOf(context).scale(160),
+            maxWidth: MediaQuery.textScalerOf(context).scale(maxWidth),
+            maxHeight: maxHeight ?? MediaQuery.textScalerOf(context).scale(360),
           ),
           child: Panel(
             padding: const EdgeInsets.all(Spacing.xs),

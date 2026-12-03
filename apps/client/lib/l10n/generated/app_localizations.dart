@@ -238,6 +238,18 @@ abstract class AppLocalizations {
   /// **'Sepia'**
   String get settingsModeSepia;
 
+  /// Colour mode with black and white, strong borders, and strong colours; light or dark.
+  ///
+  /// In en, this message translates to:
+  /// **'High contrast'**
+  String get settingsModeContrast;
+
+  /// Accessibility label for the light/dark choice shown under the mode when high contrast is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'High contrast in light or dark'**
+  String get settingsHighContrastShade;
+
   /// Label for the accent colour setting.
   ///
   /// In en, this message translates to:
@@ -327,6 +339,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Compact'**
   String get densityCompact;
+
+  /// Label for the setting that strengthens faint text and borders in every colour mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Contrast'**
+  String get settingsContrast;
+
+  /// Contrast option: the colour mode as designed.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get contrastStandard;
+
+  /// Contrast option: faint and muted text and borders made easier to read.
+  ///
+  /// In en, this message translates to:
+  /// **'Increased'**
+  String get contrastIncreased;
 
   /// Meaning of 猫 (ねこ) on the sample card in the appearance preview.
   ///

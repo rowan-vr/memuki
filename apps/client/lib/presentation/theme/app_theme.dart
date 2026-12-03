@@ -21,6 +21,7 @@ class Appearance {
     this.accent = MemukiAccent.blue,
     this.cardStyle = CardStyle.notecard,
     this.density = Density.comfortable,
+    this.contrast = false,
   });
 
   final ColorMode mode;
@@ -28,16 +29,21 @@ class Appearance {
   final CardStyle cardStyle;
   final Density density;
 
+  /// Whether faint and muted text and borders are strengthened.
+  final bool contrast;
+
   Appearance copyWith({
     ColorMode? mode,
     MemukiAccent? accent,
     CardStyle? cardStyle,
     Density? density,
+    bool? contrast,
   }) => Appearance(
     mode: mode ?? this.mode,
     accent: accent ?? this.accent,
     cardStyle: cardStyle ?? this.cardStyle,
     density: density ?? this.density,
+    contrast: contrast ?? this.contrast,
   );
 }
 
@@ -47,7 +53,11 @@ abstract final class AppTheme {
   static ThemeData dark() => build(const Appearance(mode: ColorMode.dark));
 
   static ThemeData build(Appearance appearance) {
-    final colors = MemukiColors.of(appearance.mode, appearance.accent);
+    final colors = MemukiColors.of(
+      appearance.mode,
+      appearance.accent,
+      contrast: appearance.contrast,
+    );
     final layout = MemukiLayout(
       cardStyle: appearance.cardStyle,
       density: appearance.density,
@@ -84,6 +94,8 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: colors.background,
       splashFactory: NoSplash.splashFactory,
       dividerColor: colors.border,
+      // Icons grow with the text size, as the labels beside them do.
+      iconTheme: const IconThemeData(applyTextScaling: true),
       extensions: [colors, type, layout],
     );
     return base.copyWith(
