@@ -1253,7 +1253,7 @@ The personal application remains fully functional without a school subscription.
 
 ## Performance budgets
 
-Numeric targets are not fixed yet. Phase 4 establishes a reference collection and a measurement harness; budgets are set from those baselines and enforced from then on.
+Numeric targets are not fixed yet. Phase 4 establishes a reference collection and a measurement harness; budgets are set from those baselines and enforced from then on. How to generate the collection and run the measurements, and the baselines, are in [PERFORMANCE.md](PERFORMANCE.md).
 
 Reference collection: a heavy tier (30,000 notes, about 1,000,000 review events) that budgets are set against, and a five-times stress tier that is measured without budgets. Installed dictionaries are added in Phase 15. See the [Phase 4 decisions](#decisions-4) for the full composition.
 

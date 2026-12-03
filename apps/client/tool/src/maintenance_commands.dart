@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:args/command_runner.dart';
 import 'package:drift/drift.dart';
 import 'package:memuki/dev/collection_generator.dart';
+import 'package:memuki/dev/reference_collection.dart';
 import 'package:memuki/domain/ids.dart';
 import 'package:memuki/scheduler/scheduler_registry.dart';
 import 'package:memuki/scheduler/steps_sm2/steps_sm2_scheduler.dart';
@@ -26,7 +27,14 @@ List<Command<void>> maintenanceCommands() => [
       ..addOption('decks', defaultsTo: '5')
       ..addOption('tags', defaultsTo: '6')
       ..addOption('reviews', defaultsTo: '4', help: 'Most reviews per card.')
-      ..addOption('media', defaultsTo: '3'),
+      ..addOption('media', defaultsTo: '3')
+      ..addOption(
+        'tier',
+        allowed: ['heavy', 'stress'],
+        help:
+            'Write the performance reference collection instead (see '
+            'docs/PERFORMANCE.md); ignores the size options.',
+      ),
   ),
   ActionCommand(
     'rebuild',
@@ -74,6 +82,25 @@ Future<void> _generate(ActionCommand c, Session s) async {
   int count(String name) => int.parse(c.option(name)!);
   final seed =
       int.tryParse(c.option('seed') ?? '') ?? Random().nextInt(1 << 31);
+  if (c.option('tier') case final tier?) {
+    final watch = Stopwatch()..start();
+    final r = await writeReferenceCollection(
+      s.repos,
+      s.media,
+      tier: ReferenceTier.values.byName(tier),
+      today: DateTime.now(),
+      seed: seed,
+      onProgress: (done, total) => stderr.write('\r$done / $total notes'),
+    );
+    stderr.writeln();
+    s.out.writeln(
+      'Generated the $tier reference collection (${short(r.id)}) from seed '
+      '$seed in ${watch.elapsed.inSeconds} s: ${r.notes} notes '
+      '(${r.deletedNotes} deleted), ${r.cards} cards, ${r.reviews} reviews, '
+      '${r.dueToday} review cards due today, ${r.media} media files.',
+    );
+    return;
+  }
   final collection = GeneratedCollection.generate(
     seed: seed,
     notes: count('notes'),
