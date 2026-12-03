@@ -45,17 +45,21 @@ jobs:
         with:
           persist-credentials: false
 
-      # The allow list comes from the ORT policy so the two never drift apart.
-      - name: Read allowed licences from the policy
-        id: policy
-        run: |
-          echo "licenses=$(yq '[.categorizations[] | select(.categories[] == "allow") | .id] | join(",")' \
-            compliance/ort/license-classifications.yml)" >> "$GITHUB_OUTPUT"
-
+      # Licences are checked by the next step: the action rejects the lower-case
+      # ids GitHub's dependency graph gives pub packages.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        id: review
         with:
           fail-on-severity: high
-          allow-licenses: ${{ steps.policy.outputs.licenses }}
+          license-check: false
+
+      - name: Check licences against the policy
+        env:
+          CHANGES: ${{ steps.review.outputs.dependency-changes }}
+        run: |
+          compliance/dependency-review/test.sh
+          printf '%s' "${CHANGES:-[]}" > "$RUNNER_TEMP/changes.json"
+          compliance/dependency-review/check-licences.sh "$RUNNER_TEMP/changes.json"
 
   trivy:
     name: Trivy

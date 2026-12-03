@@ -16,7 +16,7 @@ This document describes the licence policy, the checks that enforce it, and how 
 
 Pull request checks take seconds to minutes. The first ORT scan takes over an hour, so it runs on a schedule and only on pull requests that change a `pubspec.lock` or the policy (`.ort.yml`, `REUSE.toml`, `compliance/`, or its workflow). Scan results are cached by package version, so later runs scan only new or changed dependencies.
 
-Dependency review learns licences from GitHub's dependency graph, which often has no licence for pub packages. It does not fail on an unknown licence; ORT is the authoritative check.
+Dependency review learns licences from GitHub's dependency graph, which gives pub licences in lower case (`mit`) or not at all. `dependency-review-action` rejects lower-case ids as invalid SPDX, so it checks vulnerabilities only, and [`compliance/dependency-review/check-licences.sh`](../compliance/dependency-review/check-licences.sh) checks licences: it matches each added dependency's licence to the policy's ids ignoring case, and fails on any outside the `allow` category. A missing or unknown licence only warns; ORT is the authoritative check.
 
 ## Licence policy
 
@@ -32,7 +32,7 @@ A licence that is in none of the three categories fails the check (`UNCLASSIFIED
 
 Only files that reach a build count. The scan ignores package folders that are never compiled or bundled (`test/`, `example/`, `tool/`, `benchmark/`, `doc/`, `bin/`, `extension/`, and READMEs and changelogs); see `ignorePatterns` in [`compliance/ort/config.yml`](../compliance/ort/config.yml). Memuki's own files are checked by REUSE, not scanned.
 
-The dependency review allow list is read from the same file, so the two checks cannot drift apart.
+The dependency review licence check reads its allow list from the same file, so the two checks cannot drift apart.
 
 ### Distribution channels
 
