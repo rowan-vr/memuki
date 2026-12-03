@@ -712,13 +712,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final decks = ref.watch(decksProvider(collection)).value ?? const [];
     final types = ref.watch(noteTypesProvider(collection)).value ?? const [];
     final tags = ref.watch(tagsProvider(collection)).value ?? const [];
-    final deckTree = _tree(
+    final deckTree = treeOrder(
       decks,
       (d) => d.id,
       (d) => d.parentId,
       (d) => d.name,
     );
-    final tagTree = _tree(tags, (t) => t.id, (t) => t.parentId, (t) => t.name);
+    final tagTree = treeOrder(
+      tags,
+      (t) => t.id,
+      (t) => t.parentId,
+      (t) => t.name,
+    );
     _collection = collection;
     _deckTree = deckTree;
     _tagTree = tagTree;
@@ -1446,7 +1451,7 @@ class _TitleBar extends StatelessWidget {
 
 /// [items] in tree order, each after its parent and siblings by name, with
 /// their depth. Items whose parent is missing are roots.
-List<(T, int)> _tree<T, I>(
+List<(T, int)> treeOrder<T, I>(
   List<T> items,
   I Function(T) id,
   I? Function(T) parent,

@@ -19,6 +19,7 @@ import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
+import 'review_history_dialog.dart';
 
 /// What a selection of browser rows acts on, loaded once per selection:
 /// its notes, every card it covers with its state, and the notes' tags.
@@ -251,6 +252,13 @@ class SelectionActions {
           description: l10n.browseUnburnHint,
           icon: MemukiIcons.unburn,
           run: () => _burn(burned, false),
+        ),
+      if (target.cardRows && cards.length == 1)
+        SelectionAction(
+          group: SelectionActionGroup.study,
+          label: l10n.browseReviewHistory,
+          icon: MemukiIcons.history,
+          run: () => showReviewHistory(context, ref, cards.single.card.id),
         ),
       if (cards.isNotEmpty && (decks.length > 1 || inDecks.length > 1))
         SelectionAction(

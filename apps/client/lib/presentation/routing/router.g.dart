@@ -82,6 +82,15 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
     StatefulShellBranchData.$branch(
       routes: [
         GoRouteData.$route(
+          path: '/stats',
+          hasOverriddenOnExit: false,
+          factory: $StatsRoute._fromState,
+        ),
+      ],
+    ),
+    StatefulShellBranchData.$branch(
+      routes: [
+        GoRouteData.$route(
           path: '/settings',
           hasOverriddenOnExit: false,
           factory: $SettingsRoute._fromState,
@@ -377,6 +386,32 @@ mixin $AdvancedBrowseNoteRoute on GoRouteData {
       if (_self.template != null) 'template': _self.template,
       if (_self.cloze != 0) 'cloze': _self.cloze.toString(),
     },
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $StatsRoute on GoRouteData {
+  static StatsRoute _fromState(GoRouterState state) =>
+      StatsRoute(deck: state.uri.queryParameters['deck']);
+
+  StatsRoute get _self => this as StatsRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/stats',
+    queryParams: {if (_self.deck != null) 'deck': _self.deck},
   );
 
   @override

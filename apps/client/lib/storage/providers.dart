@@ -10,6 +10,7 @@ import 'repositories/note_repository.dart';
 import 'repositories/note_type_repository.dart';
 import 'repositories/preset_repository.dart';
 import 'repositories/review_repository.dart';
+import 'repositories/stats_repository.dart';
 import 'repositories/study_card_repository.dart';
 import 'repositories/tag_repository.dart';
 
@@ -62,6 +63,10 @@ final browseRepositoryProvider = Provider(
 
 final reviewRepositoryProvider = Provider(
   (ref) => ReviewRepository(ref.watch(databaseProvider)),
+);
+
+final statsRepositoryProvider = Provider(
+  (ref) => StatsRepository(ref.watch(databaseProvider)),
 );
 
 final mediaRepositoryProvider = Provider(

@@ -510,6 +510,11 @@ class _DeckRow extends StatelessWidget {
                 onPressed: onBrowse,
               ),
               MenuItem(
+                label: l10n.decksStats,
+                icon: MemukiIcons.stats,
+                onPressed: () => StatsRoute(deck: deck.id.value).go(context),
+              ),
+              MenuItem(
                 label: l10n.decksStudyOptions,
                 icon: MemukiIcons.settings,
                 onPressed: () =>
