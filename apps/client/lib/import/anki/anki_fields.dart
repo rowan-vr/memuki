@@ -183,7 +183,7 @@ class _Converter {
           content: _tidy(_children(e)),
         ),
       ],
-      'br' => [ContentNode.text('\n')],
+      'br' => const [ContentNode.text('\n')],
       'img' => _media(
         'image',
         e.attributes['src'] ?? '',
@@ -200,9 +200,9 @@ class _Converter {
         args: [e.attributes['lang']!],
       ),
       _ when _lineBreaking.contains(tag) => [
-        ContentNode.text('\n'),
+        const ContentNode.text('\n'),
         ..._children(e),
-        ContentNode.text('\n'),
+        const ContentNode.text('\n'),
       ],
       _ => _children(e),
     };
@@ -302,7 +302,11 @@ class _Converter {
       }
       nodes.addAll(_node(child));
     }
-    return [ContentNode.text('\n'), ...nodes, ContentNode.text('\n')];
+    return [
+      const ContentNode.text('\n'),
+      ...nodes,
+      const ContentNode.text('\n'),
+    ];
   }
 
   /// A part of Yomitan structured content, by its `data-sc-content`, or
