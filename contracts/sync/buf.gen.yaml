@@ -1,0 +1,9 @@
+# Run through generate.sh, which runs buf from services/sync-server; paths are
+# relative to that directory.
+version: v2
+plugins:
+  - local: [go, tool, protoc-gen-go]
+    out: .
+    opt: module=github.com/rowan-vr/memuki/services/sync-server
+  - local: [dart, pub, global, run, protoc_plugin]
+    out: ../../apps/client/lib/sync/proto

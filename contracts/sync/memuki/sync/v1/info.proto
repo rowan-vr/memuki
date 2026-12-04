@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package memuki.sync.v1;
+
+option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/syncpb";
+
+// What a server tells clients before they sync, served at GET /v1/info.
+message ServerInfo {
+  // Protocol versions the server accepts, oldest first.
+  repeated uint32 protocol_versions = 1;
+}
