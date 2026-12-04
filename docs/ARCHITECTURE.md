@@ -305,9 +305,25 @@ A template is content in the same format, whose marks place fields:
 - Clients periodically upload compacted collection snapshots so new devices can bootstrap without replaying full history.
 - Media is transferred separately and resumably.
 - Dictionary content is not synced; package references and preferences are.
-- Because the server does not need to read content, end-to-end encryption and self-hosting are possible.
+- Because the server does not need to read content, collections are end-to-end encrypted and the server can be self-hosted.
 - Institutional features (Milestone H) are built as separate tools that act as clients, writing into shared collections. The server stays content-agnostic.
-- Server: PostgreSQL. Implementation language (Go or Dart) is open.
+- Server: Go with PostgreSQL. Messages in `contracts/sync` are defined in Protobuf, so the Go server and the Dart client are generated from one schema; each protocol version keeps golden messages for compatibility tests.
+
+### Accounts and encryption
+
+- **Accounts:** an account is a random user ID with one or more sign-in methods: passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC. Each method is switched on per server. The server stores only what sign-in needs: the issuer and subject ID for OAuth and OIDC, the credential ID and public key for a passkey. Email addresses and names sent by providers are not stored, so an account can exist without an email.
+- **Linking:** a signed-in user adds or removes sign-in methods; at least one remains. A method already linked to another account cannot be linked; merging accounts is left for later, since it means moving encrypted collections between them.
+- **Devices:** each device signs in once and holds its own refresh token, which can be revoked on its own. Device names are encrypted by the client. Security notices, such as a device being added, are shown in the app on the other devices.
+- **Encryption:** every collection is end-to-end encrypted by default with a collection key. Collection keys are wrapped by the account's data key, which never reaches the server unwrapped.
+- **Key slots:** the server stores the data key wrapped once per slot, and a new device unlocks through any of them:
+  - a passkey, through its WebAuthn PRF secret;
+  - Google Drive's app data folder or OneDrive's app folder, after signing in with that provider;
+  - another signed-in device, which approves the new one by QR code or a short code and passes the key over;
+  - a recovery key of 24 words, made for every account when it is created. Its words are derived into a wrapping key with Argon2id, and only the wrapped key is uploaded. The device keeps the words in the OS keychain, shows them again after the system unlock, and can replace them.
+- Sign in with Apple and generic OIDC have no slot of their own. The app shows a warning when an account has only one way to unlock, and the recovery key is offered only then. On Apple devices, a passkey synced by iCloud Keychain unlocks every device of the account.
+- **Passkeys on Linux:** Flutter has no system passkey API on Linux, so the app opens a WebAuthn page served by the sync server in the system browser and receives the result through a loopback redirect, as with OAuth.
+- **Management:** Settings in the app manage sign-in methods, devices, key slots, the recovery key, and account deletion. A small web page served by the sync server (server-rendered, with script only for WebAuthn) manages sign-in methods and devices and deletes the account; it holds no keys, so it shows devices by date rather than name and points to the app for export.
+- **Deletion** is immediate: the account, sign-in methods, change batches, snapshots, media, and wrapped keys are removed from the server. Devices keep their local data and stop syncing. Leftover slots in Google Drive or OneDrive open nothing once the encrypted data is gone; the app removes them when it next signs in to that provider. Server backups keep the encrypted data until they expire.
 
 ## Localization
 
@@ -412,11 +428,14 @@ memuki/
 | D51 | The browser has a Basic view (default; notes by content, cards by progress) and an Advanced view (notes or cards, all filters and columns), sharing one implementation | Decided | 4 |
 | D52 | Sounds play through audioplayers and videos through video_player, using each platform's own player; Linux and Windows play video through media_kit (libmpv), so no player library is bundled on mobile or web | Decided | 4 |
 | D53 | Decks are the unit of sharing: published through a published collection, held by subscribers as a personal copy placed anywhere and updated by matching identifiers when the subscriber accepts an update | Decided | 13 |
+| D54 | Sync server written in Go | Decided | 6 |
+| D55 | Collections are end-to-end encrypted by default; the data key is wrapped per key slot (passkey PRF, Google Drive or OneDrive app folder, device approval, recovery key) | Decided | 6 |
+| D56 | Sync protocol messages in `contracts/sync` are defined in Protobuf | Decided | 6 |
+| D57 | Sign-in with passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC, several per account; the server stores no email or name | Decided | 6 |
+| D58 | Account deletion is immediate, from the app or the account web page | Decided | 6 |
 
 ## Open questions
 
-- **Sync server language.** Go or Dart. The server holds no domain logic, so little code would be shared with the client.
-- **End-to-end encryption.** Enabled by D10; whether it is default, optional, or deferred is undecided.
 - **Plugin licensing.** Whether plugins built against the Milestone G SDK must be AGPL-3.0, or whether the SDK carries a licence exception or permissive licence.
 - **FSRS.** Roadmap placement, implementation (e.g. `dart-fsrs` or a custom port), and where parameter optimization runs, including on web.
 - **Known-word layer.** Tracking knowledge per word (dictionary entry or lexeme) on top of notes and cards, by linking notes to dictionary entries through their source attribution and deriving word status from card states. It would support duplicate detection and showing known words while mining (Phase 16). Notes and cards remain the unit of content and scheduling.
