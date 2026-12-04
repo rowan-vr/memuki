@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../domain/preset.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
+import '../../storage/repositories/watch_tables.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
@@ -24,19 +24,17 @@ final presetsProvider = StreamProvider.autoDispose
     .family<({List<Preset> all, PresetId defaultId}), CollectionId>((
       ref,
       collection,
-    ) async* {
+    ) {
       final db = ref.watch(databaseProvider);
       final repo = ref.watch(presetRepositoryProvider);
-      Future<({List<Preset> all, PresetId defaultId})> read() async => (
-        all: await repo.presets(collection),
-        defaultId: (await repo.defaultPreset(collection)).id,
+      return watchTables(
+        db,
+        [db.presets, db.presetVersions],
+        () async => (
+          all: await repo.presets(collection),
+          defaultId: (await repo.defaultPreset(collection)).id,
+        ),
       );
-      yield await read();
-      await for (final _ in db.tableUpdates(
-        TableUpdateQuery.onAllTables([db.presets, db.presetVersions]),
-      )) {
-        yield await read();
-      }
     });
 
 /// Asks for a name and makes a preset with [settings], returning it.

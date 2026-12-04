@@ -52,6 +52,30 @@ Dictionary lookup is measured from Phase 15, and mobile memory and battery from 
 
 ## Baselines
 
+### 2026-12-04 — heavy tier, study screen
+
+Same machine, seed 1 generated on the day: 40,452 cards, 1,142,381 review events, 469 review cards due today. Both columns ran on fresh copies of that database; `main` is cd84b7d.
+
+| Metric | `main` | This change |
+|---|---|---|
+| Cold start to Home | 2,624 ms | 2,771 ms |
+| Card to card | median 99 ms, p95 117 ms, max 1,882 ms | median 49 ms, p95 66 ms, max 67 ms |
+| Browse search `あ` (2,779 notes) | 156 ms | 171 ms |
+| Browse search `かき` (36 notes) | 38 ms | 33 ms |
+| Browse search `meaning 12` (987 notes) | 84 ms | 48 ms |
+| Browse search `example` (8,970 notes) | 393 ms | 383 ms |
+| Browse search `zzz` (no notes) | 14 ms | 15 ms |
+| Stats open | 1,916 ms | 1,937 ms |
+| Memory | 428 MB peak, 429 MB at the end | 434 MB peak, 428 MB at the end |
+
+What changed:
+
+- The review screen renders the card likely to come next, with its grade previews, while the current one is studied, and keeps the deck, note types, and presets for the session. Burned cards are read again only after something other than an answer.
+- The slow first answer was Decks, which stays mounted under the study screen: its first database change after being covered reloaded every deck's counts (about 1.8 s) before the stream paused, and the next card waited behind it. Watched reads (`watchTables`, which deck counts now use) load nothing while paused, load once on resuming, and fold changes during a load into one more load.
+- Deck counts on Decks and Home pulse while they are read again, e.g. on returning from a session.
+
+Cold start and Browse differences are within what repeated runs of the same build vary by.
+
 ### 2026-12-03 — heavy tier, after #260
 
 Same machine and collection as the baseline below, with the queue and Home fixes of #260. The database now runs on a background isolate, as it does in the app; the baseline below ran it on the UI thread.

@@ -7,6 +7,7 @@ import 'package:memuki/domain/review.dart';
 import 'package:memuki/domain/study_card.dart';
 import 'package:memuki/l10n/generated/app_localizations_en.dart';
 import 'package:memuki/presentation/components/icons.dart';
+import 'package:memuki/presentation/components/indicators.dart';
 import 'package:memuki/presentation/content/media.dart';
 import 'package:memuki/presentation/decks/decks_screen.dart';
 import 'package:memuki/presentation/shell/app_shell.dart';
@@ -234,6 +235,41 @@ void main() {
     await tester.tap(find.text('Back to decks'));
     await settle(tester);
     expect(find.byType(DecksScreen), findsOneWidget);
+  });
+
+  reviewTest('a pulsing card stands in while the first card loads, and '
+      'each next card is ready in turn', (tester) async {
+    await seed(tester, ['猫', '犬', '鳥']);
+    await tester.pumpApp(
+      size: const Size(1280, 1000),
+      database: db,
+      preferences: MemoryDevicePreferences(),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Decks'));
+    await settle(tester);
+    await tester.tap(find.text('Vocab'));
+    // One frame in: the screen is up, its first card still being read.
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(ReviewScreen),
+        matching: find.byType(Skeleton),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('猫'), findsNothing);
+
+    await settle(tester);
+    for (final front in ['猫', '犬', '鳥']) {
+      expect(find.text(front), findsOneWidget);
+      await tester.tap(find.text('Show answer'));
+      await settle(tester);
+      await tester.tap(find.text('Easy'));
+      await settle(tester);
+    }
+    expect(await reviews(tester), 3);
+    expect(find.text('Done for now'), findsOneWidget);
   });
 
   reviewTest('keys reveal, grade, and undo', (tester) async {

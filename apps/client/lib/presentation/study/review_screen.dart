@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../domain/card_generation.dart';
+import '../../domain/collection.dart';
 import '../../domain/content/card_renderer.dart';
 import '../../domain/content/content_node.dart';
 import '../../domain/content/content_parser.dart';
 import '../../domain/ids.dart';
+import '../../domain/note_type.dart';
+import '../../domain/preset.dart';
 import '../../domain/review.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../scheduler/study_day.dart';
@@ -21,6 +24,7 @@ import '../../storage/providers.dart';
 import '../components/buttons.dart';
 import '../components/empty_state.dart';
 import '../components/icons.dart';
+import '../components/indicators.dart';
 import '../components/menu.dart';
 import '../components/notice.dart';
 import '../components/screen.dart';
@@ -125,6 +129,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   /// read again after anything else.
   QueueSource? _source;
 
+  /// The studied deck, its cards' note types, and their decks' presets,
+  /// read again after anything but an answer.
+  Deck? _deck;
+  final _noteTypes = <NoteTypeId, Future<NoteType?>>{};
+  final _presets = <DeckId, Future<Preset>>{};
+
+  /// The card likely to come next, rendered while the current one is
+  /// studied, and when.
+  ({StudyCardId id, DateTime at, Future<_Shown?> shown})? _ahead;
+
+  /// How long [_ahead] stays usable: its grade previews are as of [at].
+  static const _aheadFor = Duration(minutes: 1);
+
   /// The deck's burned cards not yet graded this session.
   List<StudyCardId> _burned = const [];
   _Shown? _shown;
@@ -197,8 +214,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   Future<void> _show({StudyCardId? card, bool reload = true}) async {
     _wake?.cancel();
-    if (reload) _source = null;
-    final deck = await ref
+    final ahead = _ahead;
+    _ahead = null;
+    if (reload) {
+      _source = null;
+      _deck = null;
+      _noteTypes.clear();
+      _presets.clear();
+    }
+    final deck = _deck ??= await ref
         .read(collectionRepositoryProvider)
         .deck(widget.deckId);
     final service = ref.read(studyQueueServiceProvider);
@@ -215,12 +239,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       );
     }
     final graded = _graded.toSet();
+    // An answer can only take a burned card out of those not yet graded.
     final burned = [
-      for (final id in await service.burned(widget.deckId))
+      for (final id in reload ? await service.burned(widget.deckId) : _burned)
         if (!graded.contains(id)) id,
     ];
     final id = card ?? (widget.burned ? burned.firstOrNull : queue!.next);
-    final shown = id == null ? null : await _render(id);
+    final shown = id == null
+        ? null
+        : ahead != null &&
+              ahead.id == id &&
+              DateTime.now().difference(ahead.at) < _aheadFor
+        ? await ahead.shown
+        : await _render(id);
     if (!mounted) return;
     _typed.clear();
     setState(() {
@@ -247,6 +278,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (shown == null && due != null) {
       _wake = Timer(due.difference(DateTime.now().toUtc()), _load);
     }
+    if (shown != null) _renderAhead(shown.id);
+  }
+
+  /// Renders the card that would come next if [current] left the queue,
+  /// so it is ready once [current] is answered. Answering can still pick
+  /// another card, which is then rendered as usual.
+  void _renderAhead(StudyCardId current) {
+    final id = widget.burned
+        ? _burned.where((id) => id != current).firstOrNull
+        : _source
+              ?.queueOf(
+                widget.deckId,
+                now: DateTime.now().toUtc(),
+                skip: {current},
+                sessionStart: _sessionStart,
+              )
+              .next;
+    if (id == null) return;
+    // A failure here shows only if the card is then awaited.
+    _ahead = (id: id, at: DateTime.now(), shown: _render(id)..ignore());
   }
 
   /// Whether [card] has a box to type the answer in on its front.
@@ -264,16 +315,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (card == null) return null;
     final note = await ref.read(noteRepositoryProvider).note(card.noteId);
     if (note == null) return null;
-    final type = await ref
-        .read(noteTypeRepositoryProvider)
-        .noteType(note.noteTypeId);
+    final type = await _noteTypes.putIfAbsent(
+      note.noteTypeId,
+      () => ref.read(noteTypeRepositoryProvider).noteType(note.noteTypeId),
+    );
     final template = type?.templates
         .where((t) => t.id == card.templateId)
         .firstOrNull;
     if (type == null || template == null) return null;
-    final preset = await ref
-        .read(presetRepositoryProvider)
-        .effectivePreset(card.deckId);
+    final preset = await _presets.putIfAbsent(
+      card.deckId,
+      () => ref.read(presetRepositoryProvider).effectivePreset(card.deckId),
+    );
     return (
       id: id,
       collection: note.collectionId,
@@ -473,7 +526,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   },
                 )
               : !_loaded
-              ? const SizedBox.expand()
+              ? const _Loading()
               : shown == null
               ? _Done(
                   nextDue: queue?.nextDue,
@@ -545,6 +598,41 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
 /// The card, what is left today, and the button to reveal it or the grade
 /// buttons.
+/// Stands in for the counts and the card while the first card loads.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Skeleton(
+    child: Padding(
+      padding: const EdgeInsets.all(Spacing.lg),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.textScalerOf(context).scale(640),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: Spacing.md,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    const SizedBox(width: 18, child: SkeletonBar(height: 12)),
+                ],
+              ),
+              const SizedBox(height: Spacing.md),
+              const SkeletonBar(height: 240),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _Studying extends StatelessWidget {
   const _Studying({
     required this.queue,

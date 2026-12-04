@@ -167,7 +167,10 @@ Future<bool> _untilLoaded(
   while (watch.elapsed < timeout) {
     await tester.pump(const Duration(milliseconds: 1));
     final loading =
-        find.byType(Skeleton).evaluate().isNotEmpty ||
+        find
+            .byWidgetPredicate((w) => w is Skeleton && w.pulsing)
+            .evaluate()
+            .isNotEmpty ||
         find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
     if (until != null) {
       if (until() && !loading) return finder.evaluate().isNotEmpty;

@@ -108,6 +108,7 @@ class _Today extends ConsumerWidget {
     final colors = context.colors;
     final decks = ref.watch(decksProvider(collection)).value;
     final queues = ref.watch(deckQueuesProvider(collection)).value;
+    final updating = ref.watch(deckQueuesUpdatingProvider(collection));
     final reviewed = ref.watch(reviewedTodayProvider(collection)).value;
     // A deck's queue counts the decks below it, so only the top ones add up.
     final top = [
@@ -177,33 +178,40 @@ class _Today extends ConsumerWidget {
                       ],
                     ),
                   )
-                : Row(
-                    children: [
-                      for (final (label, count, color) in counts)
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                label,
-                                style: context.type.label.copyWith(
-                                  color: colors.textMuted,
+                : Skeleton(
+                    // Not the loading skeleton, so the switcher fades between.
+                    key: const ValueKey('counts'),
+                    pulsing: updating,
+                    child: Row(
+                      children: [
+                        for (final (label, count, color) in counts)
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  style: context.type.label.copyWith(
+                                    color: colors.textMuted,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: Spacing.xs),
-                              Text(
-                                '$count',
-                                style: context.type.title.copyWith(
-                                  color: count == 0 ? colors.textFaint : color,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                const SizedBox(height: Spacing.xs),
+                                Text(
+                                  '$count',
+                                  style: context.type.title.copyWith(
+                                    color: count == 0
+                                        ? colors.textFaint
+                                        : color,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
           ),
           const SizedBox(height: Spacing.sm),
