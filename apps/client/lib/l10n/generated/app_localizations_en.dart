@@ -320,6 +320,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get templateLineMenu => 'Line options';
 
   @override
+  String get contentSeeAlso => 'See also';
+
+  @override
+  String get contentAntonym => 'Antonym';
+
+  @override
   String get contentForms => 'Forms';
 
   @override
@@ -2277,4 +2283,307 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsUnderMinute => '< 1 min';
+
+  @override
+  String get importAnki => 'Import from Anki';
+
+  @override
+  String get importAnkiDetail => 'An .apkg or .colpkg, with its progress';
+
+  @override
+  String get importStepFile => 'File';
+
+  @override
+  String get importStepDecks => 'Decks';
+
+  @override
+  String get importStepNoteTypes => 'Note types';
+
+  @override
+  String get importStepFields => 'Fields';
+
+  @override
+  String get importStepSummary => 'Summary';
+
+  @override
+  String importStep(int step, int count, String title) {
+    return 'Step $step of $count · $title';
+  }
+
+  @override
+  String get importFileHint =>
+      'In Anki, use File › Export and pick “Anki Collection Package”, or “Anki Deck Package” with scheduling information and media included.';
+
+  @override
+  String get importChooseFile => 'Choose file…';
+
+  @override
+  String importReading(String name) {
+    return 'Reading $name…';
+  }
+
+  @override
+  String importReadFailed(String error) {
+    return 'Could not read this file: $error';
+  }
+
+  @override
+  String get importNext => 'Next';
+
+  @override
+  String get importPrevious => 'Back';
+
+  @override
+  String get importStart => 'Import';
+
+  @override
+  String get importInto => 'Import into';
+
+  @override
+  String get importNewCollection => 'New collection';
+
+  @override
+  String get importCollectionName => 'Name of the new collection';
+
+  @override
+  String importCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importInclude => 'Import';
+
+  @override
+  String get importStepMapping => 'Mapping';
+
+  @override
+  String get importIntroMapping =>
+      'Choose where each note type\'s notes go: a new type, or one you already have.';
+
+  @override
+  String importFieldCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fields',
+      one: '1 field',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importMapHint =>
+      'Tap a field, then the one it goes to. Tap it again to leave it out.';
+
+  @override
+  String importMapAllMatch(int fields, int cards) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fields,
+      locale: localeName,
+      other: 'All $fields fields',
+      one: 'The field',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      cards,
+      locale: localeName,
+      other: '$cards cards',
+      one: '1 card',
+    );
+    return '$_temp0 and $_temp1 match';
+  }
+
+  @override
+  String get importMapEdit => 'Edit';
+
+  @override
+  String get importMapKeepNew => 'New type';
+
+  @override
+  String importMapLinked(String field, String target) {
+    return '$field, goes to $target';
+  }
+
+  @override
+  String importMapUnlinked(String field) {
+    return '$field, not imported';
+  }
+
+  @override
+  String get importMapTarget => 'Note type';
+
+  @override
+  String importMapBuiltIn(String name) {
+    return '$name (built-in)';
+  }
+
+  @override
+  String get importMapFields => 'Fields';
+
+  @override
+  String get importMapCards => 'Cards';
+
+  @override
+  String get importFront => 'Front';
+
+  @override
+  String get importBack => 'Back';
+
+  @override
+  String get importLabelCollection => 'Collection';
+
+  @override
+  String get importLabelDecks => 'Decks';
+
+  @override
+  String get importLabelNoteTypes => 'Note types';
+
+  @override
+  String get importLabelNewNotes => 'New notes';
+
+  @override
+  String get importLabelNewCards => 'New cards';
+
+  @override
+  String get importLabelNewReviews => 'New reviews';
+
+  @override
+  String get importLabelUpdatedNotes => 'Updated notes';
+
+  @override
+  String get importLabelUnchangedNotes => 'Unchanged notes';
+
+  @override
+  String importAlreadyHere(int count, String collection) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes are',
+      one: '1 note is',
+    );
+    return '$_temp0 already in $collection. They\'re updated where they changed in Anki; nothing is duplicated.';
+  }
+
+  @override
+  String importPhaseMediaCheck(String done, String total) {
+    return 'Checking media files: $done of $total';
+  }
+
+  @override
+  String importPhaseNotesCheck(String done, String total) {
+    return 'Checking notes, cards and history: $done of $total notes';
+  }
+
+  @override
+  String get importLabelNotes => 'Notes';
+
+  @override
+  String get importLabelCards => 'Cards';
+
+  @override
+  String get importLabelReviews => 'Reviews';
+
+  @override
+  String get importLabelMedia => 'Media files';
+
+  @override
+  String get importLabelMissingMedia => 'Missing media files';
+
+  @override
+  String importRunning(int percent) {
+    return 'Importing… $percent%';
+  }
+
+  @override
+  String get importDone => 'Import finished';
+
+  @override
+  String importFailed(String error) {
+    return 'The import failed: $error';
+  }
+
+  @override
+  String get importClose => 'Done';
+
+  @override
+  String get importReadingDetail => 'Reading decks, notes and review history';
+
+  @override
+  String get importStarting => 'Getting ready…';
+
+  @override
+  String importPhaseMedia(String done, String total) {
+    return 'Adding media files: $done of $total';
+  }
+
+  @override
+  String importPhaseNotes(String done, String total) {
+    return 'Adding notes, cards and history: $done of $total notes';
+  }
+
+  @override
+  String get importPhaseTags => 'Tagging notes…';
+
+  @override
+  String importKeepOpen(int percent) {
+    return '$percent% · Keep this page open until the import finishes';
+  }
+
+  @override
+  String get importOpenDecks => 'Open decks';
+
+  @override
+  String get importIntroFile =>
+      'Choose the Anki export to bring in. Nothing is changed until the last step.';
+
+  @override
+  String get importIntroDecks =>
+      'These decks are created, with the cards shown. Choose the collection they go into.';
+
+  @override
+  String get importIntroNoteTypes =>
+      'Tick the note types to import. Skipped ones bring none of their notes or cards.';
+
+  @override
+  String get importIntroFields =>
+      'Pick the fields each card shows on its front and back. They start as your Anki templates show them.';
+
+  @override
+  String get importIntroSummary =>
+      'Check what will be imported, then start. Your Anki progress comes along.';
+
+  @override
+  String get importIntroDone =>
+      'Your Anki collection is in Memuki, with its progress.';
+
+  @override
+  String importFileSize(double size) {
+    final intl.NumberFormat sizeNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 1,
+        );
+    final String sizeString = sizeNumberFormat.format(size);
+
+    return '$sizeString MB';
+  }
+
+  @override
+  String get importChooseOther => 'Choose another file';
 }

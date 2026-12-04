@@ -69,6 +69,20 @@ extension type const PresetVersionId._(String value) implements Object {
 extension type const ReviewEventId._(String value) implements Object {
   ReviewEventId.generate() : this._(_generate());
   ReviewEventId.parse(String value) : this._(_parse(value));
+
+  /// An imported review's ID, derived from its card and the ID [source] it
+  /// had where it came from, such as an Anki review log ID, so importing it
+  /// again finds it. A UUIDv8 built like [StudyCardId.derive]'s.
+  factory ReviewEventId.derive(StudyCardId card, int source) {
+    final digest = sha256.convert([
+      ...Uuid.parse(card.value),
+      for (var shift = 56; shift >= 0; shift -= 8) (source >> shift) & 0xff,
+    ]);
+    final bytes = Uint8List.fromList(digest.bytes.sublist(0, 16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x80; // version 8
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
+    return ReviewEventId._(Uuid.unparse(bytes));
+  }
 }
 
 /// A card is identified by its note, card template, and cloze number. Its ID

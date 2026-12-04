@@ -6,6 +6,7 @@ import '../../domain/review_history.dart';
 import '../converters.dart';
 import '../database.dart';
 import '../sync/change_recorder.dart';
+import '../sync/hlc.dart';
 import 'repository_exceptions.dart';
 import 'visibility.dart';
 
@@ -75,6 +76,25 @@ class ReviewRepository {
     return histories;
   }
 
+  /// The IDs of [cards]' events, and when each card's latest event
+  /// happened.
+  Future<({Set<ReviewEventId> ids, Map<StudyCardId, DateTime> latest})>
+  eventsOf(Iterable<StudyCardId> cards) async {
+    final ids = <ReviewEventId>{};
+    final latest = <StudyCardId, DateTime>{};
+    final rows = await (_db.select(
+      _db.reviewEvents,
+    )..where((e) => e.studyCardId.isInValues(cards))).get();
+    for (final row in rows) {
+      ids.add(row.id);
+      if (latest[row.studyCardId] case final at? when !row.at.isAfter(at)) {
+        continue;
+      }
+      latest[row.studyCardId] = row.at;
+    }
+    return (ids: ids, latest: latest);
+  }
+
   /// Appends an event. An undo event must undo an event of the same card:
   /// either its latest action in effect, or, as a redo, its latest undo that
   /// can be redone (see [ReviewHistory]).
@@ -106,29 +126,59 @@ class ReviewRepository {
         );
       }
     }
-    await _db
-        .into(_db.reviewEvents)
-        .insert(
-          ReviewEventsCompanion.insert(
-            id: event.id,
-            studyCardId: event.studyCardId,
-            kind: event.kind,
-            at: event.at,
-            utcOffset: event.utcOffset,
-            stateBefore: event.stateBefore,
-            grade: Value(event.grade),
-            responseTime: Value(event.responseTime),
-            dueBefore: Value(event.dueBefore),
-            dueAfter: Value(event.dueAfter),
-            undoneEventId: Value(event.undoneEventId),
-            schedulerId: event.schedulerId,
-            schedulerVersion: event.schedulerVersion,
-            presetVersionId: event.presetVersionId,
-            hlc: hlc,
-          ),
-        );
+    await _db.into(_db.reviewEvents).insert(_companion(event, hlc));
+  });
+
+  /// Appends events as [append] does, as one change. Undo events need the
+  /// history before them, so they take [append]. Throws if any card does
+  /// not exist, appending none.
+  Future<void> appendAll(List<ReviewEvent> events) => _changes.write((
+    hlc,
+  ) async {
+    if (events.any((e) => e.undoneEventId != null)) {
+      throw ArgumentError.value(events, 'events', 'holds an undo event');
+    }
+    final ids = {for (final e in events) e.studyCardId};
+    final found =
+        await (_db.select(_db.studyCards)
+              ..where((c) => c.id.isInValues(ids) & _db.isVisibleCard(c.id)))
+            .map((c) => c.id)
+            .get();
+    if (ids.difference(found.toSet()).firstOrNull case final missing?) {
+      throw EntityNotFoundException('Card $missing does not exist');
+    }
+    await _db.batch(
+      (b) => b.insertAll(_db.reviewEvents, [
+        for (final e in events) _companion(e, hlc),
+      ]),
+    );
   });
 }
+
+ReviewEventsCompanion _companion(ReviewEvent event, Hlc hlc) =>
+    ReviewEventsCompanion.insert(
+      id: event.id,
+      studyCardId: event.studyCardId,
+      kind: event.kind,
+      at: event.at,
+      utcOffset: event.utcOffset,
+      stateBefore: event.stateBefore,
+      grade: Value(event.grade),
+      responseTime: Value(event.responseTime),
+      dueBefore: Value(event.dueBefore),
+      dueAfter: Value(event.dueAfter),
+      undoneEventId: Value(event.undoneEventId),
+      stateAfter: Value(event.rescheduledTo?.state),
+      intervalAfter: Value(event.rescheduledTo?.interval),
+      easeAfter: Value(event.rescheduledTo?.ease),
+      stepAfter: Value(event.rescheduledTo?.step),
+      lapsesAfter: Value(event.rescheduledTo?.lapses),
+      reviewCountAfter: Value(event.rescheduledTo?.reviewCount),
+      schedulerId: event.schedulerId,
+      schedulerVersion: event.schedulerVersion,
+      presetVersionId: event.presetVersionId,
+      hlc: hlc,
+    );
 
 ReviewEvent _event(ReviewEventRow row) => ReviewEvent(
   id: row.id,
@@ -142,6 +192,17 @@ ReviewEvent _event(ReviewEventRow row) => ReviewEvent(
   dueBefore: row.dueBefore,
   dueAfter: row.dueAfter,
   undoneEventId: row.undoneEventId,
+  rescheduledTo: switch (row.stateAfter) {
+    final state? => RescheduledState(
+      state: state,
+      interval: row.intervalAfter ?? Duration.zero,
+      ease: row.easeAfter,
+      step: row.stepAfter ?? 0,
+      lapses: row.lapsesAfter ?? 0,
+      reviewCount: row.reviewCountAfter ?? 0,
+    ),
+    null => null,
+  },
   schedulerId: row.schedulerId,
   schedulerVersion: row.schedulerVersion,
   presetVersionId: row.presetVersionId,

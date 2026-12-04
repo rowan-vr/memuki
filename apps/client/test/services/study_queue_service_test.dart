@@ -5,6 +5,7 @@ import 'package:memuki/domain/note_type.dart';
 import 'package:memuki/domain/preset.dart';
 import 'package:memuki/domain/review.dart';
 import 'package:memuki/domain/study_card.dart';
+import 'package:memuki/scheduler/scheduler.dart';
 import 'package:memuki/scheduler/scheduler_registry.dart';
 import 'package:memuki/scheduler/steps_sm2/steps_sm2_scheduler.dart';
 import 'package:memuki/scheduler/study_queue.dart';
@@ -27,7 +28,10 @@ void main() {
     repos = Repositories(openTestDatabase());
     japanese = await repos.seedCollection();
     now = DateTime.utc(2026, 10, 29, 12);
-    final schedulers = SchedulerRegistry([const StepsSm2Scheduler()]);
+    final schedulers = SchedulerRegistry([
+      const StepsSm2Scheduler(),
+      const _Unfinished(),
+    ]);
     reviews = ReviewService(
       db: repos.db,
       collections: repos.collections,
@@ -192,11 +196,12 @@ void main() {
       ReviewEvent(
         id: ReviewEventId.generate(),
         studyCardId: cards.first.id,
-        kind: ReviewEventKind.reschedule,
+        kind: ReviewEventKind.review,
         at: now,
         utcOffset: offset,
         stateBefore: StudyCardState.newCard,
-        schedulerId: 'memuki.steps-sm2',
+        grade: Grade.good,
+        schedulerId: const _Unfinished().id,
         schedulerVersion: 1,
         presetVersionId: japanese.preset.version.id,
       ),
@@ -378,4 +383,26 @@ void main() {
       throwsA(isA<EntityNotFoundException>()),
     );
   });
+}
+
+/// A scheduler whose reviews cannot be replayed, for histories that fail.
+class _Unfinished implements Scheduler {
+  const _Unfinished();
+
+  @override
+  String get id => 'test.unfinished';
+
+  @override
+  int get version => 1;
+
+  @override
+  SchedulerConfig decodeConfig(Map<String, Object?> json) =>
+      const StepsSm2Scheduler().decodeConfig(json);
+
+  @override
+  ReviewOutcome review(
+    SchedulingState state,
+    Grade grade,
+    ReviewContext context,
+  ) => throw UnimplementedError('not replayable');
 }

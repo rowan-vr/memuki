@@ -5,6 +5,7 @@ import 'package:memuki/dev/collection_generator.dart';
 import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/preset.dart';
 import 'package:memuki/domain/review.dart';
+import 'package:memuki/scheduler/scheduler.dart';
 import 'package:memuki/scheduler/scheduler_registry.dart';
 import 'package:memuki/scheduler/steps_sm2/steps_sm2_scheduler.dart';
 import 'package:memuki/services/rebuild_service.dart';
@@ -23,7 +24,10 @@ void main() {
   late RebuildService rebuild;
   // 21:00 on 29 October in UTC+9.
   var now = DateTime.utc(2026, 10, 29, 12);
-  final schedulers = SchedulerRegistry([const StepsSm2Scheduler()]);
+  final schedulers = SchedulerRegistry([
+    const StepsSm2Scheduler(),
+    const _Unfinished(),
+  ]);
 
   setUp(() async {
     repos = Repositories(openTestDatabase());
@@ -185,7 +189,13 @@ void main() {
     final (_, broken) = await japanese.addNote('猫');
     final (_, fine) = await japanese.addNote('犬');
     final live = await study(fine.id, [Grade.good]);
-    await repos.reviews.append(event(broken.id, ReviewEventKind.reschedule));
+    await repos.reviews.append(
+      event(
+        broken.id,
+        ReviewEventKind.review,
+        schedulerId: const _Unfinished().id,
+      ),
+    );
     final before = await repos.cards.schedulingState(broken.id);
     await corrupt(fine.id);
 
@@ -283,6 +293,7 @@ void main() {
       ReviewEventKind kind, {
       PresetVersionId? presetVersionId,
       ReviewEventId? undoes,
+      RescheduledState? to,
     }) => ReviewEvent(
       id: ReviewEventId.generate(),
       studyCardId: cardId,
@@ -292,6 +303,7 @@ void main() {
       stateBefore: StudyCardState.newCard,
       grade: kind == ReviewEventKind.review ? Grade.easy : null,
       undoneEventId: undoes,
+      rescheduledTo: to,
       schedulerId: 'memuki.steps-sm2',
       schedulerVersion: 1,
       presetVersionId: presetVersionId ?? version.id,
@@ -318,10 +330,17 @@ void main() {
       });
     });
 
-    test('events that cannot be applied leave the state unchanged', () {
-      final reschedule = replayed(ReviewEventKind.reschedule);
+    test('a reschedule sets the state it holds', () {
+      final reschedule = replayed(
+        ReviewEventKind.reschedule,
+        to: RescheduledState(
+          state: StudyCardState.review,
+          interval: const Duration(days: 9),
+          ease: 2.5,
+        ),
+      );
       final review = replayed(ReviewEventKind.review);
-      expect(run([reschedule, review])[review.id], StudyCardState.newCard);
+      expect(run([reschedule, review])[review.id], StudyCardState.review);
     });
 
     test('an undo restores the state before the undone event', () {
@@ -335,4 +354,26 @@ void main() {
       });
     });
   });
+}
+
+/// A scheduler whose reviews cannot be replayed, for histories that fail.
+class _Unfinished implements Scheduler {
+  const _Unfinished();
+
+  @override
+  String get id => 'test.unfinished';
+
+  @override
+  int get version => 1;
+
+  @override
+  SchedulerConfig decodeConfig(Map<String, Object?> json) =>
+      const StepsSm2Scheduler().decodeConfig(json);
+
+  @override
+  ReviewOutcome review(
+    SchedulingState state,
+    Grade grade,
+    ReviewContext context,
+  ) => throw UnimplementedError('not replayable');
 }

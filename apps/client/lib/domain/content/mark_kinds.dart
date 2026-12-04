@@ -203,6 +203,17 @@ class MarkKinds {
       named: [MarkArgument('hint', 'Shown in place of the hidden text.')],
     ),
     const MarkKind(
+      'senses',
+      description:
+          'Senses that share tags, such as a part of speech: the tags once, '
+          'then the senses, numbered on from those before.',
+      example:
+          '{senses | {tag pos v1 | 1-dan} {sense | {list | {item | to '
+          'receive}}}{sense | {list | {item | to take}}}}',
+      scopes: {MarkScope.field},
+      plainText: MarkKind.line,
+    ),
+    const MarkKind(
       'sense',
       description:
           'One meaning of a word: its tags, glosses, and examples. Several '
@@ -254,6 +265,29 @@ class MarkKinds {
       example: '{translation | The view is nice.}',
       scopes: const {MarkScope.field},
       plainText: (_, content) => '\n$content',
+    ),
+    const MarkKind(
+      'note',
+      description:
+          'A labelled remark, such as a note on a sense or where a word '
+          'comes from.',
+      example: '{note label=Origin | German: "Arbeit"}',
+      scopes: {MarkScope.field},
+      named: [MarkArgument('label', 'What the remark is, such as Note.')],
+      plainText: MarkKind.line,
+    ),
+    const MarkKind(
+      'xref',
+      description:
+          'A reference to another word, such as one to see as well or an '
+          'antonym, with its gloss.',
+      example: '{xref kind=antonym gloss=bright | {ruby あか | 明}るい}',
+      scopes: {MarkScope.field},
+      named: [
+        MarkArgument('kind', 'see (the default) or antonym.'),
+        MarkArgument('gloss', 'What the word means.'),
+      ],
+      plainText: MarkKind.line,
     ),
     const MarkKind(
       'forms',

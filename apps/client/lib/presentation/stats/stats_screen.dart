@@ -35,14 +35,15 @@ import '../theme/spacing.dart';
 final statsProvider = StreamProvider.autoDispose
     .family<Stats, (CollectionId, DeckId?)>((ref, key) async* {
       final (collectionId, deckId) = key;
+      // Watch everything before the first await: the Ref may be disposed after.
+      final repository = ref.watch(collectionRepositoryProvider);
+      final stats = ref.watch(statsRepositoryProvider);
       final collection = (await ref.watch(collectionsProvider.future))
           .firstWhere((c) => c.id == collectionId);
       final decks = deckId == null
           ? null
-          : await ref.watch(collectionRepositoryProvider).deckSubtree(deckId);
-      yield* ref
-          .watch(statsRepositoryProvider)
-          .watch(collection, deckIds: decks);
+          : await repository.deckSubtree(deckId);
+      yield* stats.watch(collection, deckIds: decks);
     });
 
 /// How far back the activity chart and retention look.

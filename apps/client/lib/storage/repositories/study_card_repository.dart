@@ -192,68 +192,111 @@ class StudyCardRepository {
   /// that was deleted or hidden before revives it in [StudyCard.deckId],
   /// with the given suspended and buried status, keeping its review history
   /// and scheduling state.
-  Future<void> createCard(StudyCard card) => _changes.write((hlc) async {
-    final note =
-        await (_db.select(_db.notes)..where(
-              (n) =>
-                  n.id.equalsValue(card.noteId) &
-                  n.deleted.equals(false) &
-                  _db.isVisibleNoteType(n.noteTypeId),
-            ))
-            .getSingleOrNull();
-    if (note == null) {
-      throw EntityNotFoundException('Note ${card.noteId} does not exist');
-    }
-    final template =
-        await (_db.select(_db.studyCardTemplates)..where(
-              (t) =>
-                  t.id.equalsValue(card.templateId) &
-                  _db.isVisibleTemplate(t.id),
-            ))
-            .getSingleOrNull();
-    if (template == null) {
-      throw EntityNotFoundException(
-        'Card template ${card.templateId} does not exist',
-      );
-    }
-    if (template.noteTypeId != note.noteTypeId) {
-      throw NoteTypeMismatchException(
-        'Card template ${card.templateId} is not a template of note '
-        '${card.noteId}\'s note type',
-      );
-    }
-    await _requireDeck(card.deckId, note.collectionId);
-    if (await _cardRow(card.id) != null) {
-      throw DuplicateEntityException('Card ${card.id} already exists');
-    }
-    await _db
-        .into(_db.studyCards)
-        .insertOnConflictUpdate(
-          StudyCardsCompanion.insert(
-            id: card.id,
-            collectionId: note.collectionId,
-            noteId: card.noteId,
-            templateId: card.templateId,
-            deckId: card.deckId,
-            cloze: Value(card.cloze),
-            suspended: Value(card.suspended),
-            buriedUntil: Value(card.buriedUntil),
-            hlc: hlc,
-            deleted: const Value(false),
-          ),
-        );
-    await _db
-        .into(_db.schedulingStates)
-        .insert(
-          _stateCompanion(
-            SchedulingState(
-              studyCardId: card.id,
-              state: StudyCardState.newCard,
-            ),
-          ),
-          mode: InsertMode.insertOrIgnore,
-        );
-  });
+  Future<void> createCard(StudyCard card) => createCards([card]);
+
+  /// Creates cards as [createCard] does, as one change. Throws if any of
+  /// them is invalid, creating none.
+  Future<void> createCards(List<StudyCard> cards) =>
+      _changes.write((hlc) async {
+        final noteIds = {for (final c in cards) c.noteId};
+        final notes = {
+          for (final n
+              in await (_db.select(_db.notes)..where(
+                    (n) =>
+                        n.id.isInValues(noteIds) &
+                        n.deleted.equals(false) &
+                        _db.isVisibleNoteType(n.noteTypeId),
+                  ))
+                  .get())
+            n.id: n,
+        };
+        final templates = {
+          for (final t
+              in await (_db.select(_db.studyCardTemplates)..where(
+                    (t) =>
+                        t.id.isInValues({for (final c in cards) c.templateId}) &
+                        _db.isVisibleTemplate(t.id),
+                  ))
+                  .get())
+            t.id: t,
+        };
+        final decks = {
+          for (final d
+              in await (_db.select(_db.decks)..where(
+                    (d) =>
+                        d.id.isInValues({for (final c in cards) c.deckId}) &
+                        _db.isVisibleDeck(d.id),
+                  ))
+                  .get())
+            d.id: d,
+        };
+        final taken = {
+          for (final c
+              in await (_db.select(_db.studyCards)..where(
+                    (c) =>
+                        c.id.isInValues({for (final c in cards) c.id}) &
+                        _db.isVisibleCard(c.id),
+                  ))
+                  .get())
+            c.id,
+        };
+        for (final card in cards) {
+          final note = notes[card.noteId];
+          if (note == null) {
+            throw EntityNotFoundException('Note ${card.noteId} does not exist');
+          }
+          final template = templates[card.templateId];
+          if (template == null) {
+            throw EntityNotFoundException(
+              'Card template ${card.templateId} does not exist',
+            );
+          }
+          if (template.noteTypeId != note.noteTypeId) {
+            throw NoteTypeMismatchException(
+              'Card template ${card.templateId} is not a template of note '
+              '${card.noteId}\'s note type',
+            );
+          }
+          final deck = decks[card.deckId];
+          if (deck == null) {
+            throw EntityNotFoundException('Deck ${card.deckId} does not exist');
+          }
+          if (deck.collectionId != note.collectionId) {
+            throw CrossCollectionException(
+              'Deck ${card.deckId} is in another collection',
+            );
+          }
+          if (!taken.add(card.id)) {
+            throw DuplicateEntityException('Card ${card.id} already exists');
+          }
+        }
+        await _db.batch((b) {
+          b.insertAllOnConflictUpdate(_db.studyCards, [
+            for (final card in cards)
+              StudyCardsCompanion.insert(
+                id: card.id,
+                collectionId: notes[card.noteId]!.collectionId,
+                noteId: card.noteId,
+                templateId: card.templateId,
+                deckId: card.deckId,
+                cloze: Value(card.cloze),
+                suspended: Value(card.suspended),
+                buriedUntil: Value(card.buriedUntil),
+                hlc: hlc,
+                deleted: const Value(false),
+              ),
+          ]);
+          b.insertAll(_db.schedulingStates, [
+            for (final card in cards)
+              _stateCompanion(
+                SchedulingState(
+                  studyCardId: card.id,
+                  state: StudyCardState.newCard,
+                ),
+              ),
+          ], mode: InsertMode.insertOrIgnore);
+        });
+      });
 
   /// Moves a card to another deck of the same collection.
   Future<void> moveCard(StudyCardId id, DeckId deckId) =>
@@ -321,13 +364,27 @@ class StudyCardRepository {
   /// Replaces a card's scheduling state. The state is a local cache of the
   /// review history and is not synced.
   Future<void> saveSchedulingState(SchedulingState state) =>
+      saveSchedulingStates([state]);
+
+  /// Replaces cards' scheduling states as [saveSchedulingState] does.
+  /// Throws if any of the cards does not exist, saving none.
+  Future<void> saveSchedulingStates(List<SchedulingState> states) =>
       _db.transaction(() async {
-        if (await _cardRow(state.studyCardId) == null) {
-          throw _notFound(state.studyCardId);
+        final ids = {for (final s in states) s.studyCardId};
+        final found =
+            await (_db.select(
+                  _db.studyCards,
+                )..where((c) => c.id.isInValues(ids) & _db.isVisibleCard(c.id)))
+                .map((c) => c.id)
+                .get();
+        if (ids.difference(found.toSet()).firstOrNull case final missing?) {
+          throw _notFound(missing);
         }
-        await _db
-            .into(_db.schedulingStates)
-            .insertOnConflictUpdate(_stateCompanion(state));
+        await _db.batch(
+          (b) => b.insertAllOnConflictUpdate(_db.schedulingStates, [
+            for (final state in states) _stateCompanion(state),
+          ]),
+        );
       });
 
   Future<StudyCardRow?> _cardRow(StudyCardId id) =>

@@ -779,6 +779,41 @@ List<Widget> _indicators(BuildContext context) {
       ),
     ),
     const _Specimen(
+      name: 'Spinner',
+      note:
+          'Work of unknown length, such as reading a file. A still icon '
+          'when animations are off.',
+      child: Row(
+        children: [
+          Spinner(),
+          SizedBox(width: Spacing.lg),
+          Spinner(size: 32),
+        ],
+      ),
+    ),
+    const _Specimen(
+      name: 'WorkingPanel',
+      note:
+          'What is being worked on, with a ProgressLine once the share done '
+          'is known.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WorkingPanel(
+            title: 'Reading collection.colpkg…',
+            detail: 'Reading decks, notes and review history',
+          ),
+          SizedBox(height: Spacing.md),
+          WorkingPanel(
+            title: 'Adding notes: 800 of 4,239',
+            detail: '37% · Keep this page open',
+            value: 0.37,
+            valueLabel: '37%',
+          ),
+        ],
+      ),
+    ),
+    const _Specimen(
       name: 'Skeleton',
       note:
           'Pulses in place of content while it loads, built of '

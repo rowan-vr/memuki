@@ -186,6 +186,48 @@ void main() {
       expect(find.text('21'), findsOneWidget);
     });
 
+    testWidgets('groups share tags on a starred line, numbered on', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        ContentView(
+          parseContent(
+            '{senses | {tag pos v1 | 1-dan}{sense | receive}{sense | take}}'
+            '{senses | {tag pos vt | transitive}{sense | catch}}',
+          ).nodes,
+        ),
+      );
+      expect(find.text('✱'), findsNWidgets(2));
+      for (final n in ['1', '2', '3']) {
+        expect(find.text(n), findsOneWidget);
+      }
+      // Senses sit indented under their group's tags.
+      expect(
+        tester.getRect(find.text('receive')).left,
+        greaterThan(tester.getRect(find.text('✱').first).left),
+      );
+    });
+
+    testWidgets('notes show their label; references their kind and gloss', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        ContentView(
+          parseContent(
+            '{note label=Origin | German}'
+            '{xref gloss=bright | 明るい}{xref kind=antonym | 暗い}',
+          ).nodes,
+        ),
+      );
+      expect(find.text('Origin'), findsOneWidget);
+      expect(find.text('German'), findsOneWidget);
+      expect(find.text('See also'), findsOneWidget);
+      expect(find.text('Antonym'), findsOneWidget);
+      expect(find.text('bright'), findsOneWidget);
+    });
+
     testWidgets('lay out lists as bulleted lines, in order', (tester) async {
       await _pump(tester, ContentView(parseContent(entry).nodes));
       expect(find.text('•'), findsNWidgets(3));

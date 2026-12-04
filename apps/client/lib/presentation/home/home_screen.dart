@@ -28,9 +28,11 @@ import '../theme/spacing.dart';
 /// How many reviews a collection has had today.
 final reviewedTodayProvider = StreamProvider.autoDispose
     .family<int, CollectionId>((ref, collectionId) async* {
+      // Watch everything before the first await: the Ref may be disposed after.
+      final stats = ref.watch(statsRepositoryProvider);
       final collection = (await ref.watch(collectionsProvider.future))
           .firstWhere((c) => c.id == collectionId);
-      yield* ref.watch(statsRepositoryProvider).watchReviewedToday(collection);
+      yield* stats.watchReviewedToday(collection);
     });
 
 /// A collection's latest study sessions, newest first.

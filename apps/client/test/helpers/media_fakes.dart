@@ -198,10 +198,15 @@ class FakeFilePicker extends FilePickerPlatform {
 
 /// A picked file named [name], holding [bytes].
 final class FakeFile extends PlatformFile {
-  FakeFile(this.name, List<int> bytes) : bytes = Uint8List.fromList(bytes);
+  FakeFile(this.name, List<int> bytes, {this.path})
+    : bytes = Uint8List.fromList(bytes);
 
   @override
   final String name;
+
+  /// Where the file is on disk, for code that opens it by path.
+  @override
+  final String? path;
   final Uint8List bytes;
 
   @override

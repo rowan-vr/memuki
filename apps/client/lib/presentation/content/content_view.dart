@@ -34,6 +34,7 @@ class MarkBlock {
     required this.style,
     required this.index,
     required this.count,
+    required this.siblings,
     required this.layout,
   });
 
@@ -47,12 +48,18 @@ class MarkBlock {
   final int index;
   final int count;
 
-  /// Lays out [nodes] as blocks, [spacing] apart.
+  /// The content the mark is in, itself included.
+  final List<ContentNode> siblings;
+
+  /// Lays out [nodes] as blocks, [spacing] apart. [numbering] gives, by
+  /// key, the index the first of its marks gets and the count, for marks
+  /// numbered on from content before them.
   final Widget Function(
     List<ContentNode> nodes, {
     TextStyle? style,
     TextAlign textAlign,
     double spacing,
+    Map<String, (int, int)> numbering,
   })
   layout;
 
@@ -104,6 +111,7 @@ class MarkRendering {
       style: (_, mark, base) =>
           base.copyWith(locale: localeOf(mark.args.firstOrNull)),
     ),
+    'senses': const MarkRendering(block: _senses),
     'sense': const MarkRendering(block: _sense),
     'tag': const MarkRendering(span: _tag),
     'list': MarkRendering(
@@ -121,6 +129,8 @@ class MarkRendering {
       ),
       block: (_, block) => block.content(),
     ),
+    'note': const MarkRendering(block: _note),
+    'xref': const MarkRendering(block: _xref),
     'forms': const MarkRendering(block: _forms),
     'form': const MarkRendering(span: _form),
     'source': const MarkRendering(span: _source),
@@ -138,6 +148,59 @@ class MarkRendering {
       ),
     ),
   };
+
+  /// A group of senses: the tags they share on a line marked ✱, and the
+  /// senses under it, numbered on from the groups and senses before.
+  static Widget _senses(BuildContext context, MarkBlock block) {
+    int senses(ContentNode n) => switch (n) {
+      MarkNode(key: 'sense') => 1,
+      MarkNode(key: 'senses', :final content) =>
+        (content ?? const [])
+            .where((c) => c is MarkNode && c.key == 'sense')
+            .length,
+      _ => 0,
+    };
+    final before = block.siblings
+        .takeWhile((n) => !identical(n, block.mark))
+        .fold(0, (sum, n) => sum + senses(n));
+    final total = block.siblings.fold(0, (sum, n) => sum + senses(n));
+    final content = block.mark.content ?? const [];
+    final own = [
+      for (final n in content)
+        if (n case MarkNode(key: 'sense')) n,
+    ];
+    final shared = [
+      for (final n in content)
+        if (n is! MarkNode || n.key != 'sense') n,
+    ];
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (shared.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('✱', style: block.style.copyWith(color: colors.textMuted)),
+              const SizedBox(width: Spacing.sm),
+              Expanded(child: block.layout(shared, style: block.style)),
+            ],
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: Spacing.lg,
+            top: Spacing.xs,
+          ),
+          child: block.layout(
+            own,
+            style: block.style,
+            numbering: {'sense': (before, total)},
+          ),
+        ),
+      ],
+    );
+  }
 
   /// A meaning of a word, numbered in a disc when there are several: its
   /// tags and glosses from the start of the line.
@@ -254,6 +317,73 @@ class MarkRendering {
         ),
         child: block.content(spacing: Spacing.xs),
       ),
+    );
+  }
+
+  /// A remark under its label, in a quiet box.
+  static Widget _note(BuildContext context, MarkBlock block) {
+    final colors = context.colors;
+    final size = block.style.fontSize ?? context.type.body.fontSize!;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.sm + 2,
+          vertical: Spacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surfaceSunken,
+          borderRadius: BorderRadius.circular(Radii.sm),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (block.mark.named['label'] case final label?)
+              Text(
+                label,
+                style: block.style.copyWith(
+                  fontSize: size * _tagScale,
+                  fontWeight: FontWeight.w700,
+                  fontVariations: const [FontVariation.weight(700)],
+                  color: colors.textMuted,
+                ),
+              ),
+            block.content(spacing: Spacing.xs),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A tag saying what kind of reference it is, the word, and its gloss.
+  static Widget _xref(BuildContext context, MarkBlock block) {
+    final l10n = AppLocalizations.of(context);
+    final antonym = block.mark.named['kind'] == 'antonym';
+    final gloss = block.mark.named['gloss'];
+    return Wrap(
+      spacing: Spacing.xs,
+      runSpacing: Spacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text.rich(
+          _tag(
+            context,
+            MarkNode('tag', args: [antonym ? 'misc' : 'xref']),
+            block.style,
+            TextSpan(
+              text: antonym ? l10n.contentAntonym : l10n.contentSeeAlso,
+              style: block.style,
+            ),
+          ),
+        ),
+        block.content(),
+        if (gloss != null)
+          Text(
+            gloss,
+            style: block.style.copyWith(color: context.colors.textMuted),
+          ),
+      ],
     );
   }
 
@@ -456,8 +586,9 @@ Widget _layout(
   TextStyle style,
   TextAlign textAlign,
   Map<String, MarkRendering> rendering,
-  double spacing,
-) {
+  double spacing, [
+  Map<String, (int, int)> numbering = const {},
+]) {
   final out = <Widget>[];
   var run = <InlineSpan>[];
   void flush() {
@@ -474,7 +605,16 @@ Widget _layout(
     TextStyle? style,
     TextAlign textAlign = TextAlign.start,
     double spacing = Spacing.sm,
-  }) => _layout(context, nodes, style ?? base, textAlign, rendering, spacing);
+    Map<String, (int, int)> numbering = const {},
+  }) => _layout(
+    context,
+    nodes,
+    style ?? base,
+    textAlign,
+    rendering,
+    spacing,
+    numbering,
+  );
 
   void visit(List<ContentNode> nodes, TextStyle style) {
     final counts = <String, int>{};
@@ -491,15 +631,16 @@ Widget _layout(
         case MarkNode(:final key, :final content):
           final entry = rendering[key];
           final inner = entry?.style?.call(context, node, style) ?? style;
-          final index = seen[key] ?? 0;
-          seen[key] = index + 1;
+          final index = (seen[key] ?? 0) + (numbering[key]?.$1 ?? 0);
+          seen[key] = (seen[key] ?? 0) + 1;
           final block = entry?.block?.call(
             context,
             MarkBlock(
               mark: node,
               style: inner,
               index: index,
-              count: counts[key]!,
+              count: numbering[key]?.$2 ?? counts[key]!,
+              siblings: nodes,
               layout: layout,
             ),
           );

@@ -12,6 +12,7 @@ import '../components/panel.dart';
 import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
+import '../import/anki_import_dialog.dart';
 import '../note_types/note_types_screen.dart';
 import '../presets/presets_screen.dart';
 import '../routing/router.dart';
@@ -76,6 +77,12 @@ class SettingsScreen extends ConsumerWidget {
                           title: l10n.settingsShortcuts,
                           subtitle: l10n.settingsShortcutsDetail,
                           onTap: () => const ShortcutsRoute().go(context),
+                        ),
+                        ListRow(
+                          leading: Icon(MemukiIcons.moveToDeck, color: muted),
+                          title: l10n.importAnki,
+                          subtitle: l10n.importAnkiDetail,
+                          onTap: () => showAnkiImport(context),
                         ),
                       ],
                     ),

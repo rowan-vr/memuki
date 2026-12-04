@@ -30,6 +30,15 @@ class ReviewEvents extends Table {
       .map(reviewEventIdConverter)
       .nullable()
       .references(ReviewEvents, #id)();
+
+  /// The state a reschedule sets (see `RescheduledState`); null otherwise.
+  TextColumn get stateAfter => textEnum<StudyCardState>().nullable()();
+  IntColumn get intervalAfter =>
+      integer().map(const DurationMillisConverter()).nullable()();
+  RealColumn get easeAfter => real().nullable()();
+  IntColumn get stepAfter => integer().nullable()();
+  IntColumn get lapsesAfter => integer().nullable()();
+  IntColumn get reviewCountAfter => integer().nullable()();
   TextColumn get schedulerId => text()();
   IntColumn get schedulerVersion => integer()();
   BlobColumn get presetVersionId =>

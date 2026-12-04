@@ -152,4 +152,53 @@ void main() {
       throwsA(isA<EntityNotFoundException>()),
     );
   });
+
+  group('appendAll', () {
+    test('appends events of several cards as one change', () async {
+      final (_, cat) = await japanese.addNote('猫');
+      final (_, dog) = await japanese.addNote('犬');
+      final a = event(cat.id, DateTime.utc(2026, 1, 1));
+      final b = event(dog.id, DateTime.utc(2026, 1, 2));
+      await repos.reviews.appendAll([a, b]);
+      expect(await repos.reviews.history(cat.id), [a]);
+      expect(await repos.reviews.history(dog.id), [b]);
+    });
+
+    test('refuses undo events and missing cards, appending none', () async {
+      final (_, cat) = await japanese.addNote('猫');
+      final review = event(cat.id, DateTime.utc(2026, 1, 1));
+      await expectLater(
+        repos.reviews.appendAll([
+          review,
+          event(cat.id, DateTime.utc(2026, 1, 2), undoes: review.id),
+        ]),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repos.reviews.appendAll([
+          review,
+          event(
+            StudyCardId.derive(
+              NoteId.generate(),
+              StudyCardTemplateId.generate(),
+            ),
+            DateTime.utc(2026, 1, 2),
+          ),
+        ]),
+        throwsA(isA<EntityNotFoundException>()),
+      );
+      expect(await repos.reviews.history(cat.id), isEmpty);
+    });
+  });
+
+  test('eventsOf lists event IDs and each card\'s latest time', () async {
+    final (_, cat) = await japanese.addNote('猫');
+    final (_, dog) = await japanese.addNote('犬');
+    final early = event(cat.id, DateTime.utc(2026, 1, 1));
+    final late = event(cat.id, DateTime.utc(2026, 1, 3));
+    await repos.reviews.appendAll([late, early]);
+    final events = await repos.reviews.eventsOf([cat.id, dog.id]);
+    expect(events.ids, {early.id, late.id});
+    expect(events.latest, {cat.id: DateTime.utc(2026, 1, 3)});
+  });
 }

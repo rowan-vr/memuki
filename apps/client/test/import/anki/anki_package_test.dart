@@ -28,6 +28,7 @@ void main() {
         expect(pkg.format, format);
         expect(pkg.schedulerVersion, 3);
         expect(pkg.createdSecs, greaterThan(0));
+        expect(pkg.rollover, inInclusiveRange(0, 23));
       });
 
       test('reads decks and note types', () {
@@ -157,6 +158,39 @@ void main() {
       expect(
         () => readProto(Uint8List.fromList([0x08, 0x96])),
         throwsFormatException,
+      );
+    });
+  });
+
+  group('dayStartOf', () {
+    test('counts calendar days from the creation date where it was made', () {
+      // Created 23 March 2025 19:00 at UTC+1; day 621 is 4 December 2026,
+      // starting at the 4:00 rollover, wherever the import runs.
+      final start = AnkiPackage.dayStartOf(
+        621,
+        createdSecs: 1742752800,
+        creationOffset: -60,
+        rollover: 4,
+      );
+      expect(start.isUtc, isFalse);
+      expect(
+        (start.year, start.month, start.day, start.hour),
+        (2026, 12, 4, 4),
+      );
+    });
+
+    test('a collection from before time zones counts whole days', () {
+      expect(
+        AnkiPackage.dayStartOf(
+          2,
+          createdSecs: 1000,
+          creationOffset: null,
+          rollover: 4,
+        ),
+        DateTime.fromMillisecondsSinceEpoch(
+          (1000 + 2 * 86400) * 1000,
+          isUtc: true,
+        ),
       );
     });
   });
