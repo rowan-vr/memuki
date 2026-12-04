@@ -33,6 +33,14 @@ final devicePreferencesProvider = Provider<DevicePreferences>(
       throw UnimplementedError('devicePreferencesProvider must be overridden'),
 );
 
+/// Restarts the app: tears it down, closes storage, runs the change on the
+/// app's support directory, reopens storage (applying a confirmed restore)
+/// and starts again at Home. `main` overrides it.
+final restartProvider =
+    Provider<Future<void> Function(void Function(String support) change)>(
+      (ref) => throw UnimplementedError('restartProvider must be overridden'),
+    );
+
 final collectionRepositoryProvider = Provider(
   (ref) => CollectionRepository(ref.watch(databaseProvider)),
 );

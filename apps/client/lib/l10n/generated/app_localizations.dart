@@ -3843,6 +3843,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose another file'**
   String get importChooseOther;
+
+  /// Settings: heading over backing up and restoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get settingsBackupGroup;
+
+  /// Settings: makes a backup of everything.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up'**
+  String get backupAction;
+
+  /// Settings: what a backup holds.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in one file: notes, progress, review history and media'**
+  String get backupActionDetail;
+
+  /// Settings: replaces everything with a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get restoreAction;
+
+  /// Settings: what restoring does.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces everything with a backup; your current data is kept aside'**
+  String get restoreActionDetail;
+
+  /// Backup: title of the folder picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder for the backup'**
+  String get backupChooseFolder;
+
+  /// Backup: shown while the backup is written and checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up and checking the backup…'**
+  String get backupWorking;
+
+  /// Backup: heading once the backup is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get backupSaved;
+
+  /// Backup: what a backup holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{notes} notes with {reviews} reviews and {media} media over {collections, plural, =1{1 collection} other{{collections} collections}}.'**
+  String backupContents(int notes, int reviews, int media, int collections);
+
+  /// Backup: media listed in the collection whose files were not found.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 media file was already missing, so it is not in the backup.} other{{count} media files were already missing, so they are not in the backup.}}'**
+  String backupMissingMedia(int count);
+
+  /// Backup and restore: heading when backing up or restoring fails.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work'**
+  String get backupFailed;
+
+  /// Restore: shown while the chosen backup is unpacked and checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the backup…'**
+  String get restoreChecking;
+
+  /// Restore: confirmation heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this backup?'**
+  String get restoreConfirmTitle;
+
+  /// Restore: when the backup was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Made {when}:'**
+  String restoreMadeOn(String when);
+
+  /// Restore: what confirming does.
+  ///
+  /// In en, this message translates to:
+  /// **'Memuki restarts with the backup in place of everything it has now. Your current data is moved to a safety folder, not deleted.'**
+  String get restoreConfirmMessage;
+
+  /// Restore: confirms the restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreConfirm;
+
+  /// Backup: step while the database is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying the database'**
+  String get backupPhaseSnapshot;
+
+  /// Backup: step while media files are added.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing media files: {done} of {total}'**
+  String backupPhaseMedia(int done, int total);
+
+  /// Backup and restore: step while each file in the backup is unpacked and checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking files: {done} of {total}'**
+  String backupPhaseVerify(int done, int total);
+
+  /// Backup and restore: step while SQLite checks the database.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the database'**
+  String get backupPhaseDatabase;
+
+  /// Backup: closes the saved dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get backupFinish;
+
+  /// Backup: label of the saved file tile, which opens its folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the backup in the file manager'**
+  String get backupShowFile;
+
+  /// Settings: heading over actions that cannot be undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Danger zone'**
+  String get settingsDangerGroup;
+
+  /// Settings: deletes every collection, note, review and media file.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all data'**
+  String get deleteAllAction;
+
+  /// Settings: what deleting all data removes.
+  ///
+  /// In en, this message translates to:
+  /// **'Every collection, note, review and media file on this device'**
+  String get deleteAllDetail;
+
+  /// Delete all data: confirmation heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all local data?'**
+  String get deleteAllTitle;
+
+  /// Delete all data: what confirming does.
+  ///
+  /// In en, this message translates to:
+  /// **'All collections, notes, review history and media will be permanently deleted. Your appearance and device settings will be kept.'**
+  String get deleteAllMessage;
+
+  /// Delete all data: deletes straight away, without a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete without backup'**
+  String get deleteAllConfirm;
+
+  /// Delete all data: main button; makes a backup, then deletes once it is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up first'**
+  String get deleteAllBackUpFirst;
+
+  /// Delete all data: the warning set apart under the message.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone.'**
+  String get deleteAllWarning;
 }
 
 class _AppLocalizationsDelegate

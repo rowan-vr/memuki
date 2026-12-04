@@ -71,21 +71,44 @@ class Button extends StatelessWidget {
 }
 
 /// A low-emphasis text button, such as "See all" or "Cancel".
+/// The colour of a [QuietButton].
+enum QuietTone {
+  /// The accent colour; the default.
+  accent,
+
+  /// Grey, for a way out such as Cancel beside a weightier choice.
+  neutral,
+
+  /// The danger colour with a faint outline, for an action that deletes.
+  danger,
+}
+
 class QuietButton extends StatelessWidget {
   const QuietButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
+    this.tone = QuietTone.accent,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final QuietTone tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final danger = tone == QuietTone.danger;
+    final (color, hover) = switch (tone) {
+      QuietTone.accent => (colors.accent.onSoft, colors.accent.soft),
+      QuietTone.neutral => (colors.textMuted, colors.surfaceSunken),
+      QuietTone.danger => (
+        colors.danger,
+        colors.danger.withValues(alpha: 0.12),
+      ),
+    };
     // Same box as [Button], so its hover lines up with buttons beside it.
     final radius = BorderRadius.circular(Radii.sm);
     return Pressable(
@@ -100,10 +123,13 @@ class QuietButton extends StatelessWidget {
             vertical: context.layout.dense(Spacing.sm + 4),
           ),
           decoration: BoxDecoration(
-            color: state.hovered ? colors.accent.soft : null,
+            color: state.hovered ? hover : null,
             borderRadius: radius,
+            border: danger
+                ? Border.all(color: colors.danger.withValues(alpha: 0.4))
+                : null,
           ),
-          child: _Label(label: label, icon: icon, color: colors.accent.onSoft),
+          child: _Label(label: label, icon: icon, color: color),
         ),
       ),
     );
