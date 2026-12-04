@@ -403,14 +403,12 @@ Quality:
 - Preserve original identifiers and provenance.
 - Repeated imports of the same collection: notes and cards are matched by their original Anki identifiers; new ones are added, and ones already imported are left unchanged, including their Memuki scheduling state and review history.
 - Import preview, duplicate detection, and selective import.
-- Validation and detailed import reports, including everything that was converted lossily or dropped.
 - Explicit handling of Anki scheduler-version differences.
 - Imported cards keep their Anki phase, step, interval, ease, and lapse count where compatible; full Anki review history is kept for later FSRS use.
 - Imported cards are not burned automatically; the import preview reports cards at or above the burn threshold and offers to burn them.
 - No silent reset of learning progress.
 - Verified local backups and restore.
-- Structured export including media and review history.
-- Investigate Anki export where feasible.
+- Structured export including media and review history (`.membackup` files).
 
 ### Decisions
 
@@ -426,7 +424,6 @@ Quality:
 
 - Representative Anki collections import correctly.
 - Review history is preserved to the extent supported.
-- Unsupported content is reported.
 - Importing an updated export of the same collection adds new notes and changes no notes, cards, or progress already in Memuki.
 - A verified backup can be restored.
 

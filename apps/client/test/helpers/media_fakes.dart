@@ -158,7 +158,7 @@ class FakeVideoPlatform extends VideoPlayerPlatform {
   Future<void> dispose(int playerId) async {}
 }
 
-/// Keeps temporary files in [root].
+/// Keeps temporary files, and app support files, in [root].
 class FakePathProvider extends PathProviderPlatform {
   FakePathProvider(this.root);
 
@@ -166,13 +166,28 @@ class FakePathProvider extends PathProviderPlatform {
 
   @override
   Future<String?> getTemporaryPath() async => root.path;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root.path;
 }
 
-/// Picks [files] each time, or nothing when empty.
+/// Picks [files] each time, or nothing when empty, and [directory] when a
+/// folder is asked for.
 class FakeFilePicker extends FilePickerPlatform {
-  FakeFilePicker(this.files);
+  FakeFilePicker(this.files, {this.directory});
 
   final List<FakeFile> files;
+  final String? directory;
+
+  @override
+  Future<String?> getDirectoryPath({
+    String? dialogTitle,
+    String? initialDirectory,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => directory;
 
   /// The extensions offered by the last pick.
   List<String>? offered;

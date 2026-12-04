@@ -2586,4 +2586,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importChooseOther => 'Choose another file';
+
+  @override
+  String get settingsBackupGroup => 'Backup';
+
+  @override
+  String get backupAction => 'Back up';
+
+  @override
+  String get backupActionDetail =>
+      'Everything in one file: notes, progress, review history and media';
+
+  @override
+  String get restoreAction => 'Restore from backup';
+
+  @override
+  String get restoreActionDetail =>
+      'Replaces everything with a backup; your current data is kept aside';
+
+  @override
+  String get backupChooseFolder => 'Choose a folder for the backup';
+
+  @override
+  String get backupWorking => 'Backing up and checking the backup…';
+
+  @override
+  String get backupSaved => 'Backup saved';
+
+  @override
+  String backupContents(int notes, int reviews, int media, int collections) {
+    final intl.NumberFormat notesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String notesString = notesNumberFormat.format(notes);
+    final intl.NumberFormat reviewsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String reviewsString = reviewsNumberFormat.format(reviews);
+    final intl.NumberFormat mediaNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String mediaString = mediaNumberFormat.format(media);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      collections,
+      locale: localeName,
+      other: '$collections collections',
+      one: '1 collection',
+    );
+    return '$notesString notes with $reviewsString reviews and $mediaString media over $_temp0.';
+  }
+
+  @override
+  String backupMissingMedia(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count media files were already missing, so they are not in the backup.',
+      one: '1 media file was already missing, so it is not in the backup.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupFailed => 'That didn\'t work';
+
+  @override
+  String get restoreChecking => 'Checking the backup…';
+
+  @override
+  String get restoreConfirmTitle => 'Restore this backup?';
+
+  @override
+  String restoreMadeOn(String when) {
+    return 'Made $when:';
+  }
+
+  @override
+  String get restoreConfirmMessage =>
+      'Memuki restarts with the backup in place of everything it has now. Your current data is moved to a safety folder, not deleted.';
+
+  @override
+  String get restoreConfirm => 'Restore';
+
+  @override
+  String get backupPhaseSnapshot => 'Copying the database';
+
+  @override
+  String backupPhaseMedia(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Packing media files: $doneString of $totalString';
+  }
+
+  @override
+  String backupPhaseVerify(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Checking files: $doneString of $totalString';
+  }
+
+  @override
+  String get backupPhaseDatabase => 'Checking the database';
+
+  @override
+  String get backupFinish => 'Finish';
+
+  @override
+  String get backupShowFile => 'Show the backup in the file manager';
+
+  @override
+  String get settingsDangerGroup => 'Danger zone';
+
+  @override
+  String get deleteAllAction => 'Delete all data';
+
+  @override
+  String get deleteAllDetail =>
+      'Every collection, note, review and media file on this device';
+
+  @override
+  String get deleteAllTitle => 'Delete all local data?';
+
+  @override
+  String get deleteAllMessage =>
+      'All collections, notes, review history and media will be permanently deleted. Your appearance and device settings will be kept.';
+
+  @override
+  String get deleteAllConfirm => 'Delete without backup';
+
+  @override
+  String get deleteAllBackUpFirst => 'Back up first';
+
+  @override
+  String get deleteAllWarning => 'This action cannot be undone.';
 }

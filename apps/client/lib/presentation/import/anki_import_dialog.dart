@@ -18,6 +18,7 @@ import '../../services/providers.dart';
 import '../../storage/providers.dart';
 import '../components/buttons.dart';
 import '../components/check_chip.dart';
+import '../components/icon_badge.dart';
 import '../components/icons.dart';
 import '../components/indicators.dart';
 import '../components/menu.dart';
@@ -512,7 +513,7 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
     return Panel(
       child: Row(
         children: [
-          _Badge(icon: MemukiIcons.library, tone: context.colors.accent),
+          IconBadge(icon: MemukiIcons.library, tone: context.colors.accent),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Column(
@@ -1069,22 +1070,6 @@ class _ActionBar extends StatelessWidget {
 }
 
 /// An icon in a soft circle of [tone].
-class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.tone});
-
-  final IconData icon;
-  final ToneColors tone;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: tone.soft, shape: BoxShape.circle),
-    child: Padding(
-      padding: const EdgeInsets.all(Spacing.sm),
-      child: Icon(icon, color: tone.onSoft),
-    ),
-  );
-}
-
 /// A row of large figures with their labels, such as how many notes.
 class _Figures extends StatelessWidget {
   const _Figures(this.figures, {this.tone, this.loading = false});

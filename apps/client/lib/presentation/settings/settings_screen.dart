@@ -19,6 +19,7 @@ import '../routing/router.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
 import 'appearance_settings.dart';
+import 'backup_actions.dart';
 
 /// The settings: those kept on this device, then those of the collection
 /// being worked on, each opening its page.
@@ -121,6 +122,45 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: Spacing.xl),
+                SectionHeader(title: l10n.settingsBackupGroup),
+                Entrance(
+                  index: 2,
+                  child: RowGroup(
+                    children: [
+                      ListRow(
+                        leading: Icon(MemukiIcons.history, color: muted),
+                        title: l10n.backupAction,
+                        subtitle: l10n.backupActionDetail,
+                        onTap: () => backUp(context, ref),
+                      ),
+                      ListRow(
+                        leading: Icon(MemukiIcons.undo, color: muted),
+                        title: l10n.restoreAction,
+                        subtitle: l10n.restoreActionDetail,
+                        onTap: () => restoreBackup(context, ref),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Spacing.xl),
+                SectionHeader(title: l10n.settingsDangerGroup),
+                Entrance(
+                  index: 3,
+                  child: RowGroup(
+                    children: [
+                      ListRow(
+                        leading: Icon(
+                          MemukiIcons.delete,
+                          color: context.colors.danger,
+                        ),
+                        title: l10n.deleteAllAction,
+                        subtitle: l10n.deleteAllDetail,
+                        onTap: () => confirmDeleteAll(context, ref),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

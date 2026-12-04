@@ -34,6 +34,48 @@ Future<bool> confirm(
   return confirmed ?? false;
 }
 
+/// Like [confirm], with a second action labelled [alternative] between a
+/// grey Cancel and [confirm], in the danger colour when
+/// [alternativeDestructive]. [warning], if any, stands apart under
+/// [message]. Completes with true for [confirm], false for [alternative],
+/// and null when cancelled.
+Future<bool?> confirmOr(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirm,
+  required String alternative,
+  bool alternativeDestructive = false,
+  String? warning,
+}) => showDialog<bool>(
+  context: context,
+  builder: (context) => _DialogFrame(
+    title: title,
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          message,
+          style: context.type.body.copyWith(color: context.colors.textMuted),
+        ),
+        if (warning != null) ...[
+          const SizedBox(height: Spacing.md),
+          Text(
+            warning,
+            style: context.type.bodyStrong.copyWith(color: context.colors.text),
+          ),
+        ],
+      ],
+    ),
+    confirm: confirm,
+    onConfirm: () => Navigator.of(context).pop(true),
+    alternative: alternative,
+    alternativeDestructive: alternativeDestructive,
+    onAlternative: () => Navigator.of(context).pop(false),
+  ),
+);
+
 /// Asks for a name, such as of a new deck, in a field labelled [label] that
 /// starts with [initial]. Completes with the name, trimmed, or null when
 /// cancelled. [confirm] waits until the name is not empty.
@@ -145,17 +187,19 @@ Future<Choice<T>?> choose<T>(
 
 /// A dialog with [title] over [body], and Cancel beside a button labelled
 /// [confirm] when there is one.
-/// Shows [body] under [title], with a Close button.
+/// Shows [body] under [title], with a button labelled [close], Close by
+/// default.
 Future<void> showDetails(
   BuildContext context, {
   required String title,
   required Widget body,
+  String? close,
 }) => showDialog<void>(
   context: context,
   builder: (context) => _DialogFrame(
     title: title,
     body: body,
-    cancel: AppLocalizations.of(context).commonClose,
+    cancel: close ?? AppLocalizations.of(context).commonClose,
   ),
 );
 
@@ -211,6 +255,9 @@ class _DialogFrame extends StatelessWidget {
     this.confirm,
     this.onConfirm,
     this.cancel,
+    this.alternative,
+    this.alternativeDestructive = false,
+    this.onAlternative,
   });
 
   final String title;
@@ -220,6 +267,11 @@ class _DialogFrame extends StatelessWidget {
   final String? cancel;
   final String? confirm;
   final VoidCallback? onConfirm;
+
+  /// A second action, as a quiet button before [confirm].
+  final String? alternative;
+  final bool alternativeDestructive;
+  final VoidCallback? onAlternative;
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +286,9 @@ class _DialogFrame extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.textScalerOf(context).scale(420),
+          // Wider with a second action, so the three buttons fit one line.
+          maxWidth: MediaQuery.textScalerOf(context)
+              .scale(alternative == null ? 420 : 520),
         ),
         child: Padding(
           padding: const EdgeInsets.all(Spacing.lg),
@@ -251,13 +305,26 @@ class _DialogFrame extends StatelessWidget {
               const SizedBox(height: Spacing.lg),
               Wrap(
                 alignment: WrapAlignment.end,
-                spacing: Spacing.sm,
+                // More room between three buttons.
+                spacing: alternative == null ? Spacing.sm : Spacing.md,
                 runSpacing: Spacing.sm,
                 children: [
                   QuietButton(
                     label: cancel ?? l10n.commonCancel,
                     onPressed: () => Navigator.of(context).pop(),
+                    // Grey beside two weightier choices.
+                    tone: alternative == null
+                        ? QuietTone.accent
+                        : QuietTone.neutral,
                   ),
+                  if (alternative case final alternative?)
+                    QuietButton(
+                      label: alternative,
+                      onPressed: onAlternative,
+                      tone: alternativeDestructive
+                          ? QuietTone.danger
+                          : QuietTone.accent,
+                    ),
                   if (confirm case final confirm?)
                     Button(label: confirm, onPressed: onConfirm),
                 ],
