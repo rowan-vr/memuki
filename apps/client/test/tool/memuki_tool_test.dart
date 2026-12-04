@@ -52,6 +52,27 @@ void main() {
     );
   });
 
+  test('inspects an Anki package without a database', () async {
+    final out = await memuki([
+      'anki-inspect',
+      'test/fixtures/anki/anki-export.apkg',
+    ]);
+    expect(
+      out,
+      allOf(
+        contains('latest, scheduler v3'),
+        contains('10 notes, 13 cards, 5 reviews'),
+        contains('Memuki Fixture::Japanese'),
+        contains('Media: 2 files, 0 missing'),
+      ),
+    );
+    expect(File('${dir.path}/memuki.sqlite').existsSync(), isFalse);
+    await expectLater(
+      memuki(['anki-inspect', 'pubspec.yaml']),
+      throwsA(isA<ToolException>()),
+    );
+  });
+
   test('edits through the repositories', () async {
     await memuki(['collection', 'add', 'Japanese']);
     await memuki(['deck', 'add', 'Japanese', 'N5', '--parent', 'Default']);
