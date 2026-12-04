@@ -203,4 +203,48 @@ void main() {
     expect(fronts, emitsThrough('ねこ'));
     await repos.notes.updateNote(note.copyWith(fields: {front: 'ねこ'}));
   });
+
+  group('createNotes', () {
+    Note note(String value, {NoteTypeId? type, SourceAttribution? source}) =>
+        Note(
+          id: NoteId.generate(),
+          collectionId: japanese.id,
+          noteTypeId: type ?? japanese.noteType.id,
+          fields: {front: value},
+          source: source,
+        );
+
+    test('creates notes with their fields as one change', () async {
+      final notes = [note('猫'), note('犬')];
+      await repos.notes.createNotes(notes);
+      for (final n in notes) {
+        expect(await repos.notes.note(n.id), n);
+      }
+    });
+
+    test('creates none when any is invalid', () async {
+      final good = note('猫');
+      await expectLater(
+        repos.notes.createNotes([good, note('犬', type: NoteTypeId.generate())]),
+        throwsA(isA<EntityNotFoundException>()),
+      );
+      expect(await repos.notes.note(good.id), isNull);
+    });
+
+    test('notesBySource finds notes by reference prefix', () async {
+      final anki = note(
+        '猫',
+        source: SourceAttribution(
+          kind: SourceKind.import,
+          reference: 'anki:abc',
+        ),
+      );
+      await repos.notes.createNotes([anki, note('犬')]);
+      final found = await repos.notes.notesBySource(japanese.id, 'anki:');
+      expect(found.keys, ['anki:abc']);
+      expect(found['anki:abc']!.note, anki);
+      expect(found['anki:abc']!.changed.millisecondsSinceEpoch, greaterThan(0));
+      expect(await repos.notes.notesBySource(japanese.id, 'other:'), isEmpty);
+    });
+  });
 }

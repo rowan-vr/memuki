@@ -640,6 +640,18 @@ abstract class AppLocalizations {
   /// **'Line options'**
   String get templateLineMenu;
 
+  /// Card: label before a reference to another word, from a dictionary.
+  ///
+  /// In en, this message translates to:
+  /// **'See also'**
+  String get contentSeeAlso;
+
+  /// Card: label before a word of opposite meaning, from a dictionary.
+  ///
+  /// In en, this message translates to:
+  /// **'Antonym'**
+  String get contentAntonym;
+
   /// Card: label before a word's spellings and readings, from a dictionary.
   ///
   /// In en, this message translates to:
@@ -3405,6 +3417,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'< 1 min'**
   String get statsUnderMinute;
+
+  /// Settings and import wizard: title of the Anki import.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from Anki'**
+  String get importAnki;
+
+  /// Settings: what the Anki import does.
+  ///
+  /// In en, this message translates to:
+  /// **'An .apkg or .colpkg, with its progress'**
+  String get importAnkiDetail;
+
+  /// Anki import: step where the file is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get importStepFile;
+
+  /// Anki import: step listing the decks the import creates.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks'**
+  String get importStepDecks;
+
+  /// Anki import: step choosing which note types to import.
+  ///
+  /// In en, this message translates to:
+  /// **'Note types'**
+  String get importStepNoteTypes;
+
+  /// Anki import: step choosing which fields each card shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields'**
+  String get importStepFields;
+
+  /// Anki import: last step, what will be imported.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get importStepSummary;
+
+  /// Anki import: the current step.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {count} · {title}'**
+  String importStep(int step, int count, String title);
+
+  /// Anki import: how to make the file.
+  ///
+  /// In en, this message translates to:
+  /// **'In Anki, use File › Export and pick “Anki Collection Package”, or “Anki Deck Package” with scheduling information and media included.'**
+  String get importFileHint;
+
+  /// Anki import: button that opens the file picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file…'**
+  String get importChooseFile;
+
+  /// Anki import: shown while the file is read.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading {name}…'**
+  String importReading(String name);
+
+  /// Anki import: the chosen file is not a readable Anki package.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this file: {error}'**
+  String importReadFailed(String error);
+
+  /// Anki import: goes to the next step.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get importNext;
+
+  /// Anki import: goes to the previous step.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get importPrevious;
+
+  /// Anki import: starts the import.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importStart;
+
+  /// Anki import: heading of the choice of collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Import into'**
+  String get importInto;
+
+  /// Anki import: import into a new collection.
+  ///
+  /// In en, this message translates to:
+  /// **'New collection'**
+  String get importNewCollection;
+
+  /// Anki import: label of the new collection's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the new collection'**
+  String get importCollectionName;
+
+  /// Anki import: cards in a deck.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card} other{{count} cards}}'**
+  String importCards(int count);
+
+  /// Anki import: notes of a note type.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note} other{{count} notes}}'**
+  String importNotes(int count);
+
+  /// Anki import: toggle that includes a note type.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importInclude;
+
+  /// Anki import: step putting Anki note types into existing ones.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapping'**
+  String get importStepMapping;
+
+  /// Anki import: what the mapping step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where each note type\'s notes go: a new type, or one you already have.'**
+  String get importIntroMapping;
+
+  /// Anki import: how many fields a note type has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 field} other{{count} fields}}'**
+  String importFieldCount(int count);
+
+  /// Anki import: how to change which fields and cards go where.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a field, then the one it goes to. Tap it again to leave it out.'**
+  String get importMapHint;
+
+  /// Anki import: every field and card of a note type goes to its own field and card of the type it maps onto.
+  ///
+  /// In en, this message translates to:
+  /// **'{fields, plural, =1{The field} other{All {fields} fields}} and {cards, plural, =1{1 card} other{{cards} cards}} match'**
+  String importMapAllMatch(int fields, int cards);
+
+  /// Anki import: opens the field and card lines of a note type whose fields all match.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get importMapEdit;
+
+  /// Anki import: choice that imports an Anki note type as a new one.
+  ///
+  /// In en, this message translates to:
+  /// **'New type'**
+  String get importMapKeepNew;
+
+  /// Anki import: an Anki field joined to a Memuki field, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}, goes to {target}'**
+  String importMapLinked(String field, String target);
+
+  /// Anki import: an Anki field left out, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}, not imported'**
+  String importMapUnlinked(String field);
+
+  /// Anki import: picker of the note type an Anki one maps onto, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Note type'**
+  String get importMapTarget;
+
+  /// Anki import: a built-in note type the import would create, in the picker.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (built-in)'**
+  String importMapBuiltIn(String name);
+
+  /// Anki import: heading over where each Anki field goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields'**
+  String get importMapFields;
+
+  /// Anki import: heading over which card each Anki card template becomes.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get importMapCards;
+
+  /// Anki import: fields shown on a card's front.
+  ///
+  /// In en, this message translates to:
+  /// **'Front'**
+  String get importFront;
+
+  /// Anki import: fields shown on a card's back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get importBack;
+
+  /// Anki import summary: target collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection'**
+  String get importLabelCollection;
+
+  /// Anki import summary: number of decks.
+  ///
+  /// In en, this message translates to:
+  /// **'Decks'**
+  String get importLabelDecks;
+
+  /// Anki import summary: number of note types.
+  ///
+  /// In en, this message translates to:
+  /// **'Note types'**
+  String get importLabelNoteTypes;
+
+  /// Anki import: notes a re-import adds.
+  ///
+  /// In en, this message translates to:
+  /// **'New notes'**
+  String get importLabelNewNotes;
+
+  /// Anki import: cards a re-import adds.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get importLabelNewCards;
+
+  /// Anki import: reviews a re-import adds.
+  ///
+  /// In en, this message translates to:
+  /// **'New reviews'**
+  String get importLabelNewReviews;
+
+  /// Anki import: notes already in the collection whose fields a re-import changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated notes'**
+  String get importLabelUpdatedNotes;
+
+  /// Anki import: notes already in the collection a re-import left as they were.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged notes'**
+  String get importLabelUnchangedNotes;
+
+  /// Anki import: summary note that a re-import updates notes instead of adding them again.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note is} other{{count} notes are}} already in {collection}. They\'re updated where they changed in Anki; nothing is duplicated.'**
+  String importAlreadyHere(int count, String collection);
+
+  /// Anki import: progress of a re-import through media files, most of which are already there.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking media files: {done} of {total}'**
+  String importPhaseMediaCheck(String done, String total);
+
+  /// Anki import: progress of a re-import through notes, most of which are already there.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking notes, cards and history: {done} of {total} notes'**
+  String importPhaseNotesCheck(String done, String total);
+
+  /// Anki import summary: number of notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get importLabelNotes;
+
+  /// Anki import summary: number of cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get importLabelCards;
+
+  /// Anki import summary: number of past reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get importLabelReviews;
+
+  /// Anki import summary: media files added.
+  ///
+  /// In en, this message translates to:
+  /// **'Media files'**
+  String get importLabelMedia;
+
+  /// Anki import summary: media files the notes refer to but the package lacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing media files'**
+  String get importLabelMissingMedia;
+
+  /// Anki import: progress while importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing… {percent}%'**
+  String importRunning(int percent);
+
+  /// Anki import: heading once the import is done.
+  ///
+  /// In en, this message translates to:
+  /// **'Import finished'**
+  String get importDone;
+
+  /// Anki import: the import stopped with an error.
+  ///
+  /// In en, this message translates to:
+  /// **'The import failed: {error}'**
+  String importFailed(String error);
+
+  /// Anki import: closes the wizard after importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get importClose;
+
+  /// Anki import: detail under the reading message.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading decks, notes and review history'**
+  String get importReadingDetail;
+
+  /// Anki import: before the first progress arrives.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready…'**
+  String get importStarting;
+
+  /// Anki import: progress while adding media.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding media files: {done} of {total}'**
+  String importPhaseMedia(String done, String total);
+
+  /// Anki import: progress while writing notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding notes, cards and history: {done} of {total} notes'**
+  String importPhaseNotes(String done, String total);
+
+  /// Anki import: last phase, attaching tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tagging notes…'**
+  String get importPhaseTags;
+
+  /// Anki import: overall progress and a reminder not to leave.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% · Keep this page open until the import finishes'**
+  String importKeepOpen(int percent);
+
+  /// Anki import: goes to the decks after importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Open decks'**
+  String get importOpenDecks;
+
+  /// Anki import: what the file step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the Anki export to bring in. Nothing is changed until the last step.'**
+  String get importIntroFile;
+
+  /// Anki import: what the decks step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'These decks are created, with the cards shown. Choose the collection they go into.'**
+  String get importIntroDecks;
+
+  /// Anki import: what the note types step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick the note types to import. Skipped ones bring none of their notes or cards.'**
+  String get importIntroNoteTypes;
+
+  /// Anki import: what the fields step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the fields each card shows on its front and back. They start as your Anki templates show them.'**
+  String get importIntroFields;
+
+  /// Anki import: what the summary step is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Check what will be imported, then start. Your Anki progress comes along.'**
+  String get importIntroSummary;
+
+  /// Anki import: shown once the import finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Anki collection is in Memuki, with its progress.'**
+  String get importIntroDone;
+
+  /// Anki import: size of the chosen file.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String importFileSize(double size);
+
+  /// Anki import: replaces the chosen file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get importChooseOther;
 }
 
 class _AppLocalizationsDelegate

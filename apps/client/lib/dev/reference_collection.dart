@@ -194,19 +194,19 @@ class _Generator {
   }
 
   static final _clozeSource = () {
-    final clozed = MarkNode(
+    const clozed = MarkNode(
       'field',
       args: ['Text'],
-      named: const {'display': 'cloze', 'role': 'answer'},
+      named: {'display': 'cloze', 'role': 'answer'},
     );
-    return writeContent([
+    return writeContent(const [
       MarkNode('front', content: [clozed]),
-      const TextNode('\n'),
+      TextNode('\n'),
       MarkNode(
         'back',
         content: [
           clozed,
-          const TextNode('\n'),
+          TextNode('\n'),
           MarkNode(
             'if',
             args: ['Extra'],

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/domain/ids.dart';
+import 'package:memuki/domain/note.dart';
 import 'package:memuki/domain/note_type.dart';
 import 'package:memuki/domain/review.dart';
 import 'package:memuki/domain/study_card.dart';
@@ -321,4 +322,103 @@ void main() {
     await repos.cards.deleteCard(card.id);
     expect(await repos.cards.card(card.id), isNull);
   });
+
+  group('createCards', () {
+    Future<Note> note(String front) async {
+      final note = Note(
+        id: NoteId.generate(),
+        collectionId: japanese.id,
+        noteTypeId: japanese.noteType.id,
+        fields: {japanese.noteType.fields.first.id: front},
+      );
+      await repos.notes.createNote(note);
+      return note;
+    }
+
+    StudyCard card(Note note, {DeckId? deck, StudyCardTemplateId? template}) =>
+        StudyCard(
+          noteId: note.id,
+          templateId: template ?? japanese.noteType.templates.single.id,
+          deckId: deck ?? japanese.deck.id,
+        );
+
+    test('creates cards with new states as one change', () async {
+      final cards = [card(await note('猫')), card(await note('犬'))];
+      await repos.cards.createCards(cards);
+      for (final c in cards) {
+        expect(await repos.cards.card(c.id), c);
+        expect(
+          (await repos.cards.schedulingState(c.id))?.state,
+          StudyCardState.newCard,
+        );
+      }
+    });
+
+    test('creates none when any is invalid', () async {
+      final good = card(await note('猫'));
+      final other = await repos.seedCollection(name: 'Other');
+      for (final (bad, error) in [
+        (
+          StudyCard(
+            noteId: NoteId.generate(),
+            templateId: japanese.noteType.templates.single.id,
+            deckId: japanese.deck.id,
+          ),
+          isA<EntityNotFoundException>(),
+        ),
+        (
+          card(await note('犬'), template: StudyCardTemplateId.generate()),
+          isA<EntityNotFoundException>(),
+        ),
+        (
+          card(await note('鳥'), template: other.noteType.templates.single.id),
+          isA<NoteTypeMismatchException>(),
+        ),
+        (
+          card(await note('魚'), deck: DeckId.generate()),
+          isA<EntityNotFoundException>(),
+        ),
+        (
+          card(await note('虫'), deck: other.deck.id),
+          isA<CrossCollectionException>(),
+        ),
+        (good, isA<DuplicateEntityException>()),
+      ]) {
+        await expectLater(repos.cards.createCards([good, bad]), throwsA(error));
+      }
+      expect(await repos.cards.card(good.id), isNull);
+    });
+  });
+
+  test(
+    'saveSchedulingStates saves several, or none for a missing card',
+    () async {
+      final (_, cat) = await japanese.addNote('猫');
+      final (_, dog) = await japanese.addNote('犬');
+      final states = [
+        for (final c in [cat, dog])
+          SchedulingState(
+            studyCardId: c.id,
+            state: StudyCardState.review,
+            interval: const Duration(days: 3),
+          ),
+      ];
+      await repos.cards.saveSchedulingStates(states);
+      expect(await repos.cards.schedulingState(dog.id), states.last);
+      await expectLater(
+        repos.cards.saveSchedulingStates([
+          states.first.copyWith(interval: const Duration(days: 9)),
+          SchedulingState(
+            studyCardId: StudyCardId.derive(
+              NoteId.generate(),
+              StudyCardTemplateId.generate(),
+            ),
+            state: StudyCardState.review,
+          ),
+        ]),
+        throwsA(isA<EntityNotFoundException>()),
+      );
+      expect(await repos.cards.schedulingState(cat.id), states.first);
+    },
+  );
 }

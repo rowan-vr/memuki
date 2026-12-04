@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_theme.dart';
@@ -5,6 +6,8 @@ import '../theme/memuki_colors.dart';
 import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
+import 'icons.dart';
+import 'panel.dart';
 
 /// A small pill label, such as a note's tag or a card's level. Neutral unless
 /// it has a [tone].
@@ -139,4 +142,80 @@ class SkeletonBar extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Shows that work of unknown length is under way. A still icon where
+/// animations are turned off.
+class Spinner extends StatelessWidget {
+  const Spinner({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.accent.base;
+    return SizedBox.square(
+      dimension: size,
+      child: Motion.enabled(context)
+          ? CircularProgressIndicator(strokeWidth: size / 8, color: color)
+          : Icon(MemukiIcons.history, size: size, color: color),
+    );
+  }
+}
+
+/// A panel saying what is being worked on: a [Spinner] beside [title], an
+/// optional muted [detail], and a [ProgressLine] when the share done,
+/// [value], is known.
+class WorkingPanel extends StatelessWidget {
+  const WorkingPanel({
+    super.key,
+    required this.title,
+    this.detail,
+    this.value,
+    this.valueLabel,
+  });
+
+  final String title;
+  final String? detail;
+
+  /// From 0 to 1, or null when how far along is not known.
+  final double? value;
+
+  /// Read by screen readers for [value], such as "37%".
+  final String? valueLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = this.value;
+    return Semantics(
+      liveRegion: true,
+      child: Panel(
+        child: Row(
+          children: [
+            const Spinner(),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(title, style: context.type.bodyStrong),
+                  if (detail case final detail?)
+                    Text(
+                      detail,
+                      style: context.type.caption.copyWith(
+                        color: context.colors.textMuted,
+                      ),
+                    ),
+                  if (value != null) ...[
+                    const SizedBox(height: Spacing.sm),
+                    ProgressLine(value: value, label: valueLabel),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

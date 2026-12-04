@@ -83,18 +83,7 @@ class MediaRepository {
         return chunk;
       }),
     );
-    final byHeader = lookupMimeType('', headerBytes: header);
-    final byName = lookupMimeType(name ?? '');
-    // Containers such as WebM and MP4 hold sound or video, which their first
-    // bytes don't tell apart, so there the name decides.
-    bool timed(String? type) =>
-        type != null &&
-        (type.startsWith('audio/') || type.startsWith('video/'));
-    final detected =
-        (timed(byHeader) && timed(byName) ? byName : byHeader) ??
-        byName ??
-        mimeType ??
-        _fallbackMimeType;
+    final detected = _detect(header, name, mimeType);
     return _changes.write((hlc) async {
       await _requireCollection(collectionId);
       if (await media(collectionId, stored.hash) case final existing?) {
@@ -137,6 +126,138 @@ class MediaRepository {
     });
   }
 
+  /// Adds [files] to a collection, as [addMedia] does for each, and returns
+  /// their assets in order. Faster for many files: files are written a few
+  /// at a time, and each batch of rows is one change.
+  Future<List<MediaAsset>> addMediaBatch(
+    CollectionId collectionId,
+    List<({List<int> bytes, String name})> files, {
+    int batchSize = 200,
+  }) async {
+    await _requireCollection(collectionId);
+    final result = <MediaAsset>[];
+    for (var start = 0; start < files.length; start += batchSize) {
+      final batch = files.skip(start).take(batchSize).toList();
+      final stored = <(StoredMedia, String)>[];
+      const parallel = 4;
+      for (var i = 0; i < batch.length; i += parallel) {
+        stored.addAll(
+          await Future.wait([
+            for (final f in batch.skip(i).take(parallel))
+              _store
+                  .put(collectionId, Stream.value(f.bytes))
+                  .then(
+                    (s) => (
+                      s,
+                      _detect(
+                        f.bytes.take(defaultMagicNumbersMaxLength).toList(),
+                        f.name,
+                        null,
+                      ),
+                    ),
+                  ),
+          ]),
+        );
+      }
+      result.addAll(
+        await _changes.write((hlc) async {
+          await _requireCollection(collectionId);
+          final hashes = {for (final (s, _) in stored) s.hash};
+          final existing = {
+            for (final row
+                in await (_db.select(_db.visibleMediaAssets)..where(
+                      (m) =>
+                          m.collectionId.equalsValue(collectionId) &
+                          m.hash.isInValues(hashes),
+                    ))
+                    .get())
+              row.hash: _asset(row),
+          };
+          // Names other files of the collection have, deleted ones too.
+          final taken = <String>{
+            for (final row
+                in await (_db.select(_db.mediaAssets)..where(
+                      (m) =>
+                          m.collectionId.equalsValue(collectionId) &
+                          m.originalName.isIn([for (final f in batch) f.name]) &
+                          m.hash.isNotInValues(hashes),
+                    ))
+                    .get())
+              ?row.originalName,
+          };
+          final added = <ContentHash, MediaAsset>{};
+          final out = <MediaAsset>[];
+          for (final (i, (stored, detected)) in stored.indexed) {
+            if (existing[stored.hash] ?? added[stored.hash] case final asset?) {
+              if (asset.mimeType != detected && added[stored.hash] == null) {
+                await (_db.update(_db.mediaAssets)..where(
+                      (m) =>
+                          m.collectionId.equalsValue(collectionId) &
+                          m.hash.equalsValue(stored.hash),
+                    ))
+                    .write(
+                      MediaAssetsCompanion(
+                        mimeType: Value(detected),
+                        hlc: Value(hlc),
+                      ),
+                    );
+                existing[stored.hash] = asset.copyWith(mimeType: detected);
+              }
+              out.add(existing[stored.hash] ?? added[stored.hash]!);
+              continue;
+            }
+            final name = batch[i].name;
+            final asset = MediaAsset(
+              collectionId: collectionId,
+              hash: stored.hash,
+              mimeType: detected,
+              sizeBytes: stored.sizeBytes,
+              // Rare clashes take the per-file path to find a free number.
+              originalName: taken.contains(name)
+                  ? await _freeName(collectionId, name, stored.hash, taken)
+                  : name,
+            );
+            taken.add(asset.originalName!);
+            added[stored.hash] = asset;
+            out.add(asset);
+          }
+          await _db.batch(
+            (b) => b.insertAllOnConflictUpdate(_db.mediaAssets, [
+              for (final a in added.values)
+                MediaAssetsCompanion.insert(
+                  collectionId: collectionId,
+                  hash: a.hash,
+                  mimeType: a.mimeType,
+                  sizeBytes: a.sizeBytes,
+                  originalName: Value(a.originalName),
+                  hlc: hlc,
+                  deleted: const Value(false),
+                ),
+            ]),
+          );
+          return out;
+        }),
+      );
+    }
+    return result;
+  }
+
+  /// The type of a file from its first bytes and [name], or else
+  /// [mimeType].
+  static String _detect(List<int> header, String? name, String? mimeType) {
+    final byHeader = lookupMimeType('', headerBytes: header);
+    final byName = lookupMimeType(name ?? '');
+    // Containers such as WebM and MP4 hold sound or video, which their first
+    // bytes don't tell apart, so there the name decides.
+    bool timed(String? type) =>
+        type != null &&
+        (type.startsWith('audio/') || type.startsWith('video/'));
+    return (timed(byHeader) && timed(byName) ? byName : byHeader) ??
+        byName ??
+        mimeType ??
+        _fallbackMimeType;
+  }
+
   /// The bytes of a media file.
   ///
   /// Fails with an [EntityNotFoundException] if the collection has no such
@@ -165,14 +286,20 @@ class MediaRepository {
   Future<String> _freeName(
     CollectionId collectionId,
     String name,
-    ContentHash hash,
-  ) async {
+    ContentHash hash, [
+    Set<String> alsoTaken = const {},
+  ]) async {
     final dot = name.lastIndexOf('.');
     final (stem, ext) = dot > 0
         ? (name.substring(0, dot), name.substring(dot))
         : (name, '');
     var candidate = name;
-    for (var n = 2; await _nameTaken(collectionId, candidate, hash); n++) {
+    for (
+      var n = 2;
+      alsoTaken.contains(candidate) ||
+          await _nameTaken(collectionId, candidate, hash);
+      n++
+    ) {
       candidate = '$stem-$n$ext';
     }
     return candidate;

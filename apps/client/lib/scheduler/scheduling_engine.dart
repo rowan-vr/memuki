@@ -105,9 +105,7 @@ class SchedulingEngine {
         'event',
         'is an undo; replay only the actions of a ReviewHistory',
       ),
-      ReviewEventKind.reschedule => throw UnimplementedError(
-        '${event.kind.name} events are not supported yet',
-      ),
+      ReviewEventKind.reschedule => _reschedule(state, event),
     };
     return next.copyWith(lastEventId: event.id);
   }
@@ -145,6 +143,20 @@ class SchedulingEngine {
       return _burn(next);
     }
     return next;
+  }
+
+  SchedulingState _reschedule(SchedulingState state, ReviewEvent event) {
+    final to = event.rescheduledTo!;
+    return SchedulingState(
+      studyCardId: state.studyCardId,
+      state: to.state,
+      due: event.dueAfter,
+      interval: to.interval,
+      ease: to.ease,
+      step: to.step,
+      lapses: to.lapses,
+      reviewCount: to.reviewCount,
+    );
   }
 
   SchedulingState _burn(SchedulingState state) =>

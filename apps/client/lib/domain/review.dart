@@ -18,7 +18,8 @@ enum ReviewEventKind {
   /// A burned card was returned to reviews manually.
   unburn,
 
-  /// The card was rescheduled explicitly, e.g. after a configuration change.
+  /// The card was given a state explicitly, e.g. its progress when imported.
+  /// [ReviewEvent.rescheduledTo] and [ReviewEvent.dueAfter] hold the state.
   reschedule,
 
   /// A previous event was undone. The undone event is kept.
@@ -46,6 +47,13 @@ abstract class ReviewEvent with _$ReviewEvent {
         undoneEventId,
         'undoneEventId',
         'is required for undo events only',
+      );
+    }
+    if ((kind == ReviewEventKind.reschedule) != (rescheduledTo != null)) {
+      throw ArgumentError.value(
+        rescheduledTo,
+        'rescheduledTo',
+        'is required for reschedule events only',
       );
     }
     if (responseTime != null && responseTime!.isNegative) {
@@ -76,6 +84,9 @@ abstract class ReviewEvent with _$ReviewEvent {
     DateTime? dueBefore,
     DateTime? dueAfter,
     ReviewEventId? undoneEventId,
+
+    /// The state a reschedule sets, due at [dueAfter].
+    RescheduledState? rescheduledTo,
     required String schedulerId,
     required int schedulerVersion,
 
@@ -85,6 +96,26 @@ abstract class ReviewEvent with _$ReviewEvent {
 }
 
 enum StudyCardState { newCard, learning, review, relearning, burned }
+
+/// What a reschedule event sets a card's state to: a [SchedulingState]
+/// without its card, due time ([ReviewEvent.dueAfter]), and last event.
+@freezed
+abstract class RescheduledState with _$RescheduledState {
+  RescheduledState._() {
+    if (step < 0 || lapses < 0 || reviewCount < 0) {
+      throw ArgumentError('step, lapses, and reviewCount must not be negative');
+    }
+  }
+
+  factory RescheduledState({
+    required StudyCardState state,
+    @Default(Duration.zero) Duration interval,
+    double? ease,
+    @Default(0) int step,
+    @Default(0) int lapses,
+    @Default(0) int reviewCount,
+  }) = _RescheduledState;
+}
 
 /// A card's current scheduling state: a cache that can be rebuilt by
 /// replaying the card's review events. Its exact contents are refined with the

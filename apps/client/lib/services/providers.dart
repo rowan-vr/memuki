@@ -5,6 +5,7 @@ import '../domain/ids.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../scheduler/schedulers.dart';
 import '../storage/providers.dart';
+import 'anki_import_service.dart';
 import 'built_in_note_types.dart';
 import 'note_service.dart';
 import 'rebuild_service.dart';
@@ -43,6 +44,21 @@ final rebuildServiceProvider = Provider(
     presets: ref.watch(presetRepositoryProvider),
     cards: ref.watch(studyCardRepositoryProvider),
     reviews: ref.watch(reviewRepositoryProvider),
+    schedulers: ref.watch(schedulerRegistryProvider),
+  ),
+);
+
+final ankiImportServiceProvider = Provider(
+  (ref) => AnkiImportService(
+    db: ref.watch(databaseProvider),
+    collections: ref.watch(collectionRepositoryProvider),
+    tags: ref.watch(tagRepositoryProvider),
+    noteTypes: ref.watch(noteTypeRepositoryProvider),
+    notes: ref.watch(noteRepositoryProvider),
+    presets: ref.watch(presetRepositoryProvider),
+    cards: ref.watch(studyCardRepositoryProvider),
+    reviews: ref.watch(reviewRepositoryProvider),
+    media: ref.watch(mediaRepositoryProvider),
     schedulers: ref.watch(schedulerRegistryProvider),
   ),
 );

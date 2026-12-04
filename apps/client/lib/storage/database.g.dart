@@ -8631,6 +8631,68 @@ class $ReviewEventsTable extends ReviewEvents
       'REFERENCES review_events (id)',
     ),
   ).withConverter<ReviewEventId?>($ReviewEventsTable.$converterundoneEventIdn);
+  @override
+  late final GeneratedColumnWithTypeConverter<StudyCardState?, String>
+  stateAfter = GeneratedColumn<String>(
+    'state_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<StudyCardState?>($ReviewEventsTable.$converterstateAftern);
+  @override
+  late final GeneratedColumnWithTypeConverter<Duration?, int> intervalAfter =
+      GeneratedColumn<int>(
+        'interval_after',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<Duration?>($ReviewEventsTable.$converterintervalAftern);
+  static const VerificationMeta _easeAfterMeta = const VerificationMeta(
+    'easeAfter',
+  );
+  @override
+  late final GeneratedColumn<double> easeAfter = GeneratedColumn<double>(
+    'ease_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stepAfterMeta = const VerificationMeta(
+    'stepAfter',
+  );
+  @override
+  late final GeneratedColumn<int> stepAfter = GeneratedColumn<int>(
+    'step_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lapsesAfterMeta = const VerificationMeta(
+    'lapsesAfter',
+  );
+  @override
+  late final GeneratedColumn<int> lapsesAfter = GeneratedColumn<int>(
+    'lapses_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reviewCountAfterMeta = const VerificationMeta(
+    'reviewCountAfter',
+  );
+  @override
+  late final GeneratedColumn<int> reviewCountAfter = GeneratedColumn<int>(
+    'review_count_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _schedulerIdMeta = const VerificationMeta(
     'schedulerId',
   );
@@ -8690,6 +8752,12 @@ class $ReviewEventsTable extends ReviewEvents
     dueBefore,
     dueAfter,
     undoneEventId,
+    stateAfter,
+    intervalAfter,
+    easeAfter,
+    stepAfter,
+    lapsesAfter,
+    reviewCountAfter,
     schedulerId,
     schedulerVersion,
     presetVersionId,
@@ -8707,6 +8775,36 @@ class $ReviewEventsTable extends ReviewEvents
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('ease_after')) {
+      context.handle(
+        _easeAfterMeta,
+        easeAfter.isAcceptableOrUnknown(data['ease_after']!, _easeAfterMeta),
+      );
+    }
+    if (data.containsKey('step_after')) {
+      context.handle(
+        _stepAfterMeta,
+        stepAfter.isAcceptableOrUnknown(data['step_after']!, _stepAfterMeta),
+      );
+    }
+    if (data.containsKey('lapses_after')) {
+      context.handle(
+        _lapsesAfterMeta,
+        lapsesAfter.isAcceptableOrUnknown(
+          data['lapses_after']!,
+          _lapsesAfterMeta,
+        ),
+      );
+    }
+    if (data.containsKey('review_count_after')) {
+      context.handle(
+        _reviewCountAfterMeta,
+        reviewCountAfter.isAcceptableOrUnknown(
+          data['review_count_after']!,
+          _reviewCountAfterMeta,
+        ),
+      );
+    }
     if (data.containsKey('scheduler_id')) {
       context.handle(
         _schedulerIdMeta,
@@ -8804,6 +8902,34 @@ class $ReviewEventsTable extends ReviewEvents
           data['${effectivePrefix}undone_event_id'],
         ),
       ),
+      stateAfter: $ReviewEventsTable.$converterstateAftern.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state_after'],
+        ),
+      ),
+      intervalAfter: $ReviewEventsTable.$converterintervalAftern.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}interval_after'],
+        ),
+      ),
+      easeAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}ease_after'],
+      ),
+      stepAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}step_after'],
+      ),
+      lapsesAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}lapses_after'],
+      ),
+      reviewCountAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}review_count_after'],
+      ),
       schedulerId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}scheduler_id'],
@@ -8865,6 +8991,16 @@ class $ReviewEventsTable extends ReviewEvents
       reviewEventIdConverter;
   static TypeConverter<ReviewEventId?, Uint8List?> $converterundoneEventIdn =
       NullAwareTypeConverter.wrap($converterundoneEventId);
+  static JsonTypeConverter2<StudyCardState, String, String>
+  $converterstateAfter = const EnumNameConverter<StudyCardState>(
+    StudyCardState.values,
+  );
+  static JsonTypeConverter2<StudyCardState?, String?, String?>
+  $converterstateAftern = JsonTypeConverter2.asNullable($converterstateAfter);
+  static TypeConverter<Duration, int> $converterintervalAfter =
+      const DurationMillisConverter();
+  static TypeConverter<Duration?, int?> $converterintervalAftern =
+      NullAwareTypeConverter.wrap($converterintervalAfter);
   static TypeConverter<PresetVersionId, Uint8List> $converterpresetVersionId =
       presetVersionIdConverter;
   static TypeConverter<Hlc, String> $converterhlc = const HlcConverter();
@@ -8882,6 +9018,14 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
   final DateTime? dueBefore;
   final DateTime? dueAfter;
   final ReviewEventId? undoneEventId;
+
+  /// The state a reschedule sets (see `RescheduledState`); null otherwise.
+  final StudyCardState? stateAfter;
+  final Duration? intervalAfter;
+  final double? easeAfter;
+  final int? stepAfter;
+  final int? lapsesAfter;
+  final int? reviewCountAfter;
   final String schedulerId;
   final int schedulerVersion;
   final PresetVersionId presetVersionId;
@@ -8898,6 +9042,12 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
     this.dueBefore,
     this.dueAfter,
     this.undoneEventId,
+    this.stateAfter,
+    this.intervalAfter,
+    this.easeAfter,
+    this.stepAfter,
+    this.lapsesAfter,
+    this.reviewCountAfter,
     required this.schedulerId,
     required this.schedulerVersion,
     required this.presetVersionId,
@@ -8959,6 +9109,28 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
         $ReviewEventsTable.$converterundoneEventIdn.toSql(undoneEventId),
       );
     }
+    if (!nullToAbsent || stateAfter != null) {
+      map['state_after'] = Variable<String>(
+        $ReviewEventsTable.$converterstateAftern.toSql(stateAfter),
+      );
+    }
+    if (!nullToAbsent || intervalAfter != null) {
+      map['interval_after'] = Variable<int>(
+        $ReviewEventsTable.$converterintervalAftern.toSql(intervalAfter),
+      );
+    }
+    if (!nullToAbsent || easeAfter != null) {
+      map['ease_after'] = Variable<double>(easeAfter);
+    }
+    if (!nullToAbsent || stepAfter != null) {
+      map['step_after'] = Variable<int>(stepAfter);
+    }
+    if (!nullToAbsent || lapsesAfter != null) {
+      map['lapses_after'] = Variable<int>(lapsesAfter);
+    }
+    if (!nullToAbsent || reviewCountAfter != null) {
+      map['review_count_after'] = Variable<int>(reviewCountAfter);
+    }
     map['scheduler_id'] = Variable<String>(schedulerId);
     map['scheduler_version'] = Variable<int>(schedulerVersion);
     {
@@ -8997,6 +9169,24 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
       undoneEventId: undoneEventId == null && nullToAbsent
           ? const Value.absent()
           : Value(undoneEventId),
+      stateAfter: stateAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stateAfter),
+      intervalAfter: intervalAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(intervalAfter),
+      easeAfter: easeAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(easeAfter),
+      stepAfter: stepAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stepAfter),
+      lapsesAfter: lapsesAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lapsesAfter),
+      reviewCountAfter: reviewCountAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reviewCountAfter),
       schedulerId: Value(schedulerId),
       schedulerVersion: Value(schedulerVersion),
       presetVersionId: Value(presetVersionId),
@@ -9027,6 +9217,14 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
       dueBefore: serializer.fromJson<DateTime?>(json['dueBefore']),
       dueAfter: serializer.fromJson<DateTime?>(json['dueAfter']),
       undoneEventId: serializer.fromJson<ReviewEventId?>(json['undoneEventId']),
+      stateAfter: $ReviewEventsTable.$converterstateAftern.fromJson(
+        serializer.fromJson<String?>(json['stateAfter']),
+      ),
+      intervalAfter: serializer.fromJson<Duration?>(json['intervalAfter']),
+      easeAfter: serializer.fromJson<double?>(json['easeAfter']),
+      stepAfter: serializer.fromJson<int?>(json['stepAfter']),
+      lapsesAfter: serializer.fromJson<int?>(json['lapsesAfter']),
+      reviewCountAfter: serializer.fromJson<int?>(json['reviewCountAfter']),
       schedulerId: serializer.fromJson<String>(json['schedulerId']),
       schedulerVersion: serializer.fromJson<int>(json['schedulerVersion']),
       presetVersionId: serializer.fromJson<PresetVersionId>(
@@ -9056,6 +9254,14 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
       'dueBefore': serializer.toJson<DateTime?>(dueBefore),
       'dueAfter': serializer.toJson<DateTime?>(dueAfter),
       'undoneEventId': serializer.toJson<ReviewEventId?>(undoneEventId),
+      'stateAfter': serializer.toJson<String?>(
+        $ReviewEventsTable.$converterstateAftern.toJson(stateAfter),
+      ),
+      'intervalAfter': serializer.toJson<Duration?>(intervalAfter),
+      'easeAfter': serializer.toJson<double?>(easeAfter),
+      'stepAfter': serializer.toJson<int?>(stepAfter),
+      'lapsesAfter': serializer.toJson<int?>(lapsesAfter),
+      'reviewCountAfter': serializer.toJson<int?>(reviewCountAfter),
       'schedulerId': serializer.toJson<String>(schedulerId),
       'schedulerVersion': serializer.toJson<int>(schedulerVersion),
       'presetVersionId': serializer.toJson<PresetVersionId>(presetVersionId),
@@ -9075,6 +9281,12 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
     Value<DateTime?> dueBefore = const Value.absent(),
     Value<DateTime?> dueAfter = const Value.absent(),
     Value<ReviewEventId?> undoneEventId = const Value.absent(),
+    Value<StudyCardState?> stateAfter = const Value.absent(),
+    Value<Duration?> intervalAfter = const Value.absent(),
+    Value<double?> easeAfter = const Value.absent(),
+    Value<int?> stepAfter = const Value.absent(),
+    Value<int?> lapsesAfter = const Value.absent(),
+    Value<int?> reviewCountAfter = const Value.absent(),
     String? schedulerId,
     int? schedulerVersion,
     PresetVersionId? presetVersionId,
@@ -9093,6 +9305,16 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
     undoneEventId: undoneEventId.present
         ? undoneEventId.value
         : this.undoneEventId,
+    stateAfter: stateAfter.present ? stateAfter.value : this.stateAfter,
+    intervalAfter: intervalAfter.present
+        ? intervalAfter.value
+        : this.intervalAfter,
+    easeAfter: easeAfter.present ? easeAfter.value : this.easeAfter,
+    stepAfter: stepAfter.present ? stepAfter.value : this.stepAfter,
+    lapsesAfter: lapsesAfter.present ? lapsesAfter.value : this.lapsesAfter,
+    reviewCountAfter: reviewCountAfter.present
+        ? reviewCountAfter.value
+        : this.reviewCountAfter,
     schedulerId: schedulerId ?? this.schedulerId,
     schedulerVersion: schedulerVersion ?? this.schedulerVersion,
     presetVersionId: presetVersionId ?? this.presetVersionId,
@@ -9119,6 +9341,20 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
       undoneEventId: data.undoneEventId.present
           ? data.undoneEventId.value
           : this.undoneEventId,
+      stateAfter: data.stateAfter.present
+          ? data.stateAfter.value
+          : this.stateAfter,
+      intervalAfter: data.intervalAfter.present
+          ? data.intervalAfter.value
+          : this.intervalAfter,
+      easeAfter: data.easeAfter.present ? data.easeAfter.value : this.easeAfter,
+      stepAfter: data.stepAfter.present ? data.stepAfter.value : this.stepAfter,
+      lapsesAfter: data.lapsesAfter.present
+          ? data.lapsesAfter.value
+          : this.lapsesAfter,
+      reviewCountAfter: data.reviewCountAfter.present
+          ? data.reviewCountAfter.value
+          : this.reviewCountAfter,
       schedulerId: data.schedulerId.present
           ? data.schedulerId.value
           : this.schedulerId,
@@ -9146,6 +9382,12 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
           ..write('dueBefore: $dueBefore, ')
           ..write('dueAfter: $dueAfter, ')
           ..write('undoneEventId: $undoneEventId, ')
+          ..write('stateAfter: $stateAfter, ')
+          ..write('intervalAfter: $intervalAfter, ')
+          ..write('easeAfter: $easeAfter, ')
+          ..write('stepAfter: $stepAfter, ')
+          ..write('lapsesAfter: $lapsesAfter, ')
+          ..write('reviewCountAfter: $reviewCountAfter, ')
           ..write('schedulerId: $schedulerId, ')
           ..write('schedulerVersion: $schedulerVersion, ')
           ..write('presetVersionId: $presetVersionId, ')
@@ -9155,7 +9397,7 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     studyCardId,
     kind,
@@ -9167,11 +9409,17 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
     dueBefore,
     dueAfter,
     undoneEventId,
+    stateAfter,
+    intervalAfter,
+    easeAfter,
+    stepAfter,
+    lapsesAfter,
+    reviewCountAfter,
     schedulerId,
     schedulerVersion,
     presetVersionId,
     hlc,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -9187,6 +9435,12 @@ class ReviewEventRow extends DataClass implements Insertable<ReviewEventRow> {
           other.dueBefore == this.dueBefore &&
           other.dueAfter == this.dueAfter &&
           other.undoneEventId == this.undoneEventId &&
+          other.stateAfter == this.stateAfter &&
+          other.intervalAfter == this.intervalAfter &&
+          other.easeAfter == this.easeAfter &&
+          other.stepAfter == this.stepAfter &&
+          other.lapsesAfter == this.lapsesAfter &&
+          other.reviewCountAfter == this.reviewCountAfter &&
           other.schedulerId == this.schedulerId &&
           other.schedulerVersion == this.schedulerVersion &&
           other.presetVersionId == this.presetVersionId &&
@@ -9205,6 +9459,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
   final Value<DateTime?> dueBefore;
   final Value<DateTime?> dueAfter;
   final Value<ReviewEventId?> undoneEventId;
+  final Value<StudyCardState?> stateAfter;
+  final Value<Duration?> intervalAfter;
+  final Value<double?> easeAfter;
+  final Value<int?> stepAfter;
+  final Value<int?> lapsesAfter;
+  final Value<int?> reviewCountAfter;
   final Value<String> schedulerId;
   final Value<int> schedulerVersion;
   final Value<PresetVersionId> presetVersionId;
@@ -9222,6 +9482,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
     this.dueBefore = const Value.absent(),
     this.dueAfter = const Value.absent(),
     this.undoneEventId = const Value.absent(),
+    this.stateAfter = const Value.absent(),
+    this.intervalAfter = const Value.absent(),
+    this.easeAfter = const Value.absent(),
+    this.stepAfter = const Value.absent(),
+    this.lapsesAfter = const Value.absent(),
+    this.reviewCountAfter = const Value.absent(),
     this.schedulerId = const Value.absent(),
     this.schedulerVersion = const Value.absent(),
     this.presetVersionId = const Value.absent(),
@@ -9240,6 +9506,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
     this.dueBefore = const Value.absent(),
     this.dueAfter = const Value.absent(),
     this.undoneEventId = const Value.absent(),
+    this.stateAfter = const Value.absent(),
+    this.intervalAfter = const Value.absent(),
+    this.easeAfter = const Value.absent(),
+    this.stepAfter = const Value.absent(),
+    this.lapsesAfter = const Value.absent(),
+    this.reviewCountAfter = const Value.absent(),
     required String schedulerId,
     required int schedulerVersion,
     required PresetVersionId presetVersionId,
@@ -9267,6 +9539,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
     Expression<int>? dueBefore,
     Expression<int>? dueAfter,
     Expression<Uint8List>? undoneEventId,
+    Expression<String>? stateAfter,
+    Expression<int>? intervalAfter,
+    Expression<double>? easeAfter,
+    Expression<int>? stepAfter,
+    Expression<int>? lapsesAfter,
+    Expression<int>? reviewCountAfter,
     Expression<String>? schedulerId,
     Expression<int>? schedulerVersion,
     Expression<Uint8List>? presetVersionId,
@@ -9285,6 +9563,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
       if (dueBefore != null) 'due_before': dueBefore,
       if (dueAfter != null) 'due_after': dueAfter,
       if (undoneEventId != null) 'undone_event_id': undoneEventId,
+      if (stateAfter != null) 'state_after': stateAfter,
+      if (intervalAfter != null) 'interval_after': intervalAfter,
+      if (easeAfter != null) 'ease_after': easeAfter,
+      if (stepAfter != null) 'step_after': stepAfter,
+      if (lapsesAfter != null) 'lapses_after': lapsesAfter,
+      if (reviewCountAfter != null) 'review_count_after': reviewCountAfter,
       if (schedulerId != null) 'scheduler_id': schedulerId,
       if (schedulerVersion != null) 'scheduler_version': schedulerVersion,
       if (presetVersionId != null) 'preset_version_id': presetVersionId,
@@ -9305,6 +9589,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
     Value<DateTime?>? dueBefore,
     Value<DateTime?>? dueAfter,
     Value<ReviewEventId?>? undoneEventId,
+    Value<StudyCardState?>? stateAfter,
+    Value<Duration?>? intervalAfter,
+    Value<double?>? easeAfter,
+    Value<int?>? stepAfter,
+    Value<int?>? lapsesAfter,
+    Value<int?>? reviewCountAfter,
     Value<String>? schedulerId,
     Value<int>? schedulerVersion,
     Value<PresetVersionId>? presetVersionId,
@@ -9323,6 +9613,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
       dueBefore: dueBefore ?? this.dueBefore,
       dueAfter: dueAfter ?? this.dueAfter,
       undoneEventId: undoneEventId ?? this.undoneEventId,
+      stateAfter: stateAfter ?? this.stateAfter,
+      intervalAfter: intervalAfter ?? this.intervalAfter,
+      easeAfter: easeAfter ?? this.easeAfter,
+      stepAfter: stepAfter ?? this.stepAfter,
+      lapsesAfter: lapsesAfter ?? this.lapsesAfter,
+      reviewCountAfter: reviewCountAfter ?? this.reviewCountAfter,
       schedulerId: schedulerId ?? this.schedulerId,
       schedulerVersion: schedulerVersion ?? this.schedulerVersion,
       presetVersionId: presetVersionId ?? this.presetVersionId,
@@ -9389,6 +9685,28 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
         $ReviewEventsTable.$converterundoneEventIdn.toSql(undoneEventId.value),
       );
     }
+    if (stateAfter.present) {
+      map['state_after'] = Variable<String>(
+        $ReviewEventsTable.$converterstateAftern.toSql(stateAfter.value),
+      );
+    }
+    if (intervalAfter.present) {
+      map['interval_after'] = Variable<int>(
+        $ReviewEventsTable.$converterintervalAftern.toSql(intervalAfter.value),
+      );
+    }
+    if (easeAfter.present) {
+      map['ease_after'] = Variable<double>(easeAfter.value);
+    }
+    if (stepAfter.present) {
+      map['step_after'] = Variable<int>(stepAfter.value);
+    }
+    if (lapsesAfter.present) {
+      map['lapses_after'] = Variable<int>(lapsesAfter.value);
+    }
+    if (reviewCountAfter.present) {
+      map['review_count_after'] = Variable<int>(reviewCountAfter.value);
+    }
     if (schedulerId.present) {
       map['scheduler_id'] = Variable<String>(schedulerId.value);
     }
@@ -9427,6 +9745,12 @@ class ReviewEventsCompanion extends UpdateCompanion<ReviewEventRow> {
           ..write('dueBefore: $dueBefore, ')
           ..write('dueAfter: $dueAfter, ')
           ..write('undoneEventId: $undoneEventId, ')
+          ..write('stateAfter: $stateAfter, ')
+          ..write('intervalAfter: $intervalAfter, ')
+          ..write('easeAfter: $easeAfter, ')
+          ..write('stepAfter: $stepAfter, ')
+          ..write('lapsesAfter: $lapsesAfter, ')
+          ..write('reviewCountAfter: $reviewCountAfter, ')
           ..write('schedulerId: $schedulerId, ')
           ..write('schedulerVersion: $schedulerVersion, ')
           ..write('presetVersionId: $presetVersionId, ')
@@ -17342,6 +17666,12 @@ typedef $$ReviewEventsTableCreateCompanionBuilder =
       Value<DateTime?> dueBefore,
       Value<DateTime?> dueAfter,
       Value<ReviewEventId?> undoneEventId,
+      Value<StudyCardState?> stateAfter,
+      Value<Duration?> intervalAfter,
+      Value<double?> easeAfter,
+      Value<int?> stepAfter,
+      Value<int?> lapsesAfter,
+      Value<int?> reviewCountAfter,
       required String schedulerId,
       required int schedulerVersion,
       required PresetVersionId presetVersionId,
@@ -17361,6 +17691,12 @@ typedef $$ReviewEventsTableUpdateCompanionBuilder =
       Value<DateTime?> dueBefore,
       Value<DateTime?> dueAfter,
       Value<ReviewEventId?> undoneEventId,
+      Value<StudyCardState?> stateAfter,
+      Value<Duration?> intervalAfter,
+      Value<double?> easeAfter,
+      Value<int?> stepAfter,
+      Value<int?> lapsesAfter,
+      Value<int?> reviewCountAfter,
       Value<String> schedulerId,
       Value<int> schedulerVersion,
       Value<PresetVersionId> presetVersionId,
@@ -17511,6 +17847,38 @@ class $$ReviewEventsTableFilterComposer
         column: $table.dueAfter,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnWithTypeConverterFilters<StudyCardState?, StudyCardState, String>
+  get stateAfter => $composableBuilder(
+    column: $table.stateAfter,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Duration?, Duration, int> get intervalAfter =>
+      $composableBuilder(
+        column: $table.intervalAfter,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<double> get easeAfter => $composableBuilder(
+    column: $table.easeAfter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stepAfter => $composableBuilder(
+    column: $table.stepAfter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lapsesAfter => $composableBuilder(
+    column: $table.lapsesAfter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reviewCountAfter => $composableBuilder(
+    column: $table.reviewCountAfter,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<String> get schedulerId => $composableBuilder(
     column: $table.schedulerId,
@@ -17677,6 +18045,36 @@ class $$ReviewEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get stateAfter => $composableBuilder(
+    column: $table.stateAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get intervalAfter => $composableBuilder(
+    column: $table.intervalAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get easeAfter => $composableBuilder(
+    column: $table.easeAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stepAfter => $composableBuilder(
+    column: $table.stepAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lapsesAfter => $composableBuilder(
+    column: $table.lapsesAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reviewCountAfter => $composableBuilder(
+    column: $table.reviewCountAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get schedulerId => $composableBuilder(
     column: $table.schedulerId,
     builder: (column) => ColumnOrderings(column),
@@ -17803,6 +18201,34 @@ class $$ReviewEventsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<DateTime?, int> get dueAfter =>
       $composableBuilder(column: $table.dueAfter, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<StudyCardState?, String> get stateAfter =>
+      $composableBuilder(
+        column: $table.stateAfter,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<Duration?, int> get intervalAfter =>
+      $composableBuilder(
+        column: $table.intervalAfter,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<double> get easeAfter =>
+      $composableBuilder(column: $table.easeAfter, builder: (column) => column);
+
+  GeneratedColumn<int> get stepAfter =>
+      $composableBuilder(column: $table.stepAfter, builder: (column) => column);
+
+  GeneratedColumn<int> get lapsesAfter => $composableBuilder(
+    column: $table.lapsesAfter,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reviewCountAfter => $composableBuilder(
+    column: $table.reviewCountAfter,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get schedulerId => $composableBuilder(
     column: $table.schedulerId,
@@ -17956,6 +18382,12 @@ class $$ReviewEventsTableTableManager
                 Value<DateTime?> dueBefore = const Value.absent(),
                 Value<DateTime?> dueAfter = const Value.absent(),
                 Value<ReviewEventId?> undoneEventId = const Value.absent(),
+                Value<StudyCardState?> stateAfter = const Value.absent(),
+                Value<Duration?> intervalAfter = const Value.absent(),
+                Value<double?> easeAfter = const Value.absent(),
+                Value<int?> stepAfter = const Value.absent(),
+                Value<int?> lapsesAfter = const Value.absent(),
+                Value<int?> reviewCountAfter = const Value.absent(),
                 Value<String> schedulerId = const Value.absent(),
                 Value<int> schedulerVersion = const Value.absent(),
                 Value<PresetVersionId> presetVersionId = const Value.absent(),
@@ -17973,6 +18405,12 @@ class $$ReviewEventsTableTableManager
                 dueBefore: dueBefore,
                 dueAfter: dueAfter,
                 undoneEventId: undoneEventId,
+                stateAfter: stateAfter,
+                intervalAfter: intervalAfter,
+                easeAfter: easeAfter,
+                stepAfter: stepAfter,
+                lapsesAfter: lapsesAfter,
+                reviewCountAfter: reviewCountAfter,
                 schedulerId: schedulerId,
                 schedulerVersion: schedulerVersion,
                 presetVersionId: presetVersionId,
@@ -17992,6 +18430,12 @@ class $$ReviewEventsTableTableManager
                 Value<DateTime?> dueBefore = const Value.absent(),
                 Value<DateTime?> dueAfter = const Value.absent(),
                 Value<ReviewEventId?> undoneEventId = const Value.absent(),
+                Value<StudyCardState?> stateAfter = const Value.absent(),
+                Value<Duration?> intervalAfter = const Value.absent(),
+                Value<double?> easeAfter = const Value.absent(),
+                Value<int?> stepAfter = const Value.absent(),
+                Value<int?> lapsesAfter = const Value.absent(),
+                Value<int?> reviewCountAfter = const Value.absent(),
                 required String schedulerId,
                 required int schedulerVersion,
                 required PresetVersionId presetVersionId,
@@ -18009,6 +18453,12 @@ class $$ReviewEventsTableTableManager
                 dueBefore: dueBefore,
                 dueAfter: dueAfter,
                 undoneEventId: undoneEventId,
+                stateAfter: stateAfter,
+                intervalAfter: intervalAfter,
+                easeAfter: easeAfter,
+                stepAfter: stepAfter,
+                lapsesAfter: lapsesAfter,
+                reviewCountAfter: reviewCountAfter,
                 schedulerId: schedulerId,
                 schedulerVersion: schedulerVersion,
                 presetVersionId: presetVersionId,

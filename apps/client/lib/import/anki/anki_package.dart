@@ -25,15 +25,18 @@ enum AnkiFormat {
 ///
 /// Values keep Anki's meaning and units (for example [AnkiCard.due] depends
 /// on the card's queue); turning them into Memuki data is the importer's job.
-/// Call [close] when done; media is read from the archive on demand.
+/// Holds no open file until media is read, so it can be read on another
+/// isolate and sent back. Media is read from the file on demand; call
+/// [close] when done.
 class AnkiPackage {
   AnkiPackage._(
-    this._archive,
-    this._input,
+    this._path,
     this._media, {
     required this.format,
     required this.schedulerVersion,
     required this.createdSecs,
+    required this.creationOffset,
+    required this.rollover,
     required this.decks,
     required this.noteTypes,
     required this.notes,
@@ -49,14 +52,54 @@ class AnkiPackage {
   /// Collection creation (`col.crt`), in epoch seconds. Review-card due
   /// values count days from this.
   final int createdSecs;
+
+  /// Minutes west of UTC where the collection was created, or null for a
+  /// collection from before Anki kept it.
+  final int? creationOffset;
+
+  /// The hour a new Anki day starts.
+  final int rollover;
+
+  /// When Anki day [day] starts, for a due value counted in days. Anki
+  /// counts calendar days from the creation date where it was created, so
+  /// moving time zones does not shift them.
+  DateTime dayStart(int day) => dayStartOf(
+    day,
+    createdSecs: createdSecs,
+    creationOffset: creationOffset,
+    rollover: rollover,
+  );
+
+  /// [dayStart] for a collection created at [createdSecs], [creationOffset]
+  /// minutes west of UTC, with days starting at [rollover].
+  static DateTime dayStartOf(
+    int day, {
+    required int createdSecs,
+    required int? creationOffset,
+    required int rollover,
+  }) {
+    if (creationOffset == null) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        (createdSecs + day * Duration.secondsPerDay) * 1000,
+        isUtc: true,
+      );
+    }
+    final created = DateTime.fromMillisecondsSinceEpoch(
+      createdSecs * 1000,
+      isUtc: true,
+    ).subtract(Duration(minutes: creationOffset, hours: rollover));
+    return DateTime(created.year, created.month, created.day + day, rollover);
+  }
+
   final List<AnkiDeck> decks;
   final List<AnkiNoteType> noteTypes;
   final List<AnkiNote> notes;
   final List<AnkiCard> cards;
   final List<AnkiReview> reviews;
 
-  final Archive _archive;
-  final InputFileStream _input;
+  final String _path;
+  InputFileStream? _input;
+  Archive? _archive;
 
   /// Media file name → archive entry name.
   final Map<String, String> _media;
@@ -66,14 +109,22 @@ class AnkiPackage {
   /// The bytes of media file [name], or null if the package lacks it.
   Uint8List? readMedia(String name) {
     final entry = _media[name];
-    final bytes = entry == null ? null : _archive.find(entry)?.readBytes();
+    if (entry == null) return null;
+    final archive = _archive ??= ZipDecoder().decodeStream(
+      _input = InputFileStream(_path),
+    );
+    final bytes = archive.find(entry)?.readBytes();
     if (bytes == null) return null;
     return format == AnkiFormat.latest
         ? ZstdDecoder().decodeBytes(bytes)
         : bytes;
   }
 
-  void close() => _input.closeSync();
+  void close() {
+    _input?.closeSync();
+    _input = null;
+    _archive = null;
+  }
 
   /// Reads the package at [path]. Throws [FormatException] if it is not an
   /// Anki package or uses a schema newer than this reader knows.
@@ -100,16 +151,15 @@ class AnkiPackage {
             function: (a, b) =>
                 (a ?? '').toLowerCase().compareTo((b ?? '').toLowerCase()),
           );
-          return _read(db, format, archive, input, media);
+          return _read(db, format, path, media);
         } finally {
           db.close();
         }
       } finally {
         temp.deleteSync(recursive: true);
       }
-    } catch (_) {
+    } finally {
       input.closeSync();
-      rethrow;
     }
   }
 
@@ -144,8 +194,7 @@ class AnkiPackage {
   static AnkiPackage _read(
     Database db,
     AnkiFormat format,
-    Archive archive,
-    InputFileStream input,
+    String path,
     Map<String, String> media,
   ) {
     final col = db.select('SELECT * FROM col').single;
@@ -156,14 +205,27 @@ class AnkiPackage {
       );
     }
     final modern = version >= 18;
+    final conf = modern
+        ? {
+            for (final r in db.select(
+              'SELECT key AS k, val AS v FROM config WHERE key IN '
+              "('schedVer', 'sched2021', 'creationOffset', 'rollover')",
+            ))
+              r['k'] as String: jsonDecode(utf8.decode(r['v'] as Uint8List)),
+          }
+        : jsonDecode(col['conf'] as String) as Map<String, dynamic>;
+    final schedVer = (conf['schedVer'] as num?)?.toInt() ?? 1;
 
     return AnkiPackage._(
-      archive,
-      input,
+      path,
       media,
       format: format,
-      schedulerVersion: modern ? _modernSchedVer(db) : _legacySchedVer(col),
+      schedulerVersion: schedVer == 2 && conf['sched2021'] == true
+          ? 3
+          : schedVer,
       createdSecs: col['crt'] as int,
+      creationOffset: (conf['creationOffset'] as num?)?.toInt(),
+      rollover: (conf['rollover'] as num?)?.toInt() ?? 4,
       decks: modern ? _modernDecks(db) : _legacyDecks(col),
       noteTypes: modern ? _modernNoteTypes(db) : _legacyNoteTypes(col),
       notes: [
@@ -215,23 +277,6 @@ class AnkiPackage {
           ),
       ],
     );
-  }
-
-  static int _legacySchedVer(Row col) {
-    final conf = jsonDecode(col['conf'] as String) as Map<String, dynamic>;
-    final version = (conf['schedVer'] as num?)?.toInt() ?? 1;
-    return version == 2 && conf['sched2021'] == true ? 3 : version;
-  }
-
-  static int _modernSchedVer(Database db) {
-    final conf = {
-      for (final r in db.select(
-        "SELECT key AS k, val AS v FROM config WHERE key IN ('schedVer', 'sched2021')",
-      ))
-        r['k'] as String: jsonDecode(utf8.decode(r['v'] as Uint8List)),
-    };
-    final version = (conf['schedVer'] as num?)?.toInt() ?? 1;
-    return version == 2 && conf['sched2021'] == true ? 3 : version;
   }
 
   static List<AnkiDeck> _legacyDecks(Row col) => [

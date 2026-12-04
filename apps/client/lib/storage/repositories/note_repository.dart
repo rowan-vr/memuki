@@ -92,13 +92,60 @@ class NoteRepository {
     return _query((n) => n.id.isInQuery(tagged));
   }
 
+  /// The notes of a collection whose source reference starts with [prefix],
+  /// such as `anki:`, by reference, each with when it or one of its field
+  /// values last changed.
+  Future<Map<String, ({Note note, DateTime changed})>> notesBySource(
+    CollectionId collectionId,
+    String prefix,
+  ) async {
+    Expression<bool> filter($NotesTable n) =>
+        n.collectionId.equalsValue(collectionId) &
+        n.sourceReference.like('${prefix.replaceAll('%', r'\%')}%');
+    final notes = await _query(filter);
+    if (notes.isEmpty) return const {};
+    final changed = <NoteId, int>{};
+    void seen(NoteId id, Hlc hlc) {
+      if (hlc.millis > (changed[id] ?? 0)) changed[id] = hlc.millis;
+    }
+
+    for (final row in await (_db.select(_db.notes)..where(filter)).get()) {
+      seen(row.id, row.hlc);
+    }
+    final fields = _db.select(_db.noteFields).join([
+      innerJoin(_db.notes, _db.notes.id.equalsExp(_db.noteFields.noteId)),
+    ])..where(filter(_db.notes));
+    for (final row
+        in await fields.map((r) => r.readTable(_db.noteFields)).get()) {
+      seen(row.noteId, row.hlc);
+    }
+    return {
+      for (final note in notes)
+        ?note.source?.reference: (
+          note: note,
+          changed: DateTime.fromMillisecondsSinceEpoch(
+            changed[note.id] ?? 0,
+            isUtc: true,
+          ),
+        ),
+    };
+  }
+
   /// Creates a note. Its fields must belong to its note type, which must be
   /// in the same collection.
-  Future<void> createNote(Note note) => _changes.write((hlc) async {
-    await _requireNoteType(note);
-    await _db
-        .into(_db.notes)
-        .insert(
+  Future<void> createNote(Note note) => createNotes([note]);
+
+  /// Creates notes as [createNote] does, as one change. Throws if any of
+  /// them is invalid, creating none.
+  Future<void> createNotes(List<Note> notes) => _changes.write((hlc) async {
+    final noteTypes = <NoteTypeId, NoteTypeRow?>{};
+    final fieldIds = <NoteTypeId, Set<FieldDefinitionId>>{};
+    for (final note in notes) {
+      await _requireNoteType(note, noteTypes, fieldIds);
+    }
+    await _db.batch((b) {
+      b.insertAll(_db.notes, [
+        for (final note in notes)
           NotesCompanion.insert(
             id: note.id,
             collectionId: note.collectionId,
@@ -107,8 +154,11 @@ class NoteRepository {
             sourceReference: Value(note.source?.reference),
             hlc: hlc,
           ),
-        );
-    await _writeFields(note.id, note.fields, hlc);
+      ]);
+      for (final note in notes) {
+        _addFields(b, note.id, note.fields, hlc);
+      }
+    });
   });
 
   /// Saves a note's field values and source. Fields missing from
@@ -267,14 +317,25 @@ class NoteRepository {
             ..where((n) => n.id.equalsValue(id) & _db.isVisibleNote(n.id)))
           .getSingleOrNull();
 
-  Future<void> _requireNoteType(Note note) async {
-    final noteType =
-        await (_db.select(_db.noteTypes)..where(
-              (t) =>
-                  t.id.equalsValue(note.noteTypeId) &
-                  _db.isVisibleNoteType(t.id),
-            ))
-            .getSingleOrNull();
+  /// Checks [note] against its note type. [noteTypes] and [fieldIds] keep
+  /// what was read, for checking more notes.
+  Future<void> _requireNoteType(
+    Note note, [
+    Map<NoteTypeId, NoteTypeRow?>? noteTypes,
+    Map<NoteTypeId, Set<FieldDefinitionId>>? fieldIds,
+  ]) async {
+    noteTypes ??= {};
+    fieldIds ??= {};
+    if (!noteTypes.containsKey(note.noteTypeId)) {
+      noteTypes[note.noteTypeId] =
+          await (_db.select(_db.noteTypes)..where(
+                (t) =>
+                    t.id.equalsValue(note.noteTypeId) &
+                    _db.isVisibleNoteType(t.id),
+              ))
+              .getSingleOrNull();
+    }
+    final noteType = noteTypes[note.noteTypeId];
     if (noteType == null) {
       throw EntityNotFoundException(
         'Note type ${note.noteTypeId} does not exist',
@@ -285,14 +346,16 @@ class NoteRepository {
         'Note type ${note.noteTypeId} is in another collection',
       );
     }
-    final fields =
-        await (_db.select(_db.fieldDefinitions)..where(
-              (f) =>
-                  f.noteTypeId.equalsValue(note.noteTypeId) &
-                  _db.isVisibleFieldDefinition(f.id),
-            ))
-            .get();
-    final known = {for (final f in fields) f.id};
+    final known = fieldIds[note.noteTypeId] ??= {
+      for (final f
+          in await (_db.select(_db.fieldDefinitions)..where(
+                (f) =>
+                    f.noteTypeId.equalsValue(note.noteTypeId) &
+                    _db.isVisibleFieldDefinition(f.id),
+              ))
+              .get())
+        f.id,
+    };
     final unknown = note.fields.keys.where((id) => !known.contains(id));
     if (unknown.isNotEmpty) {
       throw NoteTypeMismatchException(
@@ -316,7 +379,14 @@ class NoteRepository {
     NoteId noteId,
     Map<FieldDefinitionId, String> fields,
     Hlc hlc,
-  ) => _db.batch((b) {
+  ) => _db.batch((b) => _addFields(b, noteId, fields, hlc));
+
+  void _addFields(
+    Batch b,
+    NoteId noteId,
+    Map<FieldDefinitionId, String> fields,
+    Hlc hlc,
+  ) {
     b.insertAllOnConflictUpdate(_db.noteFields, [
       for (final MapEntry(:key, :value) in fields.entries)
         NoteFieldsCompanion.insert(
@@ -340,7 +410,7 @@ class NoteRepository {
         [...ids, plainTextOf(value)],
       );
     }
-  });
+  }
 
   /// Loads the notes matching [filter] with their field values.
   Future<List<Note>> _query(

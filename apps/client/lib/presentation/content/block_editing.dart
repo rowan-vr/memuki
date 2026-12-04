@@ -136,6 +136,9 @@ class BlockEditing {
           block.content(block.mark.content ?? const [], block.changeContent),
     ),
     'forms': BlockEditing(label: (_) => 'forms'),
+    'note': BlockEditing(label: (_) => 'note'),
+    'senses': BlockEditing(label: (_) => 'senses'),
+    'xref': BlockEditing(label: (_) => 'xref'),
   };
 
   /// A meaning of a word: its tags in a row, with a button to add one, then

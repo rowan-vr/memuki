@@ -94,4 +94,30 @@ void main() {
       expect(() => ContentHash.parse('abc'), throwsFormatException);
     });
   });
+
+  group('ReviewEventId.derive', () {
+    final card = StudyCardId.parse('018f4a2b-1c3d-7e4f-8a5b-6c7d8e9f0a1d');
+
+    test('is deterministic and a version 8 UUID', () {
+      final id = ReviewEventId.derive(card, 1700000000000);
+      expect(id, ReviewEventId.derive(card, 1700000000000));
+      expect(id.value[14], '8');
+    });
+
+    test('differs per source ID and per card', () {
+      expect(
+        ReviewEventId.derive(card, 1),
+        isNot(ReviewEventId.derive(card, 2)),
+      );
+      expect(
+        ReviewEventId.derive(card, 1),
+        isNot(
+          ReviewEventId.derive(
+            StudyCardId.parse('018f4a2b-1c3d-7e4f-8a5b-6c7d8e9f0a1e'),
+            1,
+          ),
+        ),
+      );
+    });
+  });
 }

@@ -65,6 +65,11 @@ List<CardMade> cardsMade(
   ];
 }
 
+/// Whether [template] is a cloze template: one that places a field with
+/// `display=cloze`.
+bool isClozeTemplate(StudyCardTemplate template) =>
+    _clozeFields(parseContent(template.source).nodes).isNotEmpty;
+
 /// The names of the fields [nodes], a template, places with
 /// `display=cloze`, at any depth.
 Set<String> _clozeFields(List<ContentNode> nodes) => {
