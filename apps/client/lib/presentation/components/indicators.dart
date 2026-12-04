@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 
@@ -84,9 +86,13 @@ class ProgressLine extends StatelessWidget {
 /// Stands in for content while it loads: pulses [child], built of
 /// [SkeletonBar]s in the shape of what is coming. Still where animations
 /// are turned off.
+///
+/// It can also wrap content that is being read again, pulsing only while
+/// [pulsing] and settling back to full opacity after.
 class Skeleton extends StatefulWidget {
-  const Skeleton({super.key, required this.child});
+  const Skeleton({super.key, this.pulsing = true, required this.child});
 
+  final bool pulsing;
   final Widget child;
 
   @override
@@ -99,15 +105,29 @@ class _SkeletonState extends State<Skeleton>
     vsync: this,
     duration: const Duration(milliseconds: 900),
     lowerBound: 0.45,
+    // Content that is not being read again starts out fully shown.
+    value: widget.pulsing ? null : 1,
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Motion.enabled(context)) {
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(Skeleton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pulsing != oldWidget.pulsing) _update();
+  }
+
+  void _update() {
+    if (!Motion.enabled(context)) {
+      _pulse.value = 1;
+    } else if (widget.pulsing) {
       _pulse.repeat(reverse: true);
     } else {
-      _pulse.value = 1;
+      unawaited(_pulse.animateTo(1, curve: Motion.settle));
     }
   }
 

@@ -415,6 +415,30 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       expect(opacity(), 1);
     });
+
+    testWidgets('Skeleton pulses content only while it is read again, then '
+        'settles', (tester) async {
+      double opacity() => tester
+          .widget<FadeTransition>(find.byType(FadeTransition).last)
+          .opacity
+          .value;
+      Widget skeleton({required bool pulsing}) =>
+          Skeleton(pulsing: pulsing, child: const Text('12'));
+      await _pump(tester, skeleton(pulsing: false));
+      expect(opacity(), 1);
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(opacity(), 1);
+
+      await _pump(tester, skeleton(pulsing: true));
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(opacity(), lessThan(1));
+
+      await _pump(tester, skeleton(pulsing: false));
+      await tester.pump(const Duration(seconds: 1));
+      expect(opacity(), 1);
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(opacity(), 1);
+    });
   });
 
   group('Panel', () {

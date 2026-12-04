@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import '../../scheduler/study_queue.dart';
 import '../../services/built_in_note_types.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
+import '../../storage/repositories/watch_tables.dart';
 import '../browse/browse_screen.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
@@ -41,21 +41,45 @@ final deckQueuesProvider = StreamProvider.autoDispose
       final service = ref.watch(studyQueueServiceProvider);
       // Deck changes, and a deck's choice of preset, come through here.
       await ref.watch(decksProvider(collection).future);
-      Future<Map<DeckId, DeckStudy>> queues() => service.deckQueues(collection);
-      yield await queues();
-      await for (final _ in db.tableUpdates(
-        TableUpdateQuery.onAllTables([
+      yield* watchTables(
+        db,
+        [
           db.studyCards,
           db.schedulingStates,
           db.reviewEvents,
           // Limits; a deck's choice of preset comes through decksProvider.
           db.presets,
           db.presetVersions,
-        ]),
-      )) {
-        yield await queues();
-      }
+        ],
+        () async {
+          final updating = ref.read(
+            deckQueuesUpdatingProvider(collection).notifier,
+          );
+          // After the frame: providers can't change while widgets build.
+          await Future<void>(() {});
+          updating.set(true);
+          try {
+            return await service.deckQueues(collection);
+          } finally {
+            updating.set(false);
+          }
+        },
+      );
     });
+
+/// Whether the counts of [deckQueuesProvider] are being read, e.g. again
+/// after a study session, so screens can pulse them meanwhile.
+final deckQueuesUpdatingProvider =
+    NotifierProvider.family<DeckQueuesUpdating, bool, CollectionId>(
+      (_) => DeckQueuesUpdating(),
+    );
+
+class DeckQueuesUpdating extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool updating) => state = updating;
+}
 
 /// The collection the app works on, with a picker to switch and a menu to
 /// manage collections, and its decks as a tree with what each has to study
@@ -207,6 +231,8 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     final queues = active == null
         ? const <DeckId, DeckStudy>{}
         : ref.watch(deckQueuesProvider(active)).value ?? const {};
+    final updating =
+        active != null && ref.watch(deckQueuesUpdatingProvider(active));
     final tree = _DeckTree(decks ?? const []);
     return Screen(
       maxWidth: PageWidth.standard,
@@ -263,6 +289,7 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
                           depth: depth,
                           queue: queues[deck.id]?.queue,
                           burned: queues[deck.id]?.burned ?? 0,
+                          updating: updating,
                           collapsed: tree.hasChildren(deck.id)
                               ? _collapsed.contains(deck.id)
                               : null,
@@ -435,6 +462,7 @@ class _DeckRow extends StatelessWidget {
     required this.depth,
     required this.queue,
     required this.burned,
+    required this.updating,
     required this.collapsed,
     required this.onToggle,
     required this.onBrowse,
@@ -450,6 +478,9 @@ class _DeckRow extends StatelessWidget {
 
   /// Burned cards to review, offered in the menu when there are any.
   final int burned;
+
+  /// Whether [queue] is being read again; its counts pulse meanwhile.
+  final bool updating;
   final bool? collapsed;
   final VoidCallback onToggle;
   final VoidCallback onBrowse;
@@ -510,13 +541,16 @@ class _DeckRow extends StatelessWidget {
                       queue.reviewCount,
                     ),
                     child: ExcludeSemantics(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _Count(queue.newCount, colors.accent.base),
-                          _Count(queue.learningCount, colors.again.base),
-                          _Count(queue.reviewCount, colors.good.base),
-                        ],
+                      child: Skeleton(
+                        pulsing: updating,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _Count(queue.newCount, colors.accent.base),
+                            _Count(queue.learningCount, colors.again.base),
+                            _Count(queue.reviewCount, colors.good.base),
+                          ],
+                        ),
                       ),
                     ),
                   ),
