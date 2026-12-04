@@ -447,6 +447,7 @@ Quality:
 - Database migrations.
 - Secure transport.
 - Logging and basic monitoring.
+- Account web page: sign-in methods, devices, and account deletion.
 
 ### Synchronization
 
@@ -473,11 +474,11 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Decision | Status |
 |---|---|
 | Server relays change batches; clients merge | Decided |
-| Server implementation language (Go or Dart) | Open |
-| End-to-end encryption: default, optional, or deferred | Open |
+| Server implementation language: Go | Decided |
+| End-to-end encryption, on by default for every collection | Decided |
 | Self-hosting support | Enabled by relay design; packaging open |
-| Protocol schema format in `contracts/sync` | Open |
-| Authentication method | Open |
+| Protocol schema format in `contracts/sync`: Protobuf | Decided |
+| Authentication: passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC; no email stored | Decided |
 
 ### Acceptance Criteria
 
