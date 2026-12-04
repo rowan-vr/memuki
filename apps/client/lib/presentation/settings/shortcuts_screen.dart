@@ -45,61 +45,56 @@ class ShortcutsScreen extends ConsumerWidget {
     }
 
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.settingsShortcuts,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Entrance(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      l10n.shortcutsIntro,
-                      style: context.type.body.copyWith(
-                        color: context.colors.textMuted,
-                      ),
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Entrance(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.shortcutsIntro,
+                    style: context.type.body.copyWith(
+                      color: context.colors.textMuted,
                     ),
-                    const SizedBox(height: Spacing.md),
-                    Panel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (i, action) in ReviewAction.values.indexed)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                top: i == 0
-                                    ? 0
-                                    : context.layout.dense(Spacing.md),
-                              ),
-                              child: _ActionRow(
-                                label: actionName(l10n, action),
-                                chords: shortcuts.keys[action]!,
-                                onAdd: () => add(action),
-                                onRemove: (chord) =>
-                                    change((s) => s.remove(action, chord)),
-                              ),
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, action) in ReviewAction.values.indexed)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0
+                                  ? 0
+                                  : context.layout.dense(Spacing.md),
                             ),
-                        ],
-                      ),
+                            child: _ActionRow(
+                              label: actionName(l10n, action),
+                              chords: shortcuts.keys[action]!,
+                              onAdd: () => add(action),
+                              onRemove: (chord) =>
+                                  change((s) => s.remove(action, chord)),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: Spacing.md),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Button(
-                        label: l10n.shortcutReset,
-                        kind: ButtonKind.secondary,
-                        onPressed: () =>
-                            change((_) => ReviewShortcuts.defaults),
-                      ),
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Button(
+                      label: l10n.shortcutReset,
+                      kind: ButtonKind.secondary,
+                      onPressed: () => change((_) => ReviewShortcuts.defaults),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

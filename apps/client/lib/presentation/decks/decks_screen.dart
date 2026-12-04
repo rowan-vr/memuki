@@ -209,98 +209,92 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
         : ref.watch(deckQueuesProvider(active)).value ?? const {};
     final tree = _DeckTree(decks ?? const []);
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.navDecks,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (collection != null)
-                    _CollectionBar(
-                      collection: collection,
-                      collections: collections,
-                      onPick: (id) =>
-                          ref.read(pickedCollectionProvider.notifier).pick(id),
-                      onNew: _newCollection,
-                      onRename: () => _renameCollection(collection),
-                      onDelete: collections.length < 2
-                          ? null
-                          : () => _deleteCollection(collection, collections),
-                    ),
-                  const SizedBox(height: Spacing.lg),
-                  if (failed)
-                    LoadError(
-                      onRetry: () => ref.invalidate(decksProvider(active!)),
-                    )
-                  else if (decks == null)
-                    const _Loading()
-                  else if (decks.isEmpty)
-                    EmptyState(
-                      icon: MemukiIcons.decks,
-                      title: l10n.decksEmptyTitle,
-                      body: l10n.decksEmpty,
-                      actions: [
-                        Button(
-                          label: l10n.decksAdd,
-                          icon: MemukiIcons.add,
-                          onPressed: () => _addDeck(active!),
-                        ),
-                      ],
-                    )
-                  else
-                    RowGroup(
-                      children: [
-                        for (final (deck, depth) in tree.ordered(
-                          collapsed: _collapsed,
-                        ))
-                          _DeckRow(
-                            key: ValueKey(deck.id),
-                            deck: deck,
-                            depth: depth,
-                            queue: queues[deck.id]?.queue,
-                            burned: queues[deck.id]?.burned ?? 0,
-                            collapsed: tree.hasChildren(deck.id)
-                                ? _collapsed.contains(deck.id)
-                                : null,
-                            onToggle: () => setState(() {
-                              if (!_collapsed.remove(deck.id)) {
-                                _collapsed.add(deck.id);
-                              }
-                            }),
-                            onBrowse: () {
-                              ref
-                                  .read(browseDeckProvider.notifier)
-                                  .set(deck.id);
-                              const BrowseRoute().go(context);
-                            },
-                            onAddSubdeck: () =>
-                                _addDeck(deck.collectionId, parent: deck),
-                            onRename: () => _renameDeck(deck),
-                            onMove: () => _moveDeck(deck, tree),
-                            onDelete: () => _deleteDeck(deck, tree),
-                          ),
-                      ],
-                    ),
-                  if (decks != null && decks.isNotEmpty) ...[
-                    const SizedBox(height: Spacing.md),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Button(
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (collection != null)
+                  _CollectionBar(
+                    collection: collection,
+                    collections: collections,
+                    onPick: (id) =>
+                        ref.read(pickedCollectionProvider.notifier).pick(id),
+                    onNew: _newCollection,
+                    onRename: () => _renameCollection(collection),
+                    onDelete: collections.length < 2
+                        ? null
+                        : () => _deleteCollection(collection, collections),
+                  ),
+                const SizedBox(height: Spacing.lg),
+                if (failed)
+                  LoadError(
+                    onRetry: () => ref.invalidate(decksProvider(active!)),
+                  )
+                else if (decks == null)
+                  const _Loading()
+                else if (decks.isEmpty)
+                  EmptyState(
+                    icon: MemukiIcons.decks,
+                    title: l10n.decksEmptyTitle,
+                    body: l10n.decksEmpty,
+                    actions: [
+                      Button(
                         label: l10n.decksAdd,
                         icon: MemukiIcons.add,
                         onPressed: () => _addDeck(active!),
                       ),
+                    ],
+                  )
+                else
+                  RowGroup(
+                    children: [
+                      for (final (deck, depth) in tree.ordered(
+                        collapsed: _collapsed,
+                      ))
+                        _DeckRow(
+                          key: ValueKey(deck.id),
+                          deck: deck,
+                          depth: depth,
+                          queue: queues[deck.id]?.queue,
+                          burned: queues[deck.id]?.burned ?? 0,
+                          collapsed: tree.hasChildren(deck.id)
+                              ? _collapsed.contains(deck.id)
+                              : null,
+                          onToggle: () => setState(() {
+                            if (!_collapsed.remove(deck.id)) {
+                              _collapsed.add(deck.id);
+                            }
+                          }),
+                          onBrowse: () {
+                            ref.read(browseDeckProvider.notifier).set(deck.id);
+                            const BrowseRoute().go(context);
+                          },
+                          onAddSubdeck: () =>
+                              _addDeck(deck.collectionId, parent: deck),
+                          onRename: () => _renameDeck(deck),
+                          onMove: () => _moveDeck(deck, tree),
+                          onDelete: () => _deleteDeck(deck, tree),
+                        ),
+                    ],
+                  ),
+                if (decks != null && decks.isNotEmpty) ...[
+                  const SizedBox(height: Spacing.md),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Button(
+                      label: l10n.decksAdd,
+                      icon: MemukiIcons.add,
+                      onPressed: () => _addDeck(active!),
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ],

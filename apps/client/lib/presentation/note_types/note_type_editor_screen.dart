@@ -184,6 +184,7 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
     final draft = _draft;
     if (draft == null) {
       return Screen(
+        maxWidth: PageWidth.standard,
         title: l10n.settingsNoteTypes,
         body: const SizedBox.shrink(),
       );
@@ -195,6 +196,7 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
         if (!didPop) _leave();
       },
       child: Screen(
+        maxWidth: PageWidth.standard,
         title: _saved!.name,
         actions: [
           IconAction(
@@ -210,29 +212,24 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
         body: ListView(
           padding: const EdgeInsets.all(Spacing.lg),
           children: [
-            Align(
-              alignment: AlignmentDirectional.topStart,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.textScalerOf(context).scale(760),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if ([?_error, ...problems] case final shown
-                        when shown.isNotEmpty) ...[
-                      _Problems(problems: shown),
-                      const SizedBox(height: Spacing.lg),
-                    ],
-                    TextInput(controller: _name, label: l10n.noteTypeName),
-                    const SizedBox(height: Spacing.xl),
-                    SectionHeader(title: l10n.noteTypeFields),
-                    _Fields(draft: draft, onChanged: _change),
-                    const SizedBox(height: Spacing.xl),
-                    SectionHeader(title: l10n.noteTypeCards),
-                    _Cards(draft: draft, onChanged: _change),
+            PageWidth(
+              maxWidth: PageWidth.standard,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if ([?_error, ...problems] case final shown
+                      when shown.isNotEmpty) ...[
+                    _Problems(problems: shown),
+                    const SizedBox(height: Spacing.lg),
                   ],
-                ),
+                  TextInput(controller: _name, label: l10n.noteTypeName),
+                  const SizedBox(height: Spacing.xl),
+                  SectionHeader(title: l10n.noteTypeFields),
+                  _Fields(draft: draft, onChanged: _change),
+                  const SizedBox(height: Spacing.xl),
+                  SectionHeader(title: l10n.noteTypeCards),
+                  _Cards(draft: draft, onChanged: _change),
+                ],
               ),
             ),
           ],

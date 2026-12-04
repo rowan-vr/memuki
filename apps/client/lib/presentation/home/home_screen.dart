@@ -57,37 +57,33 @@ class HomeScreen extends ConsumerWidget {
         : ref.watch(decksProvider(collection)).value ?? const <Deck>[];
     final starts = readStudyStarts(ref.read(devicePreferencesProvider));
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.navHome,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (collection != null)
-                    Entrance(child: _Today(collection: collection)),
-                  if (sessions.isNotEmpty) ...[
-                    const SizedBox(height: Spacing.xl),
-                    SectionHeader(title: l10n.homeRecentSessions),
-                    RowGroup(
-                      children: [
-                        for (final session in sessions)
-                          _SessionRow(
-                            session: session,
-                            decks: decks,
-                            starts: starts,
-                          ),
-                      ],
-                    ),
-                  ],
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (collection != null)
+                  Entrance(child: _Today(collection: collection)),
+                if (sessions.isNotEmpty) ...[
+                  const SizedBox(height: Spacing.xl),
+                  SectionHeader(title: l10n.homeRecentSessions),
+                  RowGroup(
+                    children: [
+                      for (final session in sessions)
+                        _SessionRow(
+                          session: session,
+                          decks: decks,
+                          starts: starts,
+                        ),
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
