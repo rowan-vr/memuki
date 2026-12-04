@@ -99,69 +99,64 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final stats = statsLoad?.value;
     final failed = statsLoad != null && statsLoad.hasError && stats == null;
     return Screen(
+      maxWidth: 1400,
       title: l10n.statsTitle,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              // Wider at a large text size, up to the whole window.
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(1280),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: Spacing.sm,
-                    runSpacing: Spacing.sm,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      MenuChip<DeckId?>(
-                        semanticLabel: l10n.statsDeck,
-                        choices: [
-                          Choice(null, l10n.browseAllDecks),
-                          for (final (deck, depth) in tree)
-                            Choice(
-                              deck.id,
-                              '${'    ' * depth}${deck.name}',
-                              shortLabel: deck.name,
-                            ),
-                        ],
-                        selected: deckId,
-                        onSelected: (id) => setState(() => _deckId = id),
-                      ),
-                      SegmentedChoice(
-                        choices: [
-                          Choice(StatsPeriod.month, l10n.statsPeriodMonth),
-                          Choice(StatsPeriod.quarter, l10n.statsPeriodQuarter),
-                          Choice(StatsPeriod.year, l10n.statsPeriodYear),
-                          Choice(StatsPeriod.all, l10n.statsPeriodAll),
-                        ],
-                        selected: _period,
-                        onSelected: (p) => setState(() => _period = p),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  AnimatedSwitcher(
-                    duration: Motion.enabled(context)
-                        ? Motion.standard
-                        : Duration.zero,
-                    child: failed
-                        ? LoadError(
-                            onRetry: () => ref.invalidate(
-                              statsProvider((collection!, deckId)),
-                            ),
-                          )
-                        : stats == null
-                        ? const _Loading()
-                        : _Body(stats: stats, period: _period),
-                  ),
-                ],
-              ),
+          PageWidth(
+            maxWidth: 1400,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    MenuChip<DeckId?>(
+                      semanticLabel: l10n.statsDeck,
+                      choices: [
+                        Choice(null, l10n.browseAllDecks),
+                        for (final (deck, depth) in tree)
+                          Choice(
+                            deck.id,
+                            '${'    ' * depth}${deck.name}',
+                            shortLabel: deck.name,
+                          ),
+                      ],
+                      selected: deckId,
+                      onSelected: (id) => setState(() => _deckId = id),
+                    ),
+                    SegmentedChoice(
+                      choices: [
+                        Choice(StatsPeriod.month, l10n.statsPeriodMonth),
+                        Choice(StatsPeriod.quarter, l10n.statsPeriodQuarter),
+                        Choice(StatsPeriod.year, l10n.statsPeriodYear),
+                        Choice(StatsPeriod.all, l10n.statsPeriodAll),
+                      ],
+                      selected: _period,
+                      onSelected: (p) => setState(() => _period = p),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Spacing.md),
+                AnimatedSwitcher(
+                  duration: Motion.enabled(context)
+                      ? Motion.standard
+                      : Duration.zero,
+                  child: failed
+                      ? LoadError(
+                          onRetry: () => ref.invalidate(
+                            statsProvider((collection!, deckId)),
+                          ),
+                        )
+                      : stats == null
+                      ? const _Loading()
+                      : _Body(stats: stats, period: _period),
+                ),
+              ],
             ),
           ),
         ],

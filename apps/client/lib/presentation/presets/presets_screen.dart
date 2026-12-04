@@ -80,72 +80,68 @@ class PresetsScreen extends ConsumerWidget {
         ? const <Deck>[]
         : ref.watch(decksProvider(collection)).value ?? const <Deck>[];
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.settingsPresets,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.presetsIntro,
-                    style: context.type.body.copyWith(
-                      color: context.colors.textMuted,
-                    ),
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.presetsIntro,
+                  style: context.type.body.copyWith(
+                    color: context.colors.textMuted,
                   ),
-                  const SizedBox(height: Spacing.md),
-                  if (presets != null)
-                    RowGroup(
-                      children: [
-                        for (final preset in presets.all)
-                          ListRow(
-                            title: preset.name,
-                            // Decks follow the default unless they or a
-                            // parent pick another, so it has no count.
-                            subtitle: preset.id == presets.defaultId
-                                ? l10n.presetDefault
-                                : l10n.presetDeckCount(
-                                    decks
-                                        .where((d) => d.presetId == preset.id)
-                                        .length,
-                                  ),
-                            onTap: () =>
-                                PresetRoute(id: preset.id.value).go(context),
-                          ),
-                      ],
-                    ),
-                  const SizedBox(height: Spacing.md),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Button(
-                      label: l10n.presetsNew,
-                      icon: MemukiIcons.add,
-                      onPressed: presets == null
-                          ? null
-                          : () async {
-                              final base = presets.all.firstWhere(
-                                (p) => p.id == presets.defaultId,
-                              );
-                              final made = await createPreset(
-                                context,
-                                ref,
-                                collection!,
-                                base.version,
-                              );
-                              if (made != null && context.mounted) {
-                                PresetRoute(id: made.id.value).go(context);
-                              }
-                            },
-                    ),
+                ),
+                const SizedBox(height: Spacing.md),
+                if (presets != null)
+                  RowGroup(
+                    children: [
+                      for (final preset in presets.all)
+                        ListRow(
+                          title: preset.name,
+                          // Decks follow the default unless they or a
+                          // parent pick another, so it has no count.
+                          subtitle: preset.id == presets.defaultId
+                              ? l10n.presetDefault
+                              : l10n.presetDeckCount(
+                                  decks
+                                      .where((d) => d.presetId == preset.id)
+                                      .length,
+                                ),
+                          onTap: () =>
+                              PresetRoute(id: preset.id.value).go(context),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                const SizedBox(height: Spacing.md),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Button(
+                    label: l10n.presetsNew,
+                    icon: MemukiIcons.add,
+                    onPressed: presets == null
+                        ? null
+                        : () async {
+                            final base = presets.all.firstWhere(
+                              (p) => p.id == presets.defaultId,
+                            );
+                            final made = await createPreset(
+                              context,
+                              ref,
+                              collection!,
+                              base.version,
+                            );
+                            if (made != null && context.mounted) {
+                              PresetRoute(id: made.id.value).go(context);
+                            }
+                          },
+                  ),
+                ),
+              ],
             ),
           ),
         ],

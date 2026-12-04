@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/presentation/components/icons.dart';
 import 'package:memuki/presentation/components/screen.dart';
 import 'package:memuki/presentation/theme/app_theme.dart';
+import 'package:memuki/presentation/theme/spacing.dart';
 
 Future<void> _pump(WidgetTester tester, Widget home) =>
     tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: home));
@@ -123,5 +124,73 @@ void main() {
       final colors = tester.element(find.byType(IconAction)).colors;
       expect(tester.widget<Icon>(find.byType(Icon)).color, colors.textFaint);
     });
+  });
+
+  testWidgets('a page width centers the content and lines the title up', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      Screen(
+        title: 'Settings',
+        maxWidth: 800,
+        body: ListView(
+          padding: const EdgeInsets.all(Spacing.lg),
+          children: const [
+            PageWidth(
+              maxWidth: 800,
+              child: SizedBox(width: double.infinity, height: 40),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final content = tester.getRect(
+      find.descendant(
+        of: find.byType(PageWidth),
+        matching: find.byType(SizedBox),
+      ),
+    );
+    expect(content.left, 300);
+    expect(content.width, 800);
+    expect(tester.getTopLeft(find.text('Settings')).dx, content.left);
+  });
+
+  testWidgets('a narrow window fills the width inside the gutter', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      Screen(
+        title: 'Settings',
+        maxWidth: 800,
+        body: ListView(
+          padding: const EdgeInsets.all(Spacing.lg),
+          children: const [
+            PageWidth(
+              maxWidth: 800,
+              child: SizedBox(width: double.infinity, height: 40),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final content = tester.getRect(
+      find.descendant(
+        of: find.byType(PageWidth),
+        matching: find.byType(SizedBox),
+      ),
+    );
+    expect(content.left, Spacing.lg);
+    expect(content.right, 400 - Spacing.lg);
+    expect(tester.getTopLeft(find.text('Settings')).dx, Spacing.lg);
   });
 }

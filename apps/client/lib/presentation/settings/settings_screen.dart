@@ -49,34 +49,67 @@ class SettingsScreen extends ConsumerWidget {
         : ref.watch(presetsProvider(active)).value?.all.length;
     final muted = context.colors.textMuted;
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.navSettings,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionHeader(title: l10n.settingsThisDevice),
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: l10n.settingsThisDevice),
+                Entrance(
+                  child: RowGroup(
+                    children: [
+                      ListRow(
+                        leading: Icon(MemukiIcons.appearance, color: muted),
+                        title: l10n.settingsAppearance,
+                        subtitle: mode,
+                        onTap: () => const AppearanceRoute().go(context),
+                      ),
+                      ListRow(
+                        leading: Icon(MemukiIcons.typedAnswer, color: muted),
+                        title: l10n.settingsShortcuts,
+                        subtitle: l10n.settingsShortcutsDetail,
+                        onTap: () => const ShortcutsRoute().go(context),
+                      ),
+                    ],
+                  ),
+                ),
+                if (collection != null) ...[
+                  const SizedBox(height: Spacing.xl),
+                  SectionHeader(
+                    title: l10n.settingsCollectionGroup(collection.name),
+                  ),
                   Entrance(
+                    index: 1,
                     child: RowGroup(
                       children: [
                         ListRow(
-                          leading: Icon(MemukiIcons.appearance, color: muted),
-                          title: l10n.settingsAppearance,
-                          subtitle: mode,
-                          onTap: () => const AppearanceRoute().go(context),
+                          leading: Icon(MemukiIcons.library, color: muted),
+                          title: l10n.settingsNoteTypes,
+                          subtitle: switch (noteTypes) {
+                            final n? => l10n.settingsNoteTypesCount(n),
+                            null => null,
+                          },
+                          onTap: () => const NoteTypesRoute().go(context),
                         ),
                         ListRow(
-                          leading: Icon(MemukiIcons.typedAnswer, color: muted),
-                          title: l10n.settingsShortcuts,
-                          subtitle: l10n.settingsShortcutsDetail,
-                          onTap: () => const ShortcutsRoute().go(context),
+                          leading: Icon(MemukiIcons.study, color: muted),
+                          title: l10n.settingsPresets,
+                          subtitle: switch (presets) {
+                            final n? => l10n.settingsPresetsCount(n),
+                            null => null,
+                          },
+                          onTap: () => const PresetsRoute().go(context),
+                        ),
+                        ListRow(
+                          leading: Icon(MemukiIcons.lightTheme, color: muted),
+                          title: l10n.settingsDayStart,
+                          subtitle: _hour(context, collection.dayStart),
+                          onTap: () => _pickDayStart(context, ref, collection),
                         ),
                         ListRow(
                           leading: Icon(MemukiIcons.moveToDeck, color: muted),
@@ -87,46 +120,8 @@ class SettingsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (collection != null) ...[
-                    const SizedBox(height: Spacing.xl),
-                    SectionHeader(
-                      title: l10n.settingsCollectionGroup(collection.name),
-                    ),
-                    Entrance(
-                      index: 1,
-                      child: RowGroup(
-                        children: [
-                          ListRow(
-                            leading: Icon(MemukiIcons.library, color: muted),
-                            title: l10n.settingsNoteTypes,
-                            subtitle: switch (noteTypes) {
-                              final n? => l10n.settingsNoteTypesCount(n),
-                              null => null,
-                            },
-                            onTap: () => const NoteTypesRoute().go(context),
-                          ),
-                          ListRow(
-                            leading: Icon(MemukiIcons.study, color: muted),
-                            title: l10n.settingsPresets,
-                            subtitle: switch (presets) {
-                              final n? => l10n.settingsPresetsCount(n),
-                              null => null,
-                            },
-                            onTap: () => const PresetsRoute().go(context),
-                          ),
-                          ListRow(
-                            leading: Icon(MemukiIcons.lightTheme, color: muted),
-                            title: l10n.settingsDayStart,
-                            subtitle: _hour(context, collection.dayStart),
-                            onTap: () =>
-                                _pickDayStart(context, ref, collection),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ],

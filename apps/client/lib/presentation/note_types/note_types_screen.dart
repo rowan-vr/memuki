@@ -40,65 +40,61 @@ class NoteTypesScreen extends ConsumerWidget {
       _ => const AsyncLoading<List<NoteType>>(),
     };
     return Screen(
+      maxWidth: PageWidth.standard,
       title: l10n.settingsNoteTypes,
       body: ListView(
         padding: const EdgeInsets.all(Spacing.lg),
         children: [
-          Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.textScalerOf(context).scale(640),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  switch (noteTypes) {
-                    AsyncData(value: []) => Text(
-                      l10n.noteTypesEmpty,
-                      style: context.type.body.copyWith(
-                        color: context.colors.textMuted,
-                      ),
-                    ),
-                    AsyncData(:final value) => RowGroup(
-                      children: [
-                        for (final type in value)
-                          ListRow(
-                            title: type.name,
-                            subtitle: l10n.noteTypeSummary(
-                              type.fields.length,
-                              type.templates.length,
-                            ),
-                            onTap: () =>
-                                NoteTypeRoute(id: type.id.value).go(context),
-                          ),
-                      ],
-                    ),
-                    AsyncError(:final error) => throw error,
-                    _ => const SizedBox.shrink(),
-                  },
-                  const SizedBox(height: Spacing.md),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Menu(
-                      items: [
-                        for (final builtIn in builtInNoteTypes(l10n))
-                          MenuItem(
-                            label: builtIn.name,
-                            description: builtIn.description,
-                            onPressed: () =>
-                                _add(context, ref, collection.value!, builtIn),
-                          ),
-                      ],
-                      builder: (context, toggle) => Button(
-                        label: l10n.noteTypesAdd,
-                        icon: MemukiIcons.add,
-                        onPressed: collection.value == null ? null : toggle,
-                      ),
+          PageWidth(
+            maxWidth: PageWidth.standard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                switch (noteTypes) {
+                  AsyncData(value: []) => Text(
+                    l10n.noteTypesEmpty,
+                    style: context.type.body.copyWith(
+                      color: context.colors.textMuted,
                     ),
                   ),
-                ],
-              ),
+                  AsyncData(:final value) => RowGroup(
+                    children: [
+                      for (final type in value)
+                        ListRow(
+                          title: type.name,
+                          subtitle: l10n.noteTypeSummary(
+                            type.fields.length,
+                            type.templates.length,
+                          ),
+                          onTap: () =>
+                              NoteTypeRoute(id: type.id.value).go(context),
+                        ),
+                    ],
+                  ),
+                  AsyncError(:final error) => throw error,
+                  _ => const SizedBox.shrink(),
+                },
+                const SizedBox(height: Spacing.md),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Menu(
+                    items: [
+                      for (final builtIn in builtInNoteTypes(l10n))
+                        MenuItem(
+                          label: builtIn.name,
+                          description: builtIn.description,
+                          onPressed: () =>
+                              _add(context, ref, collection.value!, builtIn),
+                        ),
+                    ],
+                    builder: (context, toggle) => Button(
+                      label: l10n.noteTypesAdd,
+                      icon: MemukiIcons.add,
+                      onPressed: collection.value == null ? null : toggle,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -15,10 +15,15 @@ class Screen extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.onClose,
+    this.maxWidth,
   });
 
   final String title;
   final Widget body;
+
+  /// Centers the header at this width, to line up with a body laid out in a
+  /// [PageWidth] of the same width. Null leaves the header full width.
+  final double? maxWidth;
 
   /// Shows a close button in place of the back button, for a page shown
   /// beside other content rather than over it.
@@ -34,9 +39,54 @@ class Screen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(title: title, actions: actions, onClose: onClose),
+          if (maxWidth case final maxWidth?)
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                // The header pads its title inside itself, the body outside
+                // its PageWidth, so widen by that gutter to line them up.
+                constraints: BoxConstraints(
+                  maxWidth:
+                      MediaQuery.textScalerOf(context).scale(maxWidth) +
+                      2 * Spacing.lg,
+                ),
+                child: PageHeader(
+                  title: title,
+                  actions: actions,
+                  onClose: onClose,
+                ),
+              ),
+            )
+          else
+            PageHeader(title: title, actions: actions, onClose: onClose),
           Expanded(child: body),
         ],
+      ),
+    );
+  }
+}
+
+/// Centers a page's content in the space beside the navigation, no wider
+/// than [maxWidth] (wider at a large text size), so spare room on a wide
+/// window falls evenly on both sides. Narrower windows fill the width.
+class PageWidth extends StatelessWidget {
+  const PageWidth({super.key, required this.maxWidth, required this.child});
+
+  /// For pages of rows and forms: Home, Decks, Settings and its pages.
+  static const double standard = 800;
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.textScalerOf(context).scale(maxWidth),
+        ),
+        child: child,
       ),
     );
   }

@@ -420,6 +420,7 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
         if (!didPop) _leave();
       },
       child: Screen(
+        maxWidth: wide ? 640 + 200 : 640,
         title: deck == null ? preset.name : l10n.deckOptionsTitle(deck.name),
         actions: [
           if (_dirty)
@@ -456,63 +457,60 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
         ],
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(Spacing.lg),
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 640 + 200 : 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (presets != null && decks != null)
-                    _PresetBar(
-                      deck: deck,
-                      preset: preset,
-                      presets: presets.all,
-                      users: _users(preset.id, decks, presets.defaultId),
-                      isDefault: isDefault,
-                      onAssign: deck == null ? null : (id) => _assign(deck, id),
-                      onNew: deck == null ? null : () => _newForDeck(deck),
-                    ),
-                  SectionHeader(
-                    title: l10n.presetStudySettings,
-                    action: _AdvancedSwitch(
-                      value: _advanced,
-                      onChanged: _setAdvanced,
-                    ),
+          child: PageWidth(
+            maxWidth: wide ? 640 + 200 : 640,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (presets != null && decks != null)
+                  _PresetBar(
+                    deck: deck,
+                    preset: preset,
+                    presets: presets.all,
+                    users: _users(preset.id, decks, presets.defaultId),
+                    isDefault: isDefault,
+                    onAssign: deck == null ? null : (id) => _assign(deck, id),
+                    onNew: deck == null ? null : () => _newForDeck(deck),
                   ),
-                  if (hiddenErrors) ...[
-                    const SizedBox(height: Spacing.md),
-                    _HiddenErrors(onShow: () => _setAdvanced(true)),
-                  ],
-                  const SizedBox(height: Spacing.xl),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (wide)
-                        SizedBox(
-                          width: 200,
-                          child: _SectionNav(
-                            titles: [for (final s in sections) s.title],
-                            onSelected: (i) => Scrollable.ensureVisible(
-                              _sectionKeys[sections[i].title]!.currentContext!,
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOutCubic,
-                            ),
+                SectionHeader(
+                  title: l10n.presetStudySettings,
+                  action: _AdvancedSwitch(
+                    value: _advanced,
+                    onChanged: _setAdvanced,
+                  ),
+                ),
+                if (hiddenErrors) ...[
+                  const SizedBox(height: Spacing.md),
+                  _HiddenErrors(onShow: () => _setAdvanced(true)),
+                ],
+                const SizedBox(height: Spacing.xl),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (wide)
+                      SizedBox(
+                        width: 200,
+                        child: _SectionNav(
+                          titles: [for (final s in sections) s.title],
+                          onSelected: (i) => Scrollable.ensureVisible(
+                            _sectionKeys[sections[i].title]!.currentContext!,
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOutCubic,
                           ),
                         ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final s in sections)
-                              _section(s.title, s.children),
-                          ],
-                        ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final s in sections)
+                            _section(s.title, s.children),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
