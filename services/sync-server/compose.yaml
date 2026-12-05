@@ -1,6 +1,8 @@
-# Local PostgreSQL for development and tests:
+# Local PostgreSQL and a test OIDC provider (Dex) for development and tests:
 #   docker compose up -d
-#   DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki go run ./cmd/memuki-sync
+#   DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki?sslmode=disable \
+#     MEMUKI_PUBLIC_URL=http://localhost:8080 MEMUKI_PROVIDERS_FILE=dev/providers.json \
+#     go run ./cmd/memuki-sync
 #   TEST_DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki go test ./...
 services:
   postgres:
@@ -15,3 +17,11 @@ services:
       test: ["CMD", "pg_isready", "-U", "memuki"]
       interval: 2s
       retries: 15
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.0@sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes:
+      - ./dev/dex.yaml:/etc/dex/config.yaml:ro
+    ports:
+      - "127.0.0.1:5556:5556"

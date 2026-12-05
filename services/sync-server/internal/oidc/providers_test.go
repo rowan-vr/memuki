@@ -1,0 +1,170 @@
+package oidc
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc/oidctest"
+)
+
+func writeConfig(t *testing.T, json string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "providers.json")
+	if err := os.WriteFile(path, []byte(json), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func load(t *testing.T, fake *oidctest.Provider) *Provider {
+	t.Helper()
+	path := writeConfig(t, `{"oidc": [{"name": "My IdP", "issuer": "`+fake.URL+`", "client_id": "`+fake.ClientID+`", "client_secret": "s"}]}`)
+	providers, err := Load(context.Background(), path, "https://sync.example.org/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(providers) != 1 {
+		t.Fatalf("%d providers", len(providers))
+	}
+	return providers[0]
+}
+
+func TestLoadWithoutFile(t *testing.T) {
+	for _, path := range []string{"", filepath.Join(t.TempDir(), "missing.json")} {
+		if providers, err := Load(context.Background(), path, ""); providers != nil || err != nil {
+			t.Errorf("Load(%q) = %v, %v", path, providers, err)
+		}
+	}
+}
+
+func TestLoadRejectsBadConfig(t *testing.T) {
+	fake := oidctest.New(t, "client", "subject")
+	generic := `{"name": "IdP", "issuer": "` + fake.URL + `", "client_id": "client"}`
+	for name, tc := range map[string]struct{ json, publicURL, want string }{
+		"unknown field":       {`{"gogle": {}}`, "https://x", "unknown field"},
+		"no public URL":       {`{"oidc": [` + generic + `]}`, "", "MEMUKI_PUBLIC_URL"},
+		"no issuer":           {`{"oidc": [{"name": "IdP", "client_id": "c"}]}`, "https://x", "name and an issuer"},
+		"no client ID":        {`{"oidc": [{"name": "IdP", "issuer": "` + fake.URL + `"}]}`, "https://x", "client_id"},
+		"same name twice":     {`{"oidc": [` + generic + `, ` + generic + `]}`, "https://x", "two providers"},
+		"discovery fails":     {`{"oidc": [{"name": "IdP", "issuer": "` + fake.URL + `/nope", "client_id": "c"}]}`, "https://x", "discover"},
+		"Apple key missing":   {`{"apple": {"client_id": "c", "team_id": "t", "key_id": "k", "key_file": "/nonexistent.p8"}}`, "https://x", "key_file"},
+		"Apple key not a PEM": {`{"apple": {"client_id": "c", "team_id": "t", "key_id": "k", "key_file": "` + writeConfig(t, "nope") + `"}}`, "https://x", "key_file"},
+	} {
+		_, err := Load(context.Background(), writeConfig(t, tc.json), tc.publicURL)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want it to mention %q", name, err, tc.want)
+		}
+	}
+}
+
+func TestSignIn(t *testing.T) {
+	fake := oidctest.New(t, "client", "user-1")
+	p := load(t, fake)
+	if p.ID != "my-idp" || p.Name != "My IdP" {
+		t.Errorf("provider %q named %q", p.ID, p.Name)
+	}
+
+	authURL, start := p.Begin()
+	u, err := url.Parse(authURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if !strings.HasPrefix(authURL, fake.URL+"/authorize?") || q.Get("state") != start.State || q.Get("nonce") != start.Nonce ||
+		q.Get("code_challenge_method") != "S256" || q.Get("redirect_uri") != "https://sync.example.org"+CallbackPath ||
+		q.Get("scope") != "openid" {
+		t.Errorf("sign-in URL = %s", authURL)
+	}
+
+	fake.SetClaim("nonce", start.Nonce)
+	identity, err := p.Finish(context.Background(), "code", start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != (Identity{Issuer: fake.URL, Subject: "user-1"}) {
+		t.Errorf("identity = %+v", identity)
+	}
+	if fake.Verifier() != start.Verifier {
+		t.Error("PKCE verifier not sent with the code")
+	}
+}
+
+func TestFinishRejectsBadTokens(t *testing.T) {
+	for name, breakIt := range map[string]func(*oidctest.Provider){
+		"wrong nonce":    func(f *oidctest.Provider) { f.SetClaim("nonce", "other") },
+		"wrong audience": func(f *oidctest.Provider) { f.SetClaim("aud", "someone-else") },
+		"wrong issuer":   func(f *oidctest.Provider) { f.SetClaim("iss", "https://evil.example") },
+		"expired":        func(f *oidctest.Provider) { f.SetClaim("exp", 1) },
+		"no subject":     func(f *oidctest.Provider) { f.SetClaim("sub", "") },
+		"no ID token":    func(f *oidctest.Provider) { f.OmitIDToken() },
+	} {
+		fake := oidctest.New(t, "client", "user-1")
+		p := load(t, fake)
+		_, start := p.Begin()
+		fake.SetClaim("nonce", start.Nonce)
+		breakIt(fake)
+		if _, err := p.Finish(context.Background(), "code", start); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestMicrosoftIssuer(t *testing.T) {
+	const tenant = "9188040d-6c67-4c5b-b112-36a304b66dad"
+	iss := "https://login.microsoftonline.com/" + tenant + "/v2.0"
+	for name, tc := range map[string]struct {
+		iss, tid string
+		ok       bool
+	}{
+		"own tenant":   {iss, tenant, true},
+		"other tenant": {iss, "72f988bf-86f1-41af-91ab-2d7cd011db47", false},
+		"common":       {"https://login.microsoftonline.com/common/v2.0", "common", false},
+		"other host":   {"https://evil.example/" + tenant + "/v2.0", tenant, false},
+	} {
+		if got := microsoftIssuerOK(tc.iss, map[string]any{"tid": tc.tid}); got != tc.ok {
+			t.Errorf("%s: %v, want %v", name, got, tc.ok)
+		}
+	}
+
+	// Finish applies the check in place of the usual fixed issuer.
+	fake := oidctest.New(t, "client", "user-1")
+	p := load(t, fake)
+	p.checkIssuer = microsoftIssuerOK
+	_, start := p.Begin()
+	fake.SetClaim("nonce", start.Nonce)
+	if _, err := p.Finish(context.Background(), "code", start); err == nil || !strings.Contains(err.Error(), "unexpected issuer") {
+		t.Errorf("non-Microsoft issuer: err = %v", err)
+	}
+}
+
+func TestAppleSecret(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	secret, err := appleSecret(&appleConfig{ClientID: "net.example.auth", TeamID: "TEAM", KeyID: "KEY"}, key, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claims jwt.RegisteredClaims
+	token, err := jwt.ParseWithClaims(secret, &claims, func(*jwt.Token) (any, error) { return &key.PublicKey, nil },
+		jwt.WithValidMethods([]string{"ES256"}), jwt.WithAudience("https://appleid.apple.com"),
+		jwt.WithIssuer("TEAM"), jwt.WithSubject("net.example.auth"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token.Header["kid"] != "KEY" || claims.ExpiresAt.Sub(now) > 6*time.Minute {
+		t.Errorf("header %v, claims %+v", token.Header, claims)
+	}
+}

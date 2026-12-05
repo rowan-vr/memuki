@@ -44,3 +44,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
 .stack > * + * { margin-top: .5rem; }
 .note { margin-top: 1rem; }
+a.button {
+  display: block; text-align: center; text-decoration: none; font-weight: 600;
+  border-radius: 8px; padding: .625rem 1rem;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+a.button:hover { border-color: var(--accent); }
+a.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.error {
+  color: var(--accent); border: 1px solid currentColor; border-radius: 8px; padding: .5rem .75rem;
+}
+a { color: var(--accent); }

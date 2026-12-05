@@ -65,6 +65,38 @@ func (s *Store) CreateAccount(ctx context.Context, kind string, name []byte) (Se
 	return session, err
 }
 
+// SignIn signs a device in with a provider identity (issuer and subject). An
+// identity the server has not seen gets a new account; created reports that.
+func (s *Store) SignIn(ctx context.Context, issuer, subject, kind string, name []byte) (session Session, created bool, err error) {
+	// Two first sign-ins with the same identity can race; the loser of the
+	// insert finds the winner's account on its second pass.
+	for range 2 {
+		err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			var account string
+			err := tx.QueryRow(ctx, `SELECT account_id FROM identities WHERE issuer = $1 AND subject = $2`,
+				issuer, subject).Scan(&account)
+			if errors.Is(err, pgx.ErrNoRows) {
+				created = true
+				if err := tx.QueryRow(ctx, `INSERT INTO accounts DEFAULT VALUES RETURNING id`).Scan(&account); err != nil {
+					return err
+				}
+				_, err = tx.Exec(ctx, `INSERT INTO identities (issuer, subject, account_id) VALUES ($1, $2, $3)`,
+					issuer, subject, account)
+			}
+			if err != nil {
+				return err
+			}
+			session, err = addDevice(ctx, tx, account, kind, name)
+			return err
+		})
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "23505" { // unique_violation
+			return session, created, err
+		}
+		created = false
+	}
+	return session, created, err
+}
+
 func addDevice(ctx context.Context, tx pgx.Tx, account, kind string, name []byte) (Session, error) {
 	session := Session{Account: account}
 	if err := tx.QueryRow(ctx, `INSERT INTO devices (account_id, kind, name) VALUES ($1, $2, $3) RETURNING id`,
