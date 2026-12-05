@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 )
 
 //go:embed migrations/*.sql
@@ -36,7 +37,13 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	conn := stdlib.OpenDBFromPool(pool)
 	defer conn.Close()
-	provider, err := goose.NewProvider(goose.DialectPostgres, conn, files)
+	// An advisory lock lets one process migrate at a time when several start
+	// together (server instances, or test packages sharing a database).
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		return err
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, files, goose.WithSessionLocker(locker))
 	if err != nil {
 		return err
 	}
