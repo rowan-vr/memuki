@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -169,5 +170,108 @@ func TestPasskeyAddAndConfirm(t *testing.T) {
 	}
 	if !strings.Contains(b.do("GET", "/account").Body.String(), "Remove</button>") {
 		t.Error("confirmed, but no way to change methods")
+	}
+}
+
+func TestRemoveRequests(t *testing.T) {
+	fake, p := fakeProvider(t)
+	h, pool := testServerPool(t, Options{Providers: []*oidc.Provider{p}, Passkeys: relyingParty(t)})
+	b := &browser{t: t, h: h}
+	sub := rand.Text()
+	oidcAs(b, fake, "", sub)
+	auth := virtualwebauthn.NewAuthenticator()
+	first, second := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	registerAs(b, "add", &auth, first)
+	if rec := registerAs(b, "add", &auth, second); rec.Code != http.StatusNoContent { // excludes the first
+		t.Fatalf("second passkey: status %d: %s", rec.Code, rec.Body)
+	}
+	if rec := registerAs(b, "add", &auth, first); !strings.Contains(rec.Body.String(), "already registered") {
+		t.Errorf("same passkey again: status %d: %s", rec.Code, rec.Body)
+	}
+
+	passkeyID := func(cred virtualwebauthn.Credential) string { return base64.RawURLEncoding.EncodeToString(cred.ID) }
+	for name, tc := range map[string]struct {
+		form url.Values
+		want string
+	}{
+		"passkey":         {url.Values{"kind": {"passkey"}, "id": {passkeyID(first)}}, "/account?notice=removed"},
+		"bad passkey ID":  {url.Values{"kind": {"passkey"}, "id": {"!"}}, "/account"},
+		"unknown kind":    {url.Values{"kind": {"email"}}, "/account"},
+		"unknown subject": {url.Values{"kind": {"identity"}, "issuer": {fake.URL}, "subject": {"nobody"}}, "/account"},
+	} {
+		if got := post(b, "/account/methods/remove", tc.form).Header().Get("Location"); got != tc.want {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
+	}
+	if got := post(&browser{t: t, h: h}, "/account/methods/remove", url.Values{"kind": {"passkey"}}).Header().Get("Location"); got != "/account" {
+		t.Errorf("signed out: %s", got)
+	}
+
+	age(t, pool, b)
+	if got := post(b, "/account/delete", nil).Header().Get("Location"); got != "/account?notice=confirm-first" {
+		t.Errorf("delete with a stale session: %s", got)
+	}
+	if code := b.do("POST", "/account/passkey/add/begin").Code; code != http.StatusBadRequest {
+		t.Errorf("add with a stale session: status %d", code)
+	}
+}
+
+func TestPasskeyCeremonyMismatches(t *testing.T) {
+	h, _ := testServerPool(t, Options{Passkeys: relyingParty(t), DevSignIn: true})
+	mine, theirs := &browser{t: t, h: h}, &browser{t: t, h: h}
+	mine.do("POST", "/account/dev-signin")
+	theirs.do("POST", "/account/dev-signin")
+
+	// A ceremony begun for one account can't add a passkey to another.
+	_, c := ceremony(mine, "add")
+	if rec := finish(theirs, "add", "{}", c); !strings.Contains(rec.Body.String(), "too long") {
+		t.Errorf("another account's ceremony: status %d: %s", rec.Code, rec.Body)
+	}
+	_, c = ceremony(mine, "add")
+	if rec := finish(mine, "add", "{}", c); !strings.Contains(rec.Body.String(), "didn't work") {
+		t.Errorf("malformed response: status %d: %s", rec.Code, rec.Body)
+	}
+	if rec := finish(mine, "add", "{}", nil); !strings.Contains(rec.Body.String(), "expired") {
+		t.Errorf("add without begin: status %d: %s", rec.Code, rec.Body)
+	}
+
+	// Confirming, and the counter check.
+	auth := virtualwebauthn.NewAuthenticator()
+	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	registerAs(mine, "add", &auth, cred)
+	cred.Counter = 5
+	if rec := loginAs(mine, "confirm", auth, cred); rec.Code != http.StatusNoContent {
+		t.Fatalf("confirm: status %d: %s", rec.Code, rec.Body)
+	}
+	cred.Counter = 3
+	if rec := loginAs(mine, "confirm", auth, cred); rec.Code != http.StatusBadRequest {
+		t.Errorf("counter went backwards: status %d", rec.Code)
+	}
+	if rec := finish(mine, "confirm", "{}", nil); !strings.Contains(rec.Body.String(), "expired") {
+		t.Errorf("confirm without begin: status %d: %s", rec.Code, rec.Body)
+	}
+	signedOut := &browser{t: t, h: h}
+	for _, path := range []string{"/account/passkey/confirm/begin", "/account/passkey/confirm/finish", "/account/passkey/add/finish"} {
+		if rec := signedOut.do("POST", path); !strings.Contains(rec.Body.String(), "signed out") {
+			t.Errorf("%s signed out: status %d: %s", path, rec.Code, rec.Body)
+		}
+	}
+
+	// A user handle that isn't an account ID finds no account.
+	stranger := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserHandle: []byte("short")})
+	if rec := login(&browser{t: t, h: h}, stranger, cred); rec.Code != http.StatusBadRequest {
+		t.Errorf("odd user handle: status %d", rec.Code)
+	}
+}
+
+func TestAccountChangesWhenTheDatabaseFails(t *testing.T) {
+	h, pool := testServerPool(t, Options{Passkeys: relyingParty(t), DevSignIn: true})
+	b := &browser{t: t, h: h}
+	b.do("POST", "/account/dev-signin")
+	pool.Close()
+	for _, path := range []string{"/account/methods/remove", "/account/passkey/add/begin", "/account/passkey/confirm/begin"} {
+		if code := b.do("POST", path).Code; code != http.StatusInternalServerError {
+			t.Errorf("%s: status %d, want 500", path, code)
+		}
 	}
 }
