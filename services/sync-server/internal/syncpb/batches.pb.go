@@ -126,7 +126,7 @@ func (x *PushResponse) GetSeq() uint64 {
 	return 0
 }
 
-// GET /v1/collections/{collection_id}/batches?after=<seq> answers a
+// `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
 // BatchPage of the batches after seq (0 for all), oldest first. A collection
 // nobody has pushed to yet answers 404.
 type BatchPage struct {

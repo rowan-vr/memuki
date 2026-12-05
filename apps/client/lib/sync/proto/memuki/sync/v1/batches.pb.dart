@@ -154,7 +154,7 @@ class PushResponse extends $pb.GeneratedMessage {
   void clearSeq() => $_clearField(1);
 }
 
-/// GET /v1/collections/{collection_id}/batches?after=<seq> answers a
+/// `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
 /// BatchPage of the batches after seq (0 for all), oldest first. A collection
 /// nobody has pushed to yet answers 404.
 class BatchPage extends $pb.GeneratedMessage {
