@@ -20,6 +20,12 @@ func (b *browser) do(method, path string, header ...string) *httptest.ResponseRe
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
 	}
+	return b.send(req)
+}
+
+// send makes a request with the session cookie and keeps the one it gets back.
+func (b *browser) send(req *http.Request) *httptest.ResponseRecorder {
+	b.t.Helper()
 	if b.cookie != nil {
 		req.AddCookie(b.cookie)
 	}
