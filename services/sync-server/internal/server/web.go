@@ -3,11 +3,13 @@ package server
 import (
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"time"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/batches"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 )
 
@@ -16,6 +18,7 @@ var webFiles embed.FS
 
 var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006, 15:04 UTC") },
+	"size": size,
 }).ParseFS(webFiles, "web/*.html"))
 
 const sessionCookie = "memuki_session"
@@ -48,6 +51,7 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 	web.HandleFunc("POST /account/methods/remove", s.removeMethod)
 	web.HandleFunc("GET /account/delete", s.deletePage)
 	web.HandleFunc("POST /account/delete", s.deleteAccount)
+	web.HandleFunc("POST /account/collections/{id}/delete", s.webDeleteCollection)
 	web.HandleFunc("POST /account/signout", s.webSignOut)
 	web.HandleFunc("POST /account/devices/{id}/signout", s.webSignOutDevice)
 	// Form posts must come from the page itself (Sec-Fetch-Site / Origin).
@@ -84,16 +88,32 @@ func setSession(w http.ResponseWriter, token string, maxAge int) {
 }
 
 type page struct {
-	Title     string
-	DevSignIn bool
-	Passkeys  bool
-	Providers []*oidc.Provider
-	Error     string
-	Notice    string
-	Next      string // where continue.html goes
-	Devices   []webDevice
-	Methods   []method
-	Recent    bool // may change sign-in methods and delete the account
+	Title       string
+	DevSignIn   bool
+	Passkeys    bool
+	Providers   []*oidc.Provider
+	Error       string
+	Notice      string
+	Next        string // where continue.html goes
+	Devices     []webDevice
+	Methods     []method
+	Recent      bool // may change sign-in methods and delete the account
+	Account     string
+	Usage       int64
+	Quota       int64 // 0 for no limit
+	Collections []batches.Collection
+}
+
+// size formats a byte count with binary units, as "1.5 MB".
+func size(n int64) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d bytes", n)
+	}
+	v, unit := float64(n)/1024, 0
+	for ; v >= 1024 && unit < 3; unit++ {
+		v /= 1024
+	}
+	return fmt.Sprintf("%.1f %s", v, []string{"KB", "MB", "GB", "TB"}[unit])
 }
 
 type webDevice struct {
@@ -128,7 +148,17 @@ func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	p := page{Title: "Account", Passkeys: s.opts.Passkeys != nil, Providers: s.opts.Providers,
+	usage, quota, err := s.batches.Usage(r.Context(), session.Account)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	collections, err := s.batches.Collections(r.Context(), session.Account, session.Device)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	p := page{Account: session.Account, Usage: usage, Quota: quota, Collections: collections, Title: "Account", Passkeys: s.opts.Passkeys != nil, Providers: s.opts.Providers,
 		Notice: notices[r.URL.Query().Get("notice")], Methods: methods, Recent: recent(session)}
 	for _, d := range devices {
 		p.Devices = append(p.Devices, webDevice{Device: d, Current: d.ID == session.Device})
