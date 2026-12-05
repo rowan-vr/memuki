@@ -479,6 +479,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Self-hosting support | Enabled by relay design; packaging open |
 | Protocol schema format in `contracts/sync`: Protobuf | Decided |
 | Authentication: passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC; no email stored | Decided |
+| Domains: sync and account page at `sync.memuki.app`; passkey relying party ID `memuki.app` | Decided |
 
 ### Acceptance Criteria
 
