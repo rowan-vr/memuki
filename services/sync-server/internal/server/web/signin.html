@@ -2,7 +2,11 @@
 <h1>Memuki account</h1>
 <p class="muted">Sign in to see the devices on your sync account. Signing in for the first time creates an account.</p>
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<p class="error" role="alert" id="passkey-error" hidden></p>
 <div class="card stack">
+{{if .Passkeys}}
+  <button class="primary" type="button" data-passkey="login" hidden>Sign in with a passkey</button>
+{{end}}
 {{range .Providers}}
   <a class="button" href="/account/oidc/{{.ID}}">Sign in with {{.Name}}</a>
 {{end}}
@@ -12,8 +16,15 @@
   </form>
   <p class="muted">Development server: this makes a new account without a sign-in provider.</p>
 {{end}}
-{{if and (not .Providers) (not .DevSignIn)}}
+{{if and (not .Providers) (not .DevSignIn) (not .Passkeys)}}
   <p>This server has no sign-in methods set up yet.</p>
 {{end}}
 </div>
+{{if .Passkeys}}
+<div class="card stack" data-passkey-only hidden>
+  <p>No other account needed: a passkey on your phone, computer, or security key is enough.</p>
+  <button type="button" data-passkey="register">Create an account with a passkey</button>
+</div>
+<script src="/account/passkey.js" defer></script>
+{{end}}
 {{template "bottom" .}}

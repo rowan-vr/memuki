@@ -218,7 +218,7 @@ MEMUKI_DEV_SIGNIN=1 MEMUKI_PUBLIC_URL=http://localhost:8080 MEMUKI_PROVIDERS_FIL
   DATABASE_URL='postgres://memuki:memuki@localhost:5432/memuki?sslmode=disable' go run ./cmd/memuki-sync
 ```
 
-The server listens on `:8080`; the account page is at <http://localhost:8080/account>. "Sign in with Dex" signs in as `test@example.com` with the password `password`. `MEMUKI_DEV_SIGNIN=1` adds a button that creates a test account without any provider.
+The server listens on `:8080`; the account page is at <http://localhost:8080/account>. "Sign in with Dex" signs in as `test@example.com` with the password `password`. `MEMUKI_DEV_SIGNIN=1` adds a button that creates a test account without any provider. Passkeys work on `localhost` too, with the browser's or your phone's passkey manager.
 
 ```sh
 TEST_DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki go test ./...

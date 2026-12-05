@@ -87,5 +87,5 @@ func (s *server) signInError(w http.ResponseWriter, r *http.Request, message str
 }
 
 func (s *server) signInPage(message string) page {
-	return page{Title: "Sign in", DevSignIn: s.opts.DevSignIn, Providers: s.opts.Providers, Error: message}
+	return page{Title: "Sign in", DevSignIn: s.opts.DevSignIn, Passkeys: s.opts.Passkeys != nil, Providers: s.opts.Providers, Error: message}
 }

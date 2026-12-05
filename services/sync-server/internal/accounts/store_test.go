@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"testing"
 	"time"
@@ -200,11 +201,12 @@ func TestRunCleanupStopsWithContext(t *testing.T) {
 func TestSignInCreatesAccountOnce(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newStore(t)
-	first, created, err := s.SignIn(ctx, "https://idp.example", "user-1", KindWeb, nil)
+	issuer, otherIssuer := "https://"+rand.Text()+".example", "https://"+rand.Text()+".example"
+	first, created, err := s.SignIn(ctx, issuer, "user-1", KindWeb, nil)
 	if err != nil || !created {
 		t.Fatalf("first sign-in: created=%v err=%v", created, err)
 	}
-	second, created, err := s.SignIn(ctx, "https://idp.example", "user-1", KindApp, []byte("phone"))
+	second, created, err := s.SignIn(ctx, issuer, "user-1", KindApp, []byte("phone"))
 	if err != nil || created {
 		t.Fatalf("second sign-in: created=%v err=%v", created, err)
 	}
@@ -214,7 +216,7 @@ func TestSignInCreatesAccountOnce(t *testing.T) {
 	if n := deviceCount(t, s, first.Account); n != 2 {
 		t.Errorf("%d devices, want 2", n)
 	}
-	other, created, err := s.SignIn(ctx, "https://other.example", "user-1", KindWeb, nil)
+	other, created, err := s.SignIn(ctx, otherIssuer, "user-1", KindWeb, nil)
 	if err != nil || !created || other.Account == first.Account {
 		t.Errorf("same subject at another issuer: account %s, created=%v err=%v", other.Account, created, err)
 	}
@@ -224,11 +226,12 @@ func TestSignInRace(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newStore(t)
 	const n = 8
+	subject := rand.Text()
 	accounts := make(chan string, n)
 	errs := make(chan error, n)
 	for range n {
 		go func() {
-			session, _, err := s.SignIn(ctx, "https://idp.example", "racer", KindWeb, nil)
+			session, _, err := s.SignIn(ctx, "https://idp.example", subject, KindWeb, nil)
 			errs <- err
 			accounts <- session.Account
 		}()
@@ -243,4 +246,76 @@ func TestSignInRace(t *testing.T) {
 	if len(seen) != 1 {
 		t.Errorf("one identity made %d accounts", len(seen))
 	}
+}
+
+func TestChallengeUsedOnceAndExpires(t *testing.T) {
+	ctx := context.Background()
+	s, pool := newStore(t)
+	id, err := s.SaveChallenge(ctx, []byte("session"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := s.TakeChallenge(ctx, id); err != nil || string(data) != "session" {
+		t.Fatalf("take: %q, %v", data, err)
+	}
+	for name, id := range map[string]string{"taken twice": id, "not a UUID": "nope"} {
+		if _, err := s.TakeChallenge(ctx, id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+
+	old, err := s.SaveChallenge(ctx, []byte("old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE webauthn_sessions SET created_at = now() - interval '6 minutes' WHERE id = $1`, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.TakeChallenge(ctx, old); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expired: err = %v", err)
+	}
+	if _, _, err := s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM webauthn_sessions WHERE id = $1`, old).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d expired ceremonies left after cleanup (%v)", left, err)
+	}
+}
+
+func TestPasskeyAccount(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newStore(t)
+	key := Passkey{ID: []byte(rand.Text()), PublicKey: []byte("pk"), SignCount: 1, BackupEligible: true}
+
+	created, err := s.CreatePasskeyAccount(ctx, newUUID(t, s), key, KindWeb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePasskeyAccount(ctx, newUUID(t, s), key, KindWeb, nil); !errors.Is(err, ErrTaken) {
+		t.Errorf("same passkey for a second account: err = %v", err)
+	}
+
+	key.SignCount, key.BackupState = 7, true
+	signedIn, err := s.PasskeySignIn(ctx, key, KindApp, nil)
+	if err != nil || signedIn.Account != created.Account {
+		t.Fatalf("sign in: %+v, %v", signedIn, err)
+	}
+	passkeys, err := s.Passkeys(ctx, created.Account)
+	if err != nil || len(passkeys) != 1 || passkeys[0].SignCount != 7 || !passkeys[0].BackupState || !passkeys[0].BackupEligible {
+		t.Errorf("passkeys = %+v, %v", passkeys, err)
+	}
+
+	if _, err := s.PasskeySignIn(ctx, Passkey{ID: []byte("unknown")}, KindWeb, nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown passkey: err = %v", err)
+	}
+}
+
+func newUUID(t *testing.T, s *Store) string {
+	t.Helper()
+	var id string
+	if err := s.db.QueryRow(context.Background(), `SELECT gen_random_uuid()`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

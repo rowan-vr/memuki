@@ -29,6 +29,15 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 	if s.opts.DevSignIn {
 		web.HandleFunc("POST /account/dev-signin", s.webDevSignIn)
 	}
+	web.HandleFunc("GET /account/passkey.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/passkey.js")
+	})
+	if s.opts.Passkeys != nil {
+		web.HandleFunc("POST /account/passkey/register/begin", s.passkeyRegisterBegin)
+		web.HandleFunc("POST /account/passkey/register/finish", s.passkeyRegisterFinish)
+		web.HandleFunc("POST /account/passkey/login/begin", s.passkeyLoginBegin)
+		web.HandleFunc("POST /account/passkey/login/finish", s.passkeyLoginFinish)
+	}
 	web.HandleFunc("GET /account/oidc/{provider}", s.oidcBegin)
 	web.HandleFunc("GET "+oidc.CallbackPath, s.oidcCallback)
 	web.HandleFunc("POST /account/signout", s.webSignOut)
@@ -41,7 +50,7 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 func webHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
@@ -69,6 +78,7 @@ func setSession(w http.ResponseWriter, token string, maxAge int) {
 type page struct {
 	Title     string
 	DevSignIn bool
+	Passkeys  bool
 	Providers []*oidc.Provider
 	Error     string
 	Devices   []webDevice

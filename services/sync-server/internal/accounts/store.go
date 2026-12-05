@@ -195,7 +195,8 @@ func (s *Store) Devices(ctx context.Context, account string) ([]Device, error) {
 }
 
 // Cleanup deletes browser sessions older than WebSessionAge, with their
-// devices, and used refresh tokens older than UsedTokenAge.
+// devices, used refresh tokens older than UsedTokenAge, and unfinished passkey
+// ceremonies.
 func (s *Store) Cleanup(ctx context.Context) (devices, tokens int64, err error) {
 	tag, err := s.db.Exec(ctx, `DELETE FROM devices d USING refresh_tokens r
 		WHERE r.device_id = d.id AND d.kind = 'web' AND r.created_at <= now() - $1::interval`, WebSessionAge)
@@ -204,7 +205,12 @@ func (s *Store) Cleanup(ctx context.Context) (devices, tokens int64, err error) 
 	}
 	devices = tag.RowsAffected()
 	tag, err = s.db.Exec(ctx, `DELETE FROM refresh_tokens WHERE used_at <= now() - $1::interval`, UsedTokenAge)
-	return devices, tag.RowsAffected(), err
+	if err != nil {
+		return devices, 0, err
+	}
+	tokens = tag.RowsAffected()
+	_, err = s.db.Exec(ctx, `DELETE FROM webauthn_sessions WHERE created_at <= now() - $1::interval`, ChallengeAge)
+	return devices, tokens, err
 }
 
 // RunCleanup runs Cleanup now and then every interval until ctx ends.

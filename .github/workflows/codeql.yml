@@ -1,8 +1,9 @@
 name: CodeQL
 
 # CodeQL does not support Dart; Dart is covered by SonarQube. This scans the
-# GitHub Actions workflows and the C/C++ in the Flutter platform runners.
-# Both languages use build-mode none, so no Flutter build is needed.
+# GitHub Actions workflows, the C/C++ in the Flutter platform runners (both
+# build-mode none, so no Flutter build is needed), and the Go sync server
+# (autobuild, which CodeQL requires for Go).
 
 on:
   push:
@@ -29,14 +30,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, c-cpp]
+        include:
+          - language: actions
+            build-mode: none
+          - language: c-cpp
+            build-mode: none
+          - language: go
+            build-mode: autobuild
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - if: matrix.language == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: services/sync-server/go.mod
+          cache-dependency-path: services/sync-server/go.sum
 
       - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.build-mode }}
 
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
