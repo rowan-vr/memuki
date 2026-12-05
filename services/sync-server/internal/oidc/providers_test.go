@@ -74,7 +74,7 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("provider %q named %q", p.ID, p.Name)
 	}
 
-	authURL, start := p.Begin()
+	authURL, start := p.Begin("")
 	u, err := url.Parse(authURL)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestFinishRejectsBadTokens(t *testing.T) {
 	} {
 		fake := oidctest.New(t, "client", "user-1")
 		p := load(t, fake)
-		_, start := p.Begin()
+		_, start := p.Begin("")
 		fake.SetClaim("nonce", start.Nonce)
 		breakIt(fake)
 		if _, err := p.Finish(context.Background(), "code", start); err == nil {
@@ -140,7 +140,7 @@ func TestMicrosoftIssuer(t *testing.T) {
 	fake := oidctest.New(t, "client", "user-1")
 	p := load(t, fake)
 	p.checkIssuer = microsoftIssuerOK
-	_, start := p.Begin()
+	_, start := p.Begin("")
 	fake.SetClaim("nonce", start.Nonce)
 	if _, err := p.Finish(context.Background(), "code", start); err == nil || !strings.Contains(err.Error(), "unexpected issuer") {
 		t.Errorf("non-Microsoft issuer: err = %v", err)
@@ -166,5 +166,17 @@ func TestAppleSecret(t *testing.T) {
 	}
 	if token.Header["kid"] != "KEY" || claims.ExpiresAt.Sub(now) > 6*time.Minute {
 		t.Errorf("header %v, claims %+v", token.Header, claims)
+	}
+}
+
+func TestIssues(t *testing.T) {
+	fake := oidctest.New(t, "client", "user-1")
+	p := load(t, fake)
+	if !p.Issues(fake.URL) || p.Issues("https://other.example") {
+		t.Error("generic provider matches the wrong issuers")
+	}
+	p.checkIssuer = microsoftIssuerOK
+	if !p.Issues("https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0") || p.Issues(fake.URL) {
+		t.Error("Microsoft matches the wrong issuers")
 	}
 }

@@ -34,6 +34,9 @@ const (
 // Session is a signed-in device and its current refresh token.
 type Session struct {
 	Account, Device, Refresh string
+	// Verified is when the device last signed in or confirmed it's the
+	// account's owner (browser sessions only).
+	Verified time.Time
 }
 
 // Device is a signed-in app or browser.
@@ -163,7 +166,7 @@ func (s *Store) WebSession(ctx context.Context, token string) (Session, error) {
 		FROM refresh_tokens r
 		WHERE r.hash = $1 AND r.used_at IS NULL AND r.device_id = d.id AND d.kind = 'web'
 			AND r.created_at > now() - $2::interval
-		RETURNING d.account_id, d.id`, auth.HashToken(token), WebSessionAge).Scan(&session.Account, &session.Device)
+		RETURNING d.account_id, d.id, d.verified_at`, auth.HashToken(token), WebSessionAge).Scan(&session.Account, &session.Device, &session.Verified)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, ErrInvalidToken
 	}

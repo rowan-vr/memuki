@@ -34,6 +34,7 @@ type Provider struct {
 	ID   string // used in URLs
 	Name string // shown on the button
 
+	issuer   string
 	oauth    oauth2.Config
 	verifier *gooidc.IDTokenVerifier
 	// checkIssuer replaces the verifier's issuer check where one provider
@@ -149,7 +150,7 @@ func discover(ctx context.Context, id, name, issuer, clientID, secret, redirect 
 		return nil, fmt.Errorf("%s: discover %s: %w", name, issuer, err)
 	}
 	return &Provider{
-		ID: id, Name: name,
+		ID: id, Name: name, issuer: issuer,
 		oauth: oauth2.Config{
 			ClientID: clientID, ClientSecret: secret, RedirectURL: redirect,
 			Endpoint: op.Endpoint(), Scopes: []string{gooidc.ScopeOpenID},
@@ -213,16 +214,24 @@ func appleSecret(c *appleConfig, key *ecdsa.PrivateKey, now time.Time) (string, 
 	return t.SignedString(key)
 }
 
+// Issues reports whether an identity's issuer is this provider.
+func (p *Provider) Issues(iss string) bool {
+	if p.checkIssuer != nil {
+		return microsoftIssuer.MatchString(iss)
+	}
+	return iss == p.issuer
+}
+
 // Start is what a sign-in needs to remember until the provider sends the
-// browser back.
+// browser back. Intent is what the sign-in is for, such as linking.
 type Start struct {
-	Provider, State, Nonce, Verifier string
+	Provider, Intent, State, Nonce, Verifier string
 }
 
 // Begin returns the provider's sign-in URL and the values to keep for the
 // callback.
-func (p *Provider) Begin() (string, Start) {
-	start := Start{Provider: p.ID, State: random(), Nonce: random(), Verifier: oauth2.GenerateVerifier()}
+func (p *Provider) Begin(intent string) (string, Start) {
+	start := Start{Provider: p.ID, Intent: intent, State: random(), Nonce: random(), Verifier: oauth2.GenerateVerifier()}
 	url := p.oauth.AuthCodeURL(start.State, gooidc.Nonce(start.Nonce), oauth2.S256ChallengeOption(start.Verifier))
 	return url, start
 }
