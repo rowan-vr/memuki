@@ -1,0 +1,69 @@
+# Self-hosting the sync server
+
+The sync server relays encrypted changes between a user's devices. It runs as three containers: the server, PostgreSQL, and [Caddy](https://caddyserver.com/), which gets and renews HTTPS certificates on its own. The files are in [`services/sync-server/deploy`](../services/sync-server/deploy).
+
+## Requirements
+
+- A Linux machine with Docker and the Docker Compose plugin. One vCPU and 1 GB of memory are enough to start; media storage grows with use.
+- A domain name whose A (and AAAA, for IPv6) record points at the machine.
+- Ports 80 and 443 open to the internet. Caddy needs port 80 for the certificate challenge and to redirect to HTTPS.
+
+## Install
+
+The server runs from released images (`ghcr.io/rowan-vr/memuki-sync`), so the machine needs only the files in `deploy/`:
+
+```sh
+sudo mkdir -p /srv/memuki-sync && cd /srv/memuki-sync
+base=https://raw.githubusercontent.com/rowan-vr/memuki/main/services/sync-server/deploy
+for f in compose.yaml Caddyfile .env.example memuki-sync-update.service memuki-sync-update.timer; do
+  sudo curl -fsSLO "$base/$f"
+done
+sudo cp .env.example .env && sudo chmod 600 .env
+```
+
+Edit `.env`: set `DOMAIN` to your domain and `POSTGRES_PASSWORD` to the output of `openssl rand -hex 32`. Then start it:
+
+```sh
+sudo docker compose up -d
+```
+
+Check that it answers over HTTPS. The first start takes a moment while Caddy gets the certificate; `sudo docker compose logs caddy` shows why when it fails, usually DNS that has not updated yet or a closed port 80.
+
+```sh
+curl https://<your domain>/healthz   # ok
+```
+
+The account page is at `https://<your domain>/account`.
+
+## Updates
+
+Every Memuki release publishes a new image. To install releases automatically, enable the update timer, which checks every 15 minutes and restarts the server only when the image changed:
+
+```sh
+sudo cp memuki-sync-update.service memuki-sync-update.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now memuki-sync-update.timer
+```
+
+To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. To stay on one release, set `MEMUKI_VERSION` in `.env` to its version, such as `0.1.0`. Pre-releases are published only under their version.
+
+Database migrations run when the server starts and only go forward, so going back to an older release after a migration needs the database from a backup.
+
+To build the image from source instead: `docker build -t ghcr.io/rowan-vr/memuki-sync:latest services/sync-server` in a checkout of this repository.
+
+## Firewall
+
+Allow only SSH, HTTP, and HTTPS, for example with `ufw`:
+
+```sh
+ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443 && ufw enable
+```
+
+Docker publishes ports past `ufw`'s rules, so the compose file publishes only Caddy's ports; PostgreSQL and the server are reachable only inside the compose network.
+
+## Never in production
+
+`MEMUKI_DEV_SIGNIN=1` lets anyone create an account without signing in. It is for development and tests only, and the production compose file does not set it.
+
+## Backups
+
+Server backups are part of Phase 7 ([#113](https://github.com/rowan-vr/memuki/issues/113)). Until then, the data lives in the `postgres` Docker volume.

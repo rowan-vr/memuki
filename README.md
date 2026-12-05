@@ -12,17 +12,20 @@ Memuki is a free, open-source, offline-first, cross-platform spaced-repetition a
 - [Roadmap](docs/ROADMAP.md): milestones, phases, and per-phase decisions
 - [Development](docs/DEVELOPMENT.md): setup, running, testing, and building
 - [Licence compliance](docs/COMPLIANCE.md): licence policy, dependency checks, SBOMs
+- [Self-hosting](docs/SELF_HOSTING.md): running the sync server
 
 ## Repository layout
 
 ```text
-apps/client/   Flutter application
-docs/          Project documentation
-compliance/    Licence policy, ORT configuration, bundled component inventory
-.github/       CI workflows
+apps/client/            Flutter application
+services/sync-server/   Sync server (Go)
+contracts/sync/         Sync protocol (Protobuf)
+docs/                   Project documentation
+compliance/             Licence policy, ORT configuration, bundled component inventory
+.github/                CI workflows
 ```
 
-Further components (sync server, dictionary package builders) are added as their phases begin. See [Architecture](docs/ARCHITECTURE.md#repository-structure).
+Further components (dictionary package builders and others) are added as their phases begin. See [Architecture](docs/ARCHITECTURE.md#repository-structure).
 
 ## Development
 

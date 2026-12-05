@@ -1,0 +1,52 @@
+# Production: the sync server behind Caddy, which gets and renews HTTPS
+# certificates on its own. See docs/SELF_HOSTING.md.
+#   cp .env.example .env   # then fill it in
+#   docker compose up -d
+name: memuki-sync
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 # 18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memuki
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: memuki
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "memuki"]
+      interval: 5s
+      retries: 20
+
+  server:
+    # Released images; set MEMUKI_VERSION in .env to stay on one version.
+    image: ghcr.io/rowan-vr/memuki-sync:${MEMUKI_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://memuki:${POSTGRES_PASSWORD}@postgres:5432/memuki?sslmode=disable
+      LISTEN_ADDR: :8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 # 2.11.9
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - server
+
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,59 @@
+name: Server release
+
+# Publishes the sync server image to ghcr.io/rowan-vr/memuki-sync for every
+# published release, tagged with the release version (v1.2.3 → 1.2.3) and
+# `latest`. Servers pick it up through the update timer in
+# services/sync-server/deploy. See docs/SELF_HOSTING.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v0.1.0
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  image:
+    name: Publish image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/rowan-vr/memuki-sync
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Log in to the GitHub container registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      # Pre-releases get only their version tag, so servers on `latest` skip them.
+      - name: Build and push for amd64 and arm64
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease || false }}
+        run: |
+          version=${TAG#v}
+          tags=(--tag "$IMAGE:$version")
+          [ "$PRERELEASE" = true ] || tags+=(--tag "$IMAGE:latest")
+          docker buildx create --use --driver docker-container
+          docker buildx build services/sync-server \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --sbom=true --provenance=mode=max \
+            "${tags[@]}" --push

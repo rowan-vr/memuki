@@ -208,6 +208,27 @@ The **Client CI** job summarizes the run: it fails if any client job failed and 
 
 [`.github/workflows/compliance.yml`](../.github/workflows/compliance.yml) checks REUSE, dependency licences, and vulnerabilities on every pull request; the full licence scan runs weekly and on releases. See [Licence compliance](COMPLIANCE.md).
 
+## Sync server
+
+The sync server in `services/sync-server` needs Go (the version in its `go.mod`) and Docker for PostgreSQL. Commands run from `services/sync-server/`.
+
+```sh
+docker compose up -d   # local PostgreSQL
+MEMUKI_DEV_SIGNIN=1 DATABASE_URL='postgres://memuki:memuki@localhost:5432/memuki?sslmode=disable' go run ./cmd/memuki-sync
+```
+
+The server listens on `:8080`; the account page is at <http://localhost:8080/account>. `MEMUKI_DEV_SIGNIN=1` adds a button that creates a test account without a sign-in provider.
+
+```sh
+TEST_DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki go test ./...
+```
+
+Without `TEST_DATABASE_URL`, tests that need the database are skipped.
+
+The protocol is defined in `contracts/sync`. After changing a `.proto` file, run `contracts/sync/generate.sh`, which writes the Go code to `internal/syncpb` and the Dart code to `apps/client/lib/sync/proto`; both are committed and CI checks they are current. It needs `dart pub global activate protoc_plugin 25.1.0` once (with `fvm dart`).
+
+To run the server in production, see [Self-hosting](SELF_HOSTING.md).
+
 ## IDE setup
 
 Point the IDE at the FVM-managed SDK, `.fvm/flutter_sdk` in the repository root, rather than a system Flutter installation. Otherwise the IDE may analyze and run with a different Flutter version.
