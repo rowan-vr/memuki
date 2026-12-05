@@ -25,14 +25,15 @@ func recent(session accounts.Session) bool { return time.Since(session.Verified)
 // notices are the messages the account page shows after an action. Only these
 // fixed texts can appear, whatever the URL says.
 var notices = map[string]string{
-	"linked":        "Sign-in method added.",
-	"removed":       "Sign-in method removed.",
-	"confirmed":     "Thanks, that's confirmed. You can change your sign-in methods or delete your account for the next 10 minutes.",
-	"taken":         "That sign-in is already used by another Memuki account, so it can't be added to this one.",
-	"not-yours":     "That sign-in isn't one of this account's sign-in methods.",
-	"last":          "This is your only sign-in method. Add another one before removing it.",
-	"confirm-first": "Please confirm it's you first.",
-	"expired":       "That took too long. Please try again.",
+	"linked":             "Sign-in method added.",
+	"removed":            "Sign-in method removed.",
+	"confirmed":          "Thanks, that's confirmed. You can change your sign-in methods, delete synced collections, or delete your account for the next 10 minutes.",
+	"taken":              "That sign-in is already used by another Memuki account, so it can't be added to this one.",
+	"not-yours":          "That sign-in isn't one of this account's sign-in methods.",
+	"last":               "This is your only sign-in method. Add another one before removing it.",
+	"confirm-first":      "Please confirm it's you first.",
+	"expired":            "That took too long. Please try again.",
+	"collection-deleted": "Collection deleted from the server. It's still on your devices.",
 }
 
 func notice(w http.ResponseWriter, r *http.Request, key string) {
