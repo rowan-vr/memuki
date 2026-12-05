@@ -16,8 +16,9 @@ ort:
 
   analyzer:
     allowDynamicVersions: false
-    # Pub covers apps/client; SpdxDocumentFile covers compliance/bundled/*.spdx.yml.
-    enabledPackageManagers: [Pub, SpdxDocumentFile]
+    # Pub covers apps/client, GoMod services/sync-server, and SpdxDocumentFile
+    # compliance/bundled/*.spdx.yml.
+    enabledPackageManagers: [Pub, GoMod, SpdxDocumentFile]
     # Build-time scopes are still analysed so they appear in the SBOM.
     skipExcluded: false
 
@@ -48,6 +49,9 @@ ort:
       - "test_data/**"
       - "test_fixes/**"
       - "tool/**"
+      # Go modules: tests and their data are not compiled into binaries.
+      - "**/*_test.go"
+      - "**/testdata/**"
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "README.md"

@@ -11,10 +11,10 @@ This document describes the licence policy, the checks that enforce it, and how 
 | REUSE | Every pull request and push to `main` | [`compliance.yml`](../.github/workflows/compliance.yml) | Every file has copyright and licence information (`REUSE.toml`). |
 | Dependency review | Every pull request | `compliance.yml` | Fails on dependencies that the pull request adds with a high or critical vulnerability, or with a licence outside the policy's `allow` category. |
 | Trivy | Every pull request and push to `main` | `compliance.yml` | Fixable high and critical vulnerabilities in lockfiles, committed secrets, and Dockerfile and infrastructure misconfigurations. |
-| ORT | Weekly, on each published release, on demand, and on pull requests and pushes to `main` that change a `pubspec.lock` or the policy | [`compliance-full.yml`](../.github/workflows/compliance-full.yml) | Analyses every direct and transitive dependency and the [bundled components](#bundled-components), scans the source of every distributed dependency with ScanCode, checks the results against the policy, queries OSV for vulnerabilities, and generates SBOMs and third-party notices. |
+| ORT | Weekly, on each published release, on demand, and on pull requests and pushes to `main` that change a `pubspec.lock` or `go.sum`, or the policy | [`compliance-full.yml`](../.github/workflows/compliance-full.yml) | Analyses every direct and transitive dependency and the [bundled components](#bundled-components), scans the source of every distributed dependency with ScanCode, checks the results against the policy, queries OSV for vulnerabilities, and generates SBOMs and third-party notices. |
 | Trivy (full) | Same as ORT | `compliance-full.yml` | All severities plus Trivy's licence detection, uploaded to code scanning. |
 
-Pull request checks take seconds to minutes. The first ORT scan takes over an hour, so it runs on a schedule and only on pull requests that change a `pubspec.lock` or the policy (`.ort.yml`, `REUSE.toml`, `compliance/`, or its workflow). Scan results are cached by package version, so later runs scan only new or changed dependencies. The cache is saved even when a run reports violations, and runs on `main` keep a cache that every pull request can restore.
+Pull request checks take seconds to minutes. The first ORT scan takes over an hour, so it runs on a schedule and only on pull requests that change a `pubspec.lock` or `go.sum`, or the policy (`.ort.yml`, `REUSE.toml`, `compliance/`, or its workflow). Scan results are cached by package version, so later runs scan only new or changed dependencies. The cache is saved even when a run reports violations, and runs on `main` keep a cache that every pull request can restore.
 
 Dependency review learns licences from GitHub's dependency graph, which gives pub licences in lower case (`mit`) or not at all. `dependency-review-action` rejects lower-case ids as invalid SPDX, so it checks vulnerabilities only, and [`compliance/dependency-review/check-licences.sh`](../compliance/dependency-review/check-licences.sh) checks licences: it matches each added dependency's licence to the policy's ids ignoring case, and fails on any outside the `allow` category. A missing or unknown licence only warns; ORT is the authoritative check.
 
@@ -48,6 +48,8 @@ Only what ships to users must satisfy the policy. [`.ort.yml`](../.ort.yml) excl
 - Pub `dev_dependencies`: code generators, linters, and test packages.
 - `build` scope in `compliance/bundled`: tools used only while building.
 - `provided` scope in `compliance/bundled`: system libraries loaded at runtime but not distributed, such as GStreamer and GTK on Linux.
+
+The sync server's Go modules (`services/sync-server/go.sum`) are compiled into the server binary that self-hosters run, so they are distributed like the client's pub packages. Tools run with `go run` or `go tool`, such as the protocol code generators, are not part of the binary.
 
 Excluded dependencies still appear in the analysis and the SBOMs. A denied licence in an excluded scope is reported as a warning.
 

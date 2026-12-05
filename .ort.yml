@@ -49,5 +49,8 @@ resolutions:
     - message: "Requesting vulnerability IDs for package 'SpdxDocumentFile::memuki-(native|assets):0\\.1\\.0' failed: .*invalid ecosystem"
       reason: "CANT_FIX_ISSUE"
       comment: "These are Memuki's own inventory projects in compliance/bundled, which have no OSV ecosystem."
+    - message: "Requesting vulnerability IDs for package 'GoMod::github\\.com/rowan-vr/memuki/services/sync-server:' failed: .*invalid ecosystem"
+      reason: "CANT_FIX_ISSUE"
+      comment: "This is Memuki's own sync server project, which is not published and has no OSV ecosystem. Its Go modules are queried normally."
 
   rule_violations: []

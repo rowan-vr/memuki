@@ -3,8 +3,8 @@ name: Compliance (full)
 # Full licence analysis with ORT (including a ScanCode scan of every
 # distributed dependency), vulnerability advice, SBOMs, and third-party
 # notices. Too slow for every pull request, so it runs weekly, on releases, on
-# demand, and on pull requests that change a lockfile, the policy, or this
-# workflow. See docs/COMPLIANCE.md.
+# demand, and on pull requests that change a lockfile (pubspec.lock, go.sum),
+# the policy, or this workflow. See docs/COMPLIANCE.md.
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ on:
       - .ort.yml
       - REUSE.toml
       - "**/pubspec.lock"
+      - "**/go.sum"
       - compliance/**
       - .github/workflows/compliance-full.yml
   # Also on main, so pull requests can restore its scan cache.
@@ -52,9 +53,9 @@ jobs:
       - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ env.ORT_HOME }}
-          key: ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-${{ github.run_id }}
+          key: ort-${{ hashFiles('apps/client/pubspec.lock', 'services/*/go.sum', '.fvmrc') }}-${{ github.run_id }}
           restore-keys: |
-            ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-
+            ort-${{ hashFiles('apps/client/pubspec.lock', 'services/*/go.sum', '.fvmrc') }}-
             ort-
 
       - name: Run ORT
@@ -65,7 +66,7 @@ jobs:
         if: always()
         with:
           path: ${{ env.ORT_HOME }}
-          key: ort-${{ hashFiles('apps/client/pubspec.lock', '.fvmrc') }}-${{ github.run_id }}
+          key: ort-${{ hashFiles('apps/client/pubspec.lock', 'services/*/go.sum', '.fvmrc') }}-${{ github.run_id }}
 
       - name: Upload results
         if: always()
