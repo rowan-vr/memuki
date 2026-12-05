@@ -1,0 +1,11 @@
+{{template "top" .}}
+<h1>Delete your Memuki account?</h1>
+<div class="card stack">
+  <p>This deletes your account, its sign-in methods, and everything synced to this server, straight away. It can't be undone.</p>
+  <p>Your notes and review history stay on your devices. Your other devices will show that the account is gone and keep working offline.</p>
+  <form method="post" action="/account/delete">
+    <button class="primary" type="submit">Delete my account</button>
+  </form>
+  <a class="button" href="/account">Cancel</a>
+</div>
+{{template "bottom" .}}

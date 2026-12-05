@@ -6,6 +6,42 @@
   </div>
   <form method="post" action="/account/signout"><button type="submit">Sign out</button></form>
 </div>
+{{if .Notice}}<p class="card" role="status">{{.Notice}}</p>{{end}}
+<p class="error" role="alert" id="passkey-error" hidden></p>
+<h2>Sign-in methods</h2>
+<div class="card">
+  <ul class="devices">
+  {{range .Methods}}
+    <li>
+      <div>
+        <div class="device-name">{{.Name}}</div>
+        <div class="muted">Added {{date .Created}}{{with .LastUsed}} · last used {{date .}}{{end}}</div>
+      </div>
+      {{if $.Recent}}
+      <form method="post" action="/account/methods/remove">
+        <input type="hidden" name="kind" value="{{.Kind}}">
+        {{if eq .Kind "passkey"}}<input type="hidden" name="id" value="{{.PasskeyID}}">
+        {{else}}<input type="hidden" name="issuer" value="{{.Issuer}}"><input type="hidden" name="subject" value="{{.Subject}}">{{end}}
+        <button type="submit" aria-label="Remove {{.Name}}, added {{date .Created}}">Remove</button>
+      </form>
+      {{end}}
+    </li>
+  {{end}}
+  </ul>
+</div>
+{{if .Recent}}
+<div class="card stack note">
+  <p>Add another way to sign in:</p>
+  {{if .Passkeys}}<button type="button" data-passkey="add" hidden>Add a passkey</button>{{end}}
+  {{range .Providers}}<a class="button" href="/account/oidc/{{.ID}}?intent=link">Add {{.Name}}</a>{{end}}
+</div>
+{{else}}
+<div class="card stack note">
+  <p>To change your sign-in methods or delete your account, first confirm it's you.</p>
+  {{if .Passkeys}}<button type="button" data-passkey="confirm" hidden>Confirm with a passkey</button>{{end}}
+  {{range .Providers}}<a class="button" href="/account/oidc/{{.ID}}?intent=confirm">Confirm with {{.Name}}</a>{{end}}
+</div>
+{{end}}
 <h2>Devices</h2>
 <div class="card">
   <ul class="devices">
@@ -25,4 +61,8 @@
   </ul>
 </div>
 <p class="muted note">Device names are encrypted, so only your apps can show them. A signed-out device stops syncing within five minutes.</p>
+<h2>Delete account</h2>
+<p class="muted">Deletes your account and everything synced to this server. The data on your devices stays there.</p>
+{{if .Recent}}<a class="button" href="/account/delete">Delete account…</a>{{else}}<p class="muted">Confirm it's you above to delete your account.</p>{{end}}
+{{if .Passkeys}}<script src="/account/passkey.js" defer></script>{{end}}
 {{template "bottom" .}}

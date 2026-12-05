@@ -14,11 +14,16 @@ var rp = virtualwebauthn.RelyingParty{Name: "Memuki", ID: "example.org", Origin:
 
 func passkeyServer(t *testing.T) http.Handler {
 	t.Helper()
+	return testServer(t, Options{Passkeys: relyingParty(t)})
+}
+
+func relyingParty(t *testing.T) *webauthn.WebAuthn {
+	t.Helper()
 	wa, err := webauthn.New(&webauthn.Config{RPID: rp.ID, RPDisplayName: rp.Name, RPOrigins: []string{rp.Origin}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testServer(t, Options{Passkeys: wa})
+	return wa
 }
 
 // ceremony runs a passkey begin and returns its options and cookie.
@@ -49,23 +54,35 @@ func finish(b *browser, kind, body string, c *http.Cookie) *httptest.ResponseRec
 // register creates an account with a new passkey on auth.
 func register(b *browser, auth *virtualwebauthn.Authenticator, cred virtualwebauthn.Credential) *httptest.ResponseRecorder {
 	b.t.Helper()
-	options, c := ceremony(b, "register")
+	return registerAs(b, "register", auth, cred)
+}
+
+// registerAs runs a registration ceremony: "register" (new account) or "add".
+func registerAs(b *browser, kind string, auth *virtualwebauthn.Authenticator, cred virtualwebauthn.Credential) *httptest.ResponseRecorder {
+	b.t.Helper()
+	options, c := ceremony(b, kind)
 	parsed, err := virtualwebauthn.ParseAttestationOptions(options)
 	if err != nil {
 		b.t.Fatal(err)
 	}
 	auth.Options.UserHandle = []byte(parsed.UserID)
-	return finish(b, "register", virtualwebauthn.CreateAttestationResponse(rp, *auth, cred, *parsed), c)
+	return finish(b, kind, virtualwebauthn.CreateAttestationResponse(rp, *auth, cred, *parsed), c)
 }
 
 func login(b *browser, auth virtualwebauthn.Authenticator, cred virtualwebauthn.Credential) *httptest.ResponseRecorder {
 	b.t.Helper()
-	options, c := ceremony(b, "login")
+	return loginAs(b, "login", auth, cred)
+}
+
+// loginAs runs a sign-in ceremony: "login" or "confirm".
+func loginAs(b *browser, kind string, auth virtualwebauthn.Authenticator, cred virtualwebauthn.Credential) *httptest.ResponseRecorder {
+	b.t.Helper()
+	options, c := ceremony(b, kind)
 	parsed, err := virtualwebauthn.ParseAssertionOptions(options)
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	return finish(b, "login", virtualwebauthn.CreateAssertionResponse(rp, auth, cred, *parsed), c)
+	return finish(b, kind, virtualwebauthn.CreateAssertionResponse(rp, auth, cred, *parsed), c)
 }
 
 func TestPasskeyCreateAccountAndSignIn(t *testing.T) {
@@ -86,7 +103,7 @@ func TestPasskeyCreateAccountAndSignIn(t *testing.T) {
 	if rec := login(second, auth, cred); rec.Code != http.StatusNoContent || second.cookie == nil {
 		t.Fatalf("sign in: status %d: %s", rec.Code, rec.Body)
 	}
-	if n := strings.Count(second.do("GET", "/account").Body.String(), `class="device-name"`); n != 2 {
+	if n := strings.Count(second.do("GET", "/account").Body.String(), `class="device-name">Browser`); n != 2 {
 		t.Errorf("signed in to an account with %d devices, want the first browser's account (2)", n)
 	}
 

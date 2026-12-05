@@ -37,9 +37,17 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 		web.HandleFunc("POST /account/passkey/register/finish", s.passkeyRegisterFinish)
 		web.HandleFunc("POST /account/passkey/login/begin", s.passkeyLoginBegin)
 		web.HandleFunc("POST /account/passkey/login/finish", s.passkeyLoginFinish)
+		web.HandleFunc("POST /account/passkey/add/begin", s.passkeyAddBegin)
+		web.HandleFunc("POST /account/passkey/add/finish", s.passkeyAddFinish)
+		web.HandleFunc("POST /account/passkey/confirm/begin", s.passkeyConfirmBegin)
+		web.HandleFunc("POST /account/passkey/confirm/finish", s.passkeyConfirmFinish)
 	}
 	web.HandleFunc("GET /account/oidc/{provider}", s.oidcBegin)
 	web.HandleFunc("GET "+oidc.CallbackPath, s.oidcCallback)
+	web.HandleFunc("GET /account/oidc/finish", s.oidcFinish)
+	web.HandleFunc("POST /account/methods/remove", s.removeMethod)
+	web.HandleFunc("GET /account/delete", s.deletePage)
+	web.HandleFunc("POST /account/delete", s.deleteAccount)
 	web.HandleFunc("POST /account/signout", s.webSignOut)
 	web.HandleFunc("POST /account/devices/{id}/signout", s.webSignOutDevice)
 	// Form posts must come from the page itself (Sec-Fetch-Site / Origin).
@@ -81,7 +89,11 @@ type page struct {
 	Passkeys  bool
 	Providers []*oidc.Provider
 	Error     string
+	Notice    string
+	Next      string // where continue.html goes
 	Devices   []webDevice
+	Methods   []method
+	Recent    bool // may change sign-in methods and delete the account
 }
 
 type webDevice struct {
@@ -111,7 +123,13 @@ func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	p := page{Title: "Account"}
+	methods, err := s.methods(r, session.Account)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	p := page{Title: "Account", Passkeys: s.opts.Passkeys != nil, Providers: s.opts.Providers,
+		Notice: notices[r.URL.Query().Get("notice")], Methods: methods, Recent: recent(session)}
 	for _, d := range devices {
 		p.Devices = append(p.Devices, webDevice{Device: d, Current: d.ID == session.Device})
 	}
