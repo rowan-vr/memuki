@@ -6,6 +6,7 @@ package oidc
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -168,11 +169,13 @@ func microsoft(ctx context.Context, c *clientConfig, redirect string) (*Provider
 	if err != nil {
 		return nil, err
 	}
-	p.checkIssuer = func(iss string, claims map[string]any) bool {
-		m := microsoftIssuer.FindStringSubmatch(iss)
-		return m != nil && claims["tid"] == m[1]
-	}
+	p.checkIssuer = microsoftIssuerOK
 	return p, nil
+}
+
+func microsoftIssuerOK(iss string, claims map[string]any) bool {
+	m := microsoftIssuer.FindStringSubmatch(iss)
+	return m != nil && claims["tid"] == m[1]
 }
 
 func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, error) {
@@ -195,17 +198,19 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	// cross-site form post; the ID token still names the user.
 	p.oauth.Scopes = nil
 	p.oauth.Endpoint.AuthStyle = oauth2.AuthStyleInParams
-	// Apple's client secret is a short-lived JWT signed with the team's key.
-	p.clientSecret = func() (string, error) {
-		now := time.Now()
-		t := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.RegisteredClaims{
-			Issuer: c.TeamID, Subject: c.ClientID, Audience: jwt.ClaimStrings{"https://appleid.apple.com"},
-			IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(5 * time.Minute)),
-		})
-		t.Header["kid"] = c.KeyID
-		return t.SignedString(key)
-	}
+	p.clientSecret = func() (string, error) { return appleSecret(c, key, time.Now()) }
 	return p, nil
+}
+
+// appleSecret is Apple's client secret: a short-lived JWT signed with the
+// team's key.
+func appleSecret(c *appleConfig, key *ecdsa.PrivateKey, now time.Time) (string, error) {
+	t := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.RegisteredClaims{
+		Issuer: c.TeamID, Subject: c.ClientID, Audience: jwt.ClaimStrings{"https://appleid.apple.com"},
+		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(5 * time.Minute)),
+	})
+	t.Header["kid"] = c.KeyID
+	return t.SignedString(key)
 }
 
 // Start is what a sign-in needs to remember until the provider sends the
