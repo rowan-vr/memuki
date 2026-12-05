@@ -1,0 +1,13 @@
+# Pulls a newer sync server image and restarts the server when there is one.
+# Installed by docs/SELF_HOSTING.md; expects the deploy files in /srv/memuki-sync.
+[Unit]
+Description=Update the Memuki sync server
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/memuki-sync
+ExecStart=/usr/bin/docker compose pull --quiet
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecStart=/usr/bin/docker image prune -f
