@@ -1,0 +1,137 @@
+package server
+
+import (
+	"embed"
+	"errors"
+	"html/template"
+	"net/http"
+	"time"
+
+	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
+)
+
+//go:embed web
+var webFiles embed.FS
+
+var pages = template.Must(template.New("").Funcs(template.FuncMap{
+	"date": func(t time.Time) string { return t.UTC().Format("2 Jan 2006, 15:04 UTC") },
+}).ParseFS(webFiles, "web/*.html"))
+
+const sessionCookie = "memuki_session"
+
+func (s *server) routeWeb(mux *http.ServeMux) {
+	web := http.NewServeMux()
+	web.HandleFunc("GET /account", s.accountPage)
+	web.HandleFunc("GET /account/style.css", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/style.css")
+	})
+	if s.opts.DevSignIn {
+		web.HandleFunc("POST /account/dev-signin", s.webDevSignIn)
+	}
+	web.HandleFunc("POST /account/signout", s.webSignOut)
+	web.HandleFunc("POST /account/devices/{id}/signout", s.webSignOutDevice)
+	// Form posts must come from the page itself (Sec-Fetch-Site / Origin).
+	mux.Handle("/account", webHeaders(http.NewCrossOriginProtection().Handler(web)))
+	mux.Handle("/account/", webHeaders(http.NewCrossOriginProtection().Handler(web)))
+}
+
+func webHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// session returns the browser's signed-in session, if any.
+func (s *server) session(r *http.Request) (accounts.Session, error) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return accounts.Session{}, accounts.ErrInvalidToken
+	}
+	return s.accounts.WebSession(r.Context(), c.Value)
+}
+
+// setSession sets the session cookie; maxAge < 0 deletes it.
+func setSession(w http.ResponseWriter, token string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: token, Path: "/account",
+		MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+type page struct {
+	Title     string
+	DevSignIn bool
+	Devices   []webDevice
+}
+
+type webDevice struct {
+	accounts.Device
+	Current bool
+}
+
+func render(w http.ResponseWriter, r *http.Request, name string, p page) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := pages.ExecuteTemplate(w, name, p); err != nil {
+		internalError(w, r, err)
+	}
+}
+
+func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
+	session, err := s.session(r)
+	if errors.Is(err, accounts.ErrInvalidToken) {
+		render(w, r, "signin.html", page{Title: "Sign in", DevSignIn: s.opts.DevSignIn})
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	devices, err := s.accounts.Devices(r.Context(), session.Account)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	p := page{Title: "Account"}
+	for _, d := range devices {
+		p.Devices = append(p.Devices, webDevice{Device: d, Current: d.ID == session.Device})
+	}
+	render(w, r, "account.html", p)
+}
+
+func (s *server) webDevSignIn(w http.ResponseWriter, r *http.Request) {
+	session, err := s.accounts.CreateAccount(r.Context(), accounts.KindWeb, nil)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	setSession(w, session.Refresh, int(accounts.WebSessionAge.Seconds()))
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+func (s *server) webSignOut(w http.ResponseWriter, r *http.Request) {
+	if session, err := s.session(r); err == nil {
+		if _, err := s.accounts.SignOut(r.Context(), session.Account, session.Device); err != nil {
+			internalError(w, r, err)
+			return
+		}
+	}
+	setSession(w, "", -1)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+func (s *server) webSignOutDevice(w http.ResponseWriter, r *http.Request) {
+	session, err := s.session(r)
+	if err == nil {
+		_, err = s.accounts.SignOut(r.Context(), session.Account, r.PathValue("id"))
+	}
+	if err != nil && !errors.Is(err, accounts.ErrInvalidToken) {
+		internalError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
