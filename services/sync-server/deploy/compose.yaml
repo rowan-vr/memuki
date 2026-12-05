@@ -26,6 +26,11 @@ services:
     environment:
       DATABASE_URL: postgres://memuki:${POSTGRES_PASSWORD}@postgres:5432/memuki?sslmode=disable
       LISTEN_ADDR: :8080
+      MEMUKI_PUBLIC_URL: https://${DOMAIN}
+      MEMUKI_PROVIDERS_FILE: /etc/memuki/providers.json
+    volumes:
+      # Sign-in providers and their keys; see docs/SELF_HOSTING.md.
+      - ./config:/etc/memuki:ro
     depends_on:
       postgres:
         condition: service_healthy

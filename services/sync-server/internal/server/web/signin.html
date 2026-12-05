@@ -1,13 +1,18 @@
 {{template "top" .}}
 <h1>Memuki account</h1>
-<p class="muted">Sign in to see the devices on your sync account.</p>
+<p class="muted">Sign in to see the devices on your sync account. Signing in for the first time creates an account.</p>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 <div class="card stack">
+{{range .Providers}}
+  <a class="button" href="/account/oidc/{{.ID}}">Sign in with {{.Name}}</a>
+{{end}}
 {{if .DevSignIn}}
   <form method="post" action="/account/dev-signin">
     <button class="primary" type="submit">Create a test account</button>
   </form>
   <p class="muted">Development server: this makes a new account without a sign-in provider.</p>
-{{else}}
+{{end}}
+{{if and (not .Providers) (not .DevSignIn)}}
   <p>This server has no sign-in methods set up yet.</p>
 {{end}}
 </div>

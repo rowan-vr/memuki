@@ -213,11 +213,12 @@ The **Client CI** job summarizes the run: it fails if any client job failed and 
 The sync server in `services/sync-server` needs Go (the version in its `go.mod`) and Docker for PostgreSQL. Commands run from `services/sync-server/`.
 
 ```sh
-docker compose up -d   # local PostgreSQL
-MEMUKI_DEV_SIGNIN=1 DATABASE_URL='postgres://memuki:memuki@localhost:5432/memuki?sslmode=disable' go run ./cmd/memuki-sync
+docker compose up -d   # local PostgreSQL and Dex, a test OIDC provider
+MEMUKI_DEV_SIGNIN=1 MEMUKI_PUBLIC_URL=http://localhost:8080 MEMUKI_PROVIDERS_FILE=dev/providers.json \
+  DATABASE_URL='postgres://memuki:memuki@localhost:5432/memuki?sslmode=disable' go run ./cmd/memuki-sync
 ```
 
-The server listens on `:8080`; the account page is at <http://localhost:8080/account>. `MEMUKI_DEV_SIGNIN=1` adds a button that creates a test account without a sign-in provider.
+The server listens on `:8080`; the account page is at <http://localhost:8080/account>. "Sign in with Dex" signs in as `test@example.com` with the password `password`. `MEMUKI_DEV_SIGNIN=1` adds a button that creates a test account without any provider.
 
 ```sh
 TEST_DATABASE_URL=postgres://memuki:memuki@localhost:5432/memuki go test ./...

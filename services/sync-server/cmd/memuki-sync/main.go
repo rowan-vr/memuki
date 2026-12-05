@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/db"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/server"
 )
 
@@ -47,7 +49,15 @@ func run() error {
 	}
 	go accounts.NewStore(pool).RunCleanup(ctx, time.Hour)
 
-	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1"}
+	providers, err := oidc.Load(ctx, os.Getenv("MEMUKI_PROVIDERS_FILE"), os.Getenv("MEMUKI_PUBLIC_URL"))
+	if err != nil {
+		return fmt.Errorf("sign-in providers: %w", err)
+	}
+	for _, p := range providers {
+		slog.Info("sign-in provider", "id", p.ID)
+	}
+
+	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers}
 	if opts.DevSignIn {
 		slog.Warn("MEMUKI_DEV_SIGNIN is set: anyone can create accounts without signing in")
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
 
@@ -20,6 +21,8 @@ type Options struct {
 	// DevSignIn allows creating accounts without a sign-in provider, for
 	// development and tests only.
 	DevSignIn bool
+	// Providers are the sign-in providers on the account page.
+	Providers []*oidc.Provider
 }
 
 type server struct {

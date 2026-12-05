@@ -1,0 +1,21 @@
+# A local OIDC provider for development: sign in as test@example.com / password.
+issuer: http://localhost:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+oauth2:
+  skipApprovalScreen: true
+enablePasswordDB: true
+staticPasswords:
+  - email: test@example.com
+    # bcrypt of "password"
+    hash: "$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W"
+    username: test
+    userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+staticClients:
+  - id: memuki-dev
+    secret: memuki-dev-secret
+    name: Memuki (development)
+    redirectURIs:
+      - http://localhost:8080/account/oidc/callback
