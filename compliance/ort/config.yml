@@ -49,9 +49,6 @@ ort:
       - "test_data/**"
       - "test_fixes/**"
       - "tool/**"
-      # Go modules: tests and their data are not compiled into binaries.
-      - "**/*_test.go"
-      - "**/testdata/**"
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "README.md"
