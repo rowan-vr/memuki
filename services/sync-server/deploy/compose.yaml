@@ -29,6 +29,7 @@ services:
       MEMUKI_PUBLIC_URL: https://${DOMAIN}
       MEMUKI_PROVIDERS_FILE: /etc/memuki/providers.json
       MEMUKI_PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
+      MEMUKI_STORAGE_QUOTA_MB: ${STORAGE_QUOTA_MB:-0}
     volumes:
       # Sign-in providers and their keys; see docs/SELF_HOSTING.md.
       - ./config:/etc/memuki:ro

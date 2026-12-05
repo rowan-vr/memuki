@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -63,6 +64,11 @@ func run() error {
 	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers}
 	if opts.Passkeys, err = passkeys(os.Getenv("MEMUKI_PUBLIC_URL"), os.Getenv("MEMUKI_PASSKEY_RP_ID")); err != nil {
 		return fmt.Errorf("passkeys: %w", err)
+	}
+	if q := os.Getenv("MEMUKI_STORAGE_QUOTA_MB"); q != "" {
+		if opts.StorageQuotaMB, err = strconv.ParseInt(q, 10, 64); err != nil || opts.StorageQuotaMB < 0 {
+			return fmt.Errorf("MEMUKI_STORAGE_QUOTA_MB must be a number of MiB, 0 for no limit: %q", q)
+		}
 	}
 	if opts.DevSignIn {
 		slog.Warn("MEMUKI_DEV_SIGNIN is set: anyone can create accounts without signing in")

@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package memuki.sync.v1;
+
+option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/syncpb";
+
+// POST /v1/collections/{collection_id}/batches. The first push to a collection
+// ID claims it for the account; a collection of another account answers 404.
+// Answers PushResponse, 413 when data is over 1 MiB, or 507 when the batch
+// would take the account over its storage quota.
+message PushRequest {
+  // A UUID made by the client. Pushing the same ID again, such as after a lost
+  // response, stores nothing and answers the batch's first sequence number.
+  string batch_id = 1;
+  // The batch, encrypted by the client. The server does not read it.
+  bytes data = 2;
+}
+
+message PushResponse {
+  // The batch's place in the collection: 1 for the first batch, then one more
+  // for each batch, without gaps.
+  uint64 seq = 1;
+}
+
+// `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
+// BatchPage of the batches after seq (0 for all), oldest first. A collection
+// nobody has pushed to yet answers 404.
+message BatchPage {
+  repeated Batch batches = 1;
+  // Whether more batches follow; pull again after the last one's seq.
+  bool more = 2;
+}
+
+message Batch {
+  uint64 seq = 1;
+  string batch_id = 2;
+  bytes data = 3;
+}
+
+// GET /v1/collections: the account's synced collections.
+message CollectionList {
+  repeated Collection collections = 1;
+}
+
+message Collection {
+  string id = 1;
+  // The sequence number of the latest batch.
+  uint64 seq = 2;
+  // The size of the collection's batches.
+  uint64 bytes = 3;
+}
