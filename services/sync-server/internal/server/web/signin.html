@@ -1,0 +1,14 @@
+{{template "top" .}}
+<h1>Memuki account</h1>
+<p class="muted">Sign in to see the devices on your sync account.</p>
+<div class="card stack">
+{{if .DevSignIn}}
+  <form method="post" action="/account/dev-signin">
+    <button class="primary" type="submit">Create a test account</button>
+  </form>
+  <p class="muted">Development server: this makes a new account without a sign-in provider.</p>
+{{else}}
+  <p>This server has no sign-in methods set up yet.</p>
+{{end}}
+</div>
+{{template "bottom" .}}

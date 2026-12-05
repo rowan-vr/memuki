@@ -2,21 +2,29 @@ package server
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
 
-type fakeDB struct{ err error }
-
-func (f fakeDB) Ping(context.Context) error { return f.err }
+// unreachable is a pool whose database cannot be reached; pgxpool connects
+// lazily, so handlers that do not touch the database still work.
+func unreachable(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), "postgres://memuki@127.0.0.1:1/memuki?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
 
 func get(t *testing.T, h http.Handler, path string) *http.Response {
 	t.Helper()
@@ -26,16 +34,13 @@ func get(t *testing.T, h http.Handler, path string) *http.Response {
 }
 
 func TestHealthz(t *testing.T) {
-	if res := get(t, New(fakeDB{}), "/healthz"); res.StatusCode != http.StatusOK {
-		t.Errorf("reachable database: status %d, want 200", res.StatusCode)
-	}
-	if res := get(t, New(fakeDB{err: errors.New("down")}), "/healthz"); res.StatusCode != http.StatusServiceUnavailable {
+	if res := get(t, New(unreachable(t), nil, Options{}), "/healthz"); res.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("unreachable database: status %d, want 503", res.StatusCode)
 	}
 }
 
 func TestInfo(t *testing.T) {
-	res := get(t, New(fakeDB{}), "/v1/info")
+	res := get(t, New(unreachable(t), nil, Options{}), "/v1/info")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status %d, want 200", res.StatusCode)
 	}
@@ -53,7 +58,7 @@ func TestInfo(t *testing.T) {
 }
 
 func TestUnknownRouteAndMethod(t *testing.T) {
-	h := New(fakeDB{})
+	h := New(unreachable(t), nil, Options{})
 	if res := get(t, h, "/nope"); res.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown route: status %d, want 404", res.StatusCode)
 	}

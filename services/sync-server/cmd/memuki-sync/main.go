@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/db"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/server"
 )
@@ -39,7 +41,18 @@ func run() error {
 	}
 	defer pool.Close()
 
-	srv := &http.Server{Addr: addr, Handler: server.New(pool), ReadHeaderTimeout: 10 * time.Second}
+	keys, err := auth.LoadKeys(ctx, pool)
+	if err != nil {
+		return err
+	}
+	go accounts.NewStore(pool).RunCleanup(ctx, time.Hour)
+
+	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1"}
+	if opts.DevSignIn {
+		slog.Warn("MEMUKI_DEV_SIGNIN is set: anyone can create accounts without signing in")
+	}
+
+	srv := &http.Server{Addr: addr, Handler: server.New(pool, keys, opts), ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- srv.ListenAndServe() }()
 	slog.Info("listening", "addr", addr)

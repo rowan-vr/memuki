@@ -20,6 +20,10 @@ func testURL(t *testing.T) string {
 func TestOpenAppliesMigrationsAndIsRepeatable(t *testing.T) {
 	ctx := context.Background()
 	url := testURL(t)
+	files, err := migrations.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		pool, err := Open(ctx, url)
 		if err != nil {
@@ -31,8 +35,8 @@ func TestOpenAppliesMigrationsAndIsRepeatable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if applied != 1 {
-			t.Errorf("applied migrations = %d, want 1", applied)
+		if applied != len(files) {
+			t.Errorf("applied migrations = %d, want %d", applied, len(files))
 		}
 	}
 }

@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package memuki.sync.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/syncpb";
+
+// Tokens for a signed-in device. The access token is sent as
+// `Authorization: Bearer <token>` and expires after a few minutes; the refresh
+// token gets a new pair from POST /v1/auth/refresh and can be used once.
+message Session {
+  string account_id = 1;
+  string device_id = 2;
+  string access_token = 3;
+  google.protobuf.Timestamp access_expires_at = 4;
+  string refresh_token = 5;
+}
+
+// POST /v1/auth/dev: creates an account and signs this device in. Only on
+// servers started with MEMUKI_DEV_SIGNIN=1, for development and tests.
+message DevSignInRequest {
+  // The device's name, encrypted by the client.
+  bytes device_name = 1;
+}
+
+// POST /v1/auth/refresh. Reusing a refresh token signs the device out, since
+// it means the token was copied.
+message RefreshRequest {
+  string refresh_token = 1;
+}
+
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  // A Memuki app.
+  DEVICE_KIND_APP = 1;
+  // A browser signed in to the account page.
+  DEVICE_KIND_WEB = 2;
+}
+
+message Device {
+  string id = 1;
+  DeviceKind kind = 2;
+  // Encrypted by the client; empty for browsers.
+  bytes name = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_seen_at = 5;
+  // Whether this is the device making the request.
+  bool current = 6;
+}
+
+// GET /v1/devices. DELETE /v1/devices/{id} signs a device out;
+// POST /v1/auth/signout signs out the device making the request.
+message DeviceList {
+  repeated Device devices = 1;
+}
