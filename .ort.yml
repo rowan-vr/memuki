@@ -75,6 +75,52 @@ package_configurations:
         reason: "BUILD_TOOL_OF"
         comment: "Development build script, not compiled into binaries."
 
+  # DCO is the Developer Certificate of Origin that contributors sign off to; it is not a licence of the code.
+  # The module is Apache-2.0.
+  - id: "Go::github.com/coreos/go-oidc/v3:3.22.0"
+    vcs:
+      type: "Git"
+      url: "https://github.com/coreos/go-oidc.git"
+      revision: "6b5e2102c9c183910b7647644a6a8c9780a42fc7"
+    path_excludes:
+      - pattern: "DCO"
+        reason: "DOCUMENTATION_OF"
+        comment: "Contributor sign-off text, not compiled into binaries."
+
+  # .github/pull_request_template.md quotes the Developer Certificate of Origin that contributors sign off to;
+  # it is not a licence of the code. The module is MIT.
+  - id: "Go::github.com/fxamacker/cbor/v2:2.9.4"
+    vcs:
+      type: "Git"
+      url: "https://github.com/fxamacker/cbor.git"
+      revision: "be0da0d020e8e6b6f11ae50aadffebb9a4d9fbaa"
+    path_excludes:
+      - pattern: ".github/**"
+        reason: "DOCUMENTATION_OF"
+        comment: "GitHub contribution templates, not compiled into binaries."
+
+  # windows/testdata/ev-signed-file.exe is a signed Windows executable used by the module's tests; ScanCode reads
+  # its embedded certificate text as a proprietary licence. The module is BSD-3-Clause.
+  - id: "Go::golang.org/x/sys:0.50.0"
+    vcs:
+      type: "Git"
+      url: "https://go.googlesource.com/sys"
+      revision: "00227f1d192842e243cba7763c1f9a1fcb1c4344"
+    path_excludes:
+      - pattern: "windows/testdata/**"
+        reason: "TEST_OF"
+        comment: "Test data, not compiled into binaries."
+
+# Choices for licences offered as alternatives, each with the reason.
+license_choices:
+  package_license_choices:
+    # chacha20/chacha_ppc64x.s is CRYPTOGAMS code offered under OpenSSL OR BSD-3-Clause (lines 8-10). Memuki
+    # takes BSD-3-Clause, the licence of the rest of the module. The file is built only for ppc64 targets.
+    - package_id: "Go::golang.org/x/crypto:0.58.0"
+      license_choices:
+        - given: "OpenSSL OR BSD-3-Clause"
+          choice: "BSD-3-Clause"
+
 resolutions:
   issues:
     - message: "Requesting vulnerability IDs for package 'SpdxDocumentFile::memuki-(native|assets):0\\.1\\.0' failed: .*invalid ecosystem"
