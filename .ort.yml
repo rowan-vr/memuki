@@ -75,6 +75,18 @@ package_configurations:
         reason: "BUILD_TOOL_OF"
         comment: "Development build script, not compiled into binaries."
 
+  # DCO is the Developer Certificate of Origin that contributors sign off to; it is not a licence of the code.
+  # The module is Apache-2.0.
+  - id: "Go::github.com/coreos/go-oidc/v3:3.22.0"
+    vcs:
+      type: "Git"
+      url: "https://github.com/coreos/go-oidc.git"
+      revision: "6b5e2102c9c183910b7647644a6a8c9780a42fc7"
+    path_excludes:
+      - pattern: "DCO"
+        reason: "DOCUMENTATION_OF"
+        comment: "Contributor sign-off text, not compiled into binaries."
+
 resolutions:
   issues:
     - message: "Requesting vulnerability IDs for package 'SpdxDocumentFile::memuki-(native|assets):0\\.1\\.0' failed: .*invalid ecosystem"
