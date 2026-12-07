@@ -1,0 +1,120 @@
+name: Server
+
+# Runs on every push and pull request so the "Server CI" gate job always
+# reports a status and can be a required check. The expensive jobs only run
+# when server or protocol files change; otherwise they are skipped and the gate
+# passes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    working-directory: services/sync-server
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            server:
+              - services/sync-server/**
+              - contracts/sync/**
+              - .github/workflows/server.yml
+
+  check:
+    name: Format, vet, generate, test
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: memuki
+          POSTGRES_PASSWORD: memuki
+          POSTGRES_DB: memuki
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U memuki"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://memuki:memuki@localhost:5432/memuki
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: services/sync-server/go.mod
+          cache-dependency-path: services/sync-server/go.sum
+
+      # Dart is needed for the generated client code; same Flutter as the client.
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - run: go vet ./...
+
+      - name: Lint the protocol and check generated code is up to date
+        working-directory: .
+        run: |
+          dart pub global activate protoc_plugin 25.1.0
+          go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint contracts/sync
+          contracts/sync/generate.sh
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::Generated protocol code is out of date. Run 'contracts/sync/generate.sh' and commit the result."
+            exit 1
+          fi
+
+      - run: go test -race -coverprofile=coverage.out ./...
+
+  gate:
+    name: Server CI
+    needs: [changes, check]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check job results
+        working-directory: .
+        run: |
+          echo "changes: ${{ needs.changes.result }}"
+          echo "check: ${{ needs.check.result }}"
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi

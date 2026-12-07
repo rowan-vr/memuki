@@ -44,10 +44,44 @@ curations:
         comment: "BSD-3-Clause code; the CC-BY-SA-2.5/CC-BY-4.0 MDN doc comments do not reach builds."
         concluded_license: "BSD-3-Clause"
 
+# Paths in a package that are not part of any build, so their licence findings
+# do not apply to what Memuki distributes.
+package_configurations:
+  # Test files and the test-only internal/testtext package quote sample text from Wikipedia under CC-BY-SA
+  # (e.g. cases/map_test.go:851, internal/testtext/text.go:23). Go never compiles *_test.go files into a
+  # binary, and internal/testtext is imported only by tests.
+  - id: "Go::golang.org/x/text:0.44.0"
+    vcs:
+      type: "Git"
+      url: "https://go.googlesource.com/text"
+      revision: "6070ac32abcdd1670599eeb3ee4d513c8184a513"
+    path_excludes:
+      - pattern: "**/*_test.go"
+        reason: "TEST_OF"
+        comment: "Go test files are not compiled into binaries."
+      - pattern: "internal/testtext/**"
+        reason: "TEST_OF"
+        comment: "Test helper package, imported only by tests."
+
+  # Rakefile:113 is the module's development build script (ScanCode reports the PostgreSQL licence there);
+  # it is not Go code and not part of the module's build. The module itself is MIT.
+  - id: "Go::github.com/jackc/pgx/v5:5.13.0"
+    vcs:
+      type: "Git"
+      url: "https://github.com/jackc/pgx.git"
+      revision: "1e38d71d74e94fd3b35cbe5b3415109a870d5b91"
+    path_excludes:
+      - pattern: "Rakefile"
+        reason: "BUILD_TOOL_OF"
+        comment: "Development build script, not compiled into binaries."
+
 resolutions:
   issues:
     - message: "Requesting vulnerability IDs for package 'SpdxDocumentFile::memuki-(native|assets):0\\.1\\.0' failed: .*invalid ecosystem"
       reason: "CANT_FIX_ISSUE"
       comment: "These are Memuki's own inventory projects in compliance/bundled, which have no OSV ecosystem."
+    - message: "Requesting vulnerability IDs for package 'GoMod::github\\.com/rowan-vr/memuki/services/sync-server:' failed: .*invalid ecosystem"
+      reason: "CANT_FIX_ISSUE"
+      comment: "This is Memuki's own sync server project, which is not published and has no OSV ecosystem. Its Go modules are queried normally."
 
   rule_violations: []
