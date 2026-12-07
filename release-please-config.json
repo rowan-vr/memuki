@@ -3,6 +3,8 @@
   "bootstrap-sha": "a04b1d904ef6f8a679792c28187609619ea7ba6f",
   "include-component-in-tag": true,
   "bump-minor-pre-major": true,
+  "versioning": "prerelease",
+  "prerelease-type": "alpha",
   "packages": {
     "apps/client": {
       "release-type": "go",

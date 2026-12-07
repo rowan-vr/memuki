@@ -23,6 +23,11 @@ Before 1.0, versions are `0.MINOR.PATCH`, and a minor release may also contain b
 
 Pre-releases add `-alpha.N`, `-beta.N`, or `-rc.N`. They are marked as pre-releases on GitHub, and server pre-releases are published only under their version, never as `latest`.
 
+Memuki is in alpha: `release-please-config.json` sets `"versioning": "prerelease"`, so every release only increases the pre-release number (`0.1.0-alpha.1`, `0.1.0-alpha.2`, …), whatever its commits. To move on, merge a commit that changes each component with a `Release-As:` footer:
+
+- To beta: `Release-As: 0.1.0-beta.1`. Changing `prerelease-type` alone is not enough; it only names the suffix when a version has none.
+- To a regular release: `Release-As: 0.1.0`, and remove `versioning` and `prerelease-type` from the config in the same pull request. Without the footer, the next release would skip to `0.2.0`.
+
 The client's build number, which app stores require to go up with each release, is the number of `client-v` tags. `release-client.yml` passes it to the build, so `pubspec.yaml` holds only the version.
 
 ## Protocol and format versions
