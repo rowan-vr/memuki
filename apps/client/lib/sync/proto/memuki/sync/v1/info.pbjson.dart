@@ -26,10 +26,11 @@ const ServerInfo$json = {
       '5': 13,
       '10': 'protocolVersions'
     },
+    {'1': 'server_version', '3': 2, '4': 1, '5': 9, '10': 'serverVersion'},
   ],
 };
 
 /// Descriptor for `ServerInfo`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List serverInfoDescriptor = $convert.base64Decode(
     'CgpTZXJ2ZXJJbmZvEisKEXByb3RvY29sX3ZlcnNpb25zGAEgAygNUhBwcm90b2NvbFZlcnNpb2'
-    '5z');
+    '5zEiUKDnNlcnZlcl92ZXJzaW9uGAIgASgJUg1zZXJ2ZXJWZXJzaW9u');

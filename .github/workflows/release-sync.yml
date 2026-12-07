@@ -62,6 +62,7 @@ jobs:
           docker buildx create --use --driver docker-container
           docker buildx build services/sync-server \
             --platform linux/amd64,linux/arm64 \
+            --build-arg "VERSION=$version" \
             --label "org.opencontainers.image.version=$version" \
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
             --sbom=true --provenance=mode=max \

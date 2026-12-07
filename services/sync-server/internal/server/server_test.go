@@ -55,6 +55,9 @@ func TestInfo(t *testing.T) {
 	if !slices.Equal(info.GetProtocolVersions(), ProtocolVersions) {
 		t.Errorf("protocol versions %v, want %v", info.GetProtocolVersions(), ProtocolVersions)
 	}
+	if info.GetServerVersion() != Version {
+		t.Errorf("server version %q, want %q", info.GetServerVersion(), Version)
+	}
 }
 
 func TestUnknownRouteAndMethod(t *testing.T) {
