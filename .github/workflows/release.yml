@@ -42,13 +42,17 @@ jobs:
           manifest-file: .release-please-manifest.json
 
       # The checks the ruleset waits for (CodeQL) and the usual CI, on the
-      # release pull request's branch.
+      # release pull request's branch. The PR is read in the script because env
+      # is evaluated even when `if` skips the step, and fromJSON fails on the
+      # empty output when no PR was touched.
       - name: Run checks on the release pull request
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          PR: ${{ steps.release.outputs.pr }}
         run: |
+          BRANCH=$(jq -r '.headBranchName // empty' <<< "$PR")
+          [ -n "$BRANCH" ] || exit 0
           for workflow in client.yml server.yml compliance.yml codeql.yml; do
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           done
