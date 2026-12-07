@@ -23,7 +23,7 @@ Before 1.0, versions are `0.MINOR.PATCH`, and a minor release may also contain b
 
 Pre-releases add `-alpha.N`, `-beta.N`, or `-rc.N`. They are marked as pre-releases on GitHub, and server pre-releases are published only under their version, never as `latest`.
 
-The client's build number (the `+N` in `pubspec.yaml`) goes up by one with each release, as app stores require.
+The client's build number, which app stores require to go up with each release, is the number of `client-v` tags. `release-client.yml` passes it to the build, so `pubspec.yaml` holds only the version.
 
 ## Protocol and format versions
 
@@ -43,7 +43,7 @@ The server lists the sync protocol versions it accepts at `GET /v1/info`, and th
 
 Releases are prepared by [release-please](https://github.com/googleapis/release-please) in [`release.yml`](../.github/workflows/release.yml), from the [Conventional Commits](../CONTRIBUTING.md#commit-messages) on `main`:
 
-1. On every push to `main`, it updates one release pull request covering every component with changes since its last release. Each component's version is bumped from its commits (`feat` → minor, `fix` → patch, `!` → major; before 1.0, `!` → minor), its `CHANGELOG.md` gets the release notes, and the client's `pubspec.yaml` gets the new version and build number.
+1. On every push to `main`, it updates one release pull request covering every component with changes since its last release. Each component's version is bumped from its commits (`feat` → minor, `fix` → patch, `!` → major; before 1.0, `!` → minor), its `CHANGELOG.md` gets the release notes, and the client's `pubspec.yaml` gets the new version.
 2. A commit belongs to a component when it changes files in its directory. A commit that changes both appears in both release notes. Protocol changes always do, since the generated code is committed in both.
 3. Merging the release pull request tags each component, creates its GitHub release with the same notes, and runs its release workflow. The SBOMs and third-party notices from [`compliance-full.yml`](../.github/workflows/compliance-full.yml) are attached to each new release.
 
