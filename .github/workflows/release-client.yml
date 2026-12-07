@@ -3,7 +3,8 @@ name: Release client
 # Builds the client for a client-v* release and attaches the builds to its
 # GitHub release. Called by release.yml when it creates the release, or run by
 # hand for an existing tag. The version comes from pubspec.yaml, which the
-# release pull request bumped. See docs/VERSIONING.md.
+# release pull request bumped; the build number is the count of client-v* tags,
+# so it goes up with every release. See docs/VERSIONING.md.
 #
 # Linux only for now; other platforms join the matrix when the app supports them.
 
@@ -57,11 +58,15 @@ jobs:
           ref: ${{ env.TAG }}
           persist-credentials: false
 
-      - name: Check the version matches the tag
+      - name: Check the version matches the tag, and count the build number
+        id: version
         run: |
-          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          version=$(sed -n 's/^version: \([^ +#]*\).*/\1/p' pubspec.yaml)
           [ "client-v$version" = "$TAG" ] || {
             echo "::error::pubspec.yaml has $version, tag is $TAG"; exit 1; }
+          build=$(git ls-remote --tags origin 'refs/tags/client-v*' | grep -vc '\^{}$')
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: Read pinned Flutter version
         id: fvm
@@ -83,7 +88,10 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
-      - run: flutter build linux --release
+      - run: flutter build linux --release --build-name "$NAME" --build-number "$BUILD"
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
 
       - name: Upload to the release
         env:
