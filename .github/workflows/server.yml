@@ -103,6 +103,9 @@ jobs:
 
       - run: go test -race -coverprofile=coverage.out ./...
 
+      - name: Build the container image
+        run: docker build -t memuki-sync .
+
   gate:
     name: Server CI
     needs: [changes, check]
