@@ -61,6 +61,29 @@
   </ul>
 </div>
 <p class="muted note">Device names are encrypted, so only your apps can show them. A signed-out device stops syncing within five minutes.</p>
+<h2>Storage</h2>
+<p>{{size .Usage}}{{if .Quota}} of {{size .Quota}}{{end}} synced to this server.</p>
+{{if .Collections}}
+<div class="card">
+  <ul class="devices">
+  {{range .Collections}}
+    <li>
+      <div>
+        <div class="device-name">Collection</div>
+        <div class="muted">{{size .Bytes}} · first synced {{date .Created}}</div>
+      </div>
+      {{if $.Recent}}
+      <form method="post" action="/account/collections/{{.ID}}/delete">
+        <button type="submit" aria-label="Delete from the server the collection first synced {{date .Created}}">Delete from server</button>
+      </form>
+      {{end}}
+    </li>
+  {{end}}
+  </ul>
+</div>
+<p class="muted note">Collection names are encrypted, so only your apps can show them. Deleting a collection here removes it from the server only; it stays on your devices.</p>
+{{end}}
+<p class="muted note">Account ID: {{.Account}}</p>
 <h2>Delete account</h2>
 <p class="muted">Deletes your account and everything synced to this server. The data on your devices stays there.</p>
 {{if .Recent}}<a class="button" href="/account/delete">Delete account…</a>{{else}}<p class="muted">Confirm it's you above to delete your account.</p>{{end}}

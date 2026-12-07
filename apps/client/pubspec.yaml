@@ -36,6 +36,7 @@ dependencies:
   html: ^0.15.6
   sqlite3: ^3.8.0
   protobuf: ^6.1.0
+  fixnum: ^1.1.1 # Int64 in the generated sync protocol code
 dev_dependencies:
   flutter_test:
     sdk: flutter

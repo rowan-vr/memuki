@@ -10,6 +10,7 @@ import (
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/batches"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
@@ -26,22 +27,27 @@ type Options struct {
 	Providers []*oidc.Provider
 	// Passkeys enables passkey sign-in; nil turns it off.
 	Passkeys *webauthn.WebAuthn
+	// StorageQuotaMB is how much an account may sync, in MiB, unless the
+	// account has its own quota; 0 means no limit.
+	StorageQuotaMB int64
 }
 
 type server struct {
 	db       *pgxpool.Pool
 	keys     *auth.Keys
 	accounts *accounts.Store
+	batches  *batches.Store
 	opts     Options
 }
 
 // New returns the server's HTTP handler.
 func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
-	s := &server{db: db, keys: keys, accounts: accounts.NewStore(db), opts: opts}
+	s := &server{db: db, keys: keys, accounts: accounts.NewStore(db), batches: batches.NewStore(db, opts.StorageQuotaMB), opts: opts}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /v1/info", s.info)
 	s.routeAPI(mux)
+	s.routeBatches(mux)
 	s.routeWeb(mux)
 	return mux
 }

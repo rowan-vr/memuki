@@ -94,6 +94,15 @@ ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443 && ufw enable
 
 Docker publishes ports past `ufw`'s rules, so the compose file publishes only Caddy's ports; PostgreSQL and the server are reachable only inside the compose network.
 
+## Storage limits
+
+`STORAGE_QUOTA_MB` in `.env` limits how much each account may sync, in MiB; `0` (the default) means no limit. An account over its limit can still pull, but its pushes are refused until it is under the limit again. To give one account its own limit, set `storage_quota_mb` on its row (`0` for no limit, `NULL` to use the server's again), with the account ID from its account page:
+
+```sh
+sudo docker compose exec postgres psql -U memuki -c \
+  "UPDATE accounts SET storage_quota_mb = 10240 WHERE id = '<account ID>'"
+```
+
 ## Never in production
 
 `MEMUKI_DEV_SIGNIN=1` lets anyone create an account without signing in. It is for development and tests only, and the production compose file does not set it.
