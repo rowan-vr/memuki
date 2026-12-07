@@ -42,6 +42,7 @@ body:
     id: version
     attributes:
       label: Memuki version or commit
+      description: The client version, and the sync server version if the bug involves sync
     validations:
       required: true
   - type: textarea

@@ -71,14 +71,14 @@ sudo chown -R 65532 config && sudo chmod 600 config/*
 
 ## Updates
 
-Every Memuki release publishes a new image. To install releases automatically, enable the update timer, which checks every 15 minutes and restarts the server only when the image changed:
+Every sync server release publishes a new image (see [Versioning and releases](VERSIONING.md)). To install releases automatically, enable the update timer, which checks every 15 minutes and restarts the server only when the image changed:
 
 ```sh
 sudo cp memuki-sync-update.service memuki-sync-update.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now memuki-sync-update.timer
 ```
 
-To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. To stay on one release, set `MEMUKI_VERSION` in `.env` to its version, such as `0.1.0`. Pre-releases are published only under their version.
+To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. To stay on one release, set `MEMUKI_VERSION` in `.env` to its version, such as `0.1.0` for the release tagged `sync-v0.1.0`. Minor and patch releases keep accepting every sync protocol version the previous one did. Pre-releases are published only under their version.
 
 Database migrations run when the server starts and only go forward, so going back to an older release after a migration needs the database from a backup.
 

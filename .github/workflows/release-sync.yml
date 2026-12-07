@@ -1,0 +1,68 @@
+name: Release sync server
+
+# Publishes the sync server image to ghcr.io/rowan-vr/memuki-sync for a
+# sync-v* release, tagged with its version (sync-v1.2.3 → 1.2.3) and `latest`.
+# Called by release.yml when it creates the release, or run by hand for an
+# existing tag. Servers pick it up through the update timer in
+# services/sync-server/deploy. See docs/VERSIONING.md and docs/SELF_HOSTING.md.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example sync-v0.1.0
+        required: true
+
+# Named explicitly: in a called workflow, github.workflow is the caller's name.
+concurrency:
+  group: release-sync
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  image:
+    name: Publish image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/rowan-vr/memuki-sync
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^sync-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Not a sync server tag: $TAG"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Log in to the GitHub container registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      # Pre-releases (a version with a suffix, such as 1.2.0-rc.1) get only
+      # their version tag, so servers on `latest` skip them.
+      - name: Build and push for amd64 and arm64
+        run: |
+          version=${TAG#sync-v}
+          tags=(--tag "$IMAGE:$version")
+          [[ "$version" == *-* ]] || tags+=(--tag "$IMAGE:latest")
+          docker buildx create --use --driver docker-container
+          docker buildx build services/sync-server \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --sbom=true --provenance=mode=max \
+            "${tags[@]}" --push

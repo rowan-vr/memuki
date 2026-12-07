@@ -2,8 +2,8 @@ name: Compliance (full)
 
 # Full licence analysis with ORT (including a ScanCode scan of every
 # distributed dependency), vulnerability advice, SBOMs, and third-party
-# notices. Too slow for every pull request, so it runs weekly, on releases, on
-# demand, and on pull requests that change a lockfile (pubspec.lock, go.sum),
+# notices. Too slow for every pull request, so it runs weekly, on releases
+# (called by release.yml, which passes the new tags), on demand, and on pull requests that change a lockfile (pubspec.lock, go.sum),
 # the policy, or this workflow. See docs/COMPLIANCE.md.
 
 on:
@@ -21,12 +21,17 @@ on:
     paths: *paths
   schedule:
     - cron: "41 3 * * 1"
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tags:
+        description: Space-separated release tags to attach the SBOMs and notices to
+        type: string
+        required: true
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Named explicitly: in a called workflow, github.workflow is the caller's name.
+  group: compliance-full-${{ github.ref }}
   cancel-in-progress: false
 
 permissions: {}
@@ -100,11 +105,11 @@ jobs:
           sarif_file: trivy.sarif
           category: trivy
 
-  # Attaches the SBOMs and third-party notices to the published release.
+  # Attaches the SBOMs and third-party notices to the new releases.
   release-assets:
     name: Release SBOMs and notices
     needs: ort
-    if: github.event_name == 'release' && !cancelled() && needs.ort.result != 'skipped'
+    if: inputs.tags != '' && !cancelled() && needs.ort.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,9 +122,11 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAGS: ${{ inputs.tags }}
         run: |
           cd ort/reports
           ls -la
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            bom.cyclonedx.json bom.cyclonedx.xml bom.spdx.json bom.spdx.yml NOTICE_DEFAULT
+          for tag in $TAGS; do
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
+              bom.cyclonedx.json bom.cyclonedx.xml bom.spdx.json bom.spdx.yml NOTICE_DEFAULT
+          done
