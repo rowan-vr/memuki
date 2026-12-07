@@ -20,10 +20,12 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 class ServerInfo extends $pb.GeneratedMessage {
   factory ServerInfo({
     $core.Iterable<$core.int>? protocolVersions,
+    $core.String? serverVersion,
   }) {
     final result = ServerInfo._();
     if (protocolVersions != null)
       result.protocolVersions.addAll(protocolVersions);
+    if (serverVersion != null) result.serverVersion = serverVersion;
     return result;
   }
 
@@ -42,6 +44,7 @@ class ServerInfo extends $pb.GeneratedMessage {
       createEmptyInstance: ServerInfo.$_createMessage)
     ..p<$core.int>(
         1, _omitFieldNames ? '' : 'protocolVersions', $pb.PbFieldType.KU3)
+    ..aOS(2, _omitFieldNames ? '' : 'serverVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -67,6 +70,17 @@ class ServerInfo extends $pb.GeneratedMessage {
   /// Protocol versions the server accepts, oldest first.
   @$pb.TagNumber(1)
   $pb.PbList<$core.int> get protocolVersions => $_getList(0);
+
+  /// The server's release version, such as "0.1.0", or "dev" for a build
+  /// outside a release.
+  @$pb.TagNumber(2)
+  $core.String get serverVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set serverVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasServerVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearServerVersion() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

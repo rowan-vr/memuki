@@ -15,6 +15,10 @@ import (
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
 
+// Version is the server's release version, set at build time with
+// -ldflags "-X github.com/rowan-vr/memuki/services/sync-server/internal/server.Version=1.2.3".
+var Version = "dev"
+
 // ProtocolVersions lists the sync protocol versions this server accepts.
 var ProtocolVersions = []uint32{1}
 
@@ -61,7 +65,7 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) info(w http.ResponseWriter, _ *http.Request) {
-	writeProto(w, &syncpb.ServerInfo{ProtocolVersions: ProtocolVersions})
+	writeProto(w, &syncpb.ServerInfo{ProtocolVersions: ProtocolVersions, ServerVersion: Version})
 }
 
 func writeProto(w http.ResponseWriter, m proto.Message) {

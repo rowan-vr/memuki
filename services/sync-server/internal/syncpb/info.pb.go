@@ -26,8 +26,11 @@ type ServerInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Protocol versions the server accepts, oldest first.
 	ProtocolVersions []uint32 `protobuf:"varint,1,rep,packed,name=protocol_versions,json=protocolVersions,proto3" json:"protocol_versions,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The server's release version, such as "0.1.0", or "dev" for a build
+	// outside a release.
+	ServerVersion string `protobuf:"bytes,2,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ServerInfo) Reset() {
@@ -67,14 +70,22 @@ func (x *ServerInfo) GetProtocolVersions() []uint32 {
 	return nil
 }
 
+func (x *ServerInfo) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
 var File_memuki_sync_v1_info_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_info_proto_rawDesc = "" +
 	"\n" +
-	"\x19memuki/sync/v1/info.proto\x12\x0ememuki.sync.v1\"9\n" +
+	"\x19memuki/sync/v1/info.proto\x12\x0ememuki.sync.v1\"`\n" +
 	"\n" +
 	"ServerInfo\x12+\n" +
-	"\x11protocol_versions\x18\x01 \x03(\rR\x10protocolVersionsBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
+	"\x11protocol_versions\x18\x01 \x03(\rR\x10protocolVersions\x12%\n" +
+	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersionBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
 
 var (
 	file_memuki_sync_v1_info_proto_rawDescOnce sync.Once

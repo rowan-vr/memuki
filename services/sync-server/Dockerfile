@@ -8,7 +8,11 @@ RUN go mod download
 COPY . .
 # Cross-compiles for the target platform, so multi-arch builds need no emulation.
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /memuki-sync ./cmd/memuki-sync
+# The release version, passed by release-sync.yml; reported at GET /v1/info.
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X github.com/rowan-vr/memuki/services/sync-server/internal/server.Version=$VERSION" \
+    -o /memuki-sync ./cmd/memuki-sync
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 LABEL org.opencontainers.image.source=https://github.com/rowan-vr/memuki
