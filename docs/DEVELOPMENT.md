@@ -230,6 +230,10 @@ The protocol is defined in `contracts/sync`. After changing a `.proto` file, run
 
 To run the server in production, see [Self-hosting](SELF_HOSTING.md).
 
+## Releases
+
+The client and the sync server are versioned and released separately, through a release pull request kept up to date by release-please. See [Versioning and releases](VERSIONING.md).
+
 ## IDE setup
 
 Point the IDE at the FVM-managed SDK, `.fvm/flutter_sdk` in the repository root, rather than a system Flutter installation. Otherwise the IDE may analyze and run with a different Flutter version.

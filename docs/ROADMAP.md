@@ -1328,7 +1328,7 @@ Other rules:
 - Linux checks for routine development.
 - macOS CI for iOS builds.
 - Release signing separate from PR testing.
-- Independent versioning of client, server, and extensions.
+- Independent versioning of client, server, and extensions ([Versioning and releases](VERSIONING.md)).
 
 ---
 

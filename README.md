@@ -12,6 +12,7 @@ Memuki is a free, open-source, offline-first, cross-platform spaced-repetition a
 - [Roadmap](docs/ROADMAP.md): milestones, phases, and per-phase decisions
 - [Development](docs/DEVELOPMENT.md): setup, running, testing, and building
 - [Licence compliance](docs/COMPLIANCE.md): licence policy, dependency checks, SBOMs
+- [Versioning and releases](docs/VERSIONING.md): component versions, compatibility, release process
 - [Self-hosting](docs/SELF_HOSTING.md): running the sync server
 
 ## Repository layout

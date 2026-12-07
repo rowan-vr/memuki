@@ -1,0 +1,97 @@
+name: Release client
+
+# Builds the client for a client-v* release and attaches the builds to its
+# GitHub release. Called by release.yml when it creates the release, or run by
+# hand for an existing tag. The version comes from pubspec.yaml, which the
+# release pull request bumped. See docs/VERSIONING.md.
+#
+# Linux only for now; other platforms join the matrix when the app supports them.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, for example client-v0.1.0
+        required: true
+
+# Named explicitly: in a called workflow, github.workflow is the caller's name.
+concurrency:
+  group: release-client
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    working-directory: apps/client
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        working-directory: .
+        run: |
+          [[ "$TAG" =~ ^client-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Not a client tag: $TAG"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check the version matches the tag
+        run: |
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          [ "client-v$version" = "$TAG" ] || {
+            echo "::error::pubspec.yaml has $version, tag is $TAG"; exit 1; }
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Install Linux build dependencies
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libmpv-dev
+
+      - run: flutter pub get --enforce-lockfile
+
+      - run: flutter build linux --release
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          name="memuki-${TAG#client-v}-linux-$ARCH.tar.gz"
+          tar -czf "$RUNNER_TEMP/$name" -C "build/linux/$ARCH/release/bundle" .
+          cd "$RUNNER_TEMP"
+          sha256sum "$name" > "$name.sha256"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$name" "$name.sha256"

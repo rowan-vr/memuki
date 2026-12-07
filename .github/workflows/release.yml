@@ -1,0 +1,99 @@
+name: Release
+
+# Keeps a release pull request open that bumps the version and changelog of
+# every component changed since its last release (release-please-config.json).
+# Merging it tags each one (client-v1.2.3, sync-v1.2.3), creates its GitHub
+# release, and runs the component's release workflow. See docs/VERSIONING.md.
+#
+# Pushes, pull requests, and releases made with GITHUB_TOKEN start no workflows.
+# So this workflow starts the checks on the release pull request itself (a
+# manual run is the one trigger GITHUB_TOKEN may use), and calls the release
+# workflows directly rather than having them run on `release: published`.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release PR and tags
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      client: ${{ steps.release.outputs['apps/client--release_created'] }}
+      client-tag: ${{ steps.release.outputs['apps/client--tag_name'] }}
+      sync: ${{ steps.release.outputs['services/sync-server--release_created'] }}
+      sync-tag: ${{ steps.release.outputs['services/sync-server--tag_name'] }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # The checks the ruleset waits for (CodeQL) and the usual CI, on the
+      # release pull request's branch.
+      - name: Run checks on the release pull request
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: |
+          for workflow in client.yml server.yml compliance.yml codeql.yml; do
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          done
+
+      # release-please's own prerelease option also flags every 0.x release,
+      # so only versions with a suffix (1.2.0-rc.1) are marked here.
+      - name: Mark pre-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ steps.release.outputs['apps/client--tag_name'] }} ${{ steps.release.outputs['services/sync-server--tag_name'] }}
+        run: |
+          for tag in $TAGS; do
+            if [[ "$tag" == *-v*-* ]]; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false
+            fi
+          done
+
+  client:
+    name: Client
+    needs: release-please
+    if: needs.release-please.outputs.client == 'true'
+    uses: ./.github/workflows/release-client.yml
+    with:
+      tag: ${{ needs.release-please.outputs.client-tag }}
+    permissions:
+      contents: write
+
+  sync:
+    name: Sync server
+    needs: release-please
+    if: needs.release-please.outputs.sync == 'true'
+    uses: ./.github/workflows/release-sync.yml
+    with:
+      tag: ${{ needs.release-please.outputs.sync-tag }}
+    permissions:
+      contents: read
+      packages: write
+
+  compliance:
+    name: Compliance
+    needs: release-please
+    if: needs.release-please.outputs.client == 'true' || needs.release-please.outputs.sync == 'true'
+    uses: ./.github/workflows/compliance-full.yml
+    with:
+      tags: ${{ needs.release-please.outputs.client-tag }} ${{ needs.release-please.outputs.sync-tag }}
+    permissions:
+      contents: write
+      security-events: write
