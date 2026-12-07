@@ -9,7 +9,7 @@
     "apps/client": {
       "release-type": "go",
       "component": "client",
-      "extra-files": ["pubspec.yaml"]
+      "extra-files": [{ "type": "generic", "path": "pubspec.yaml" }]
     },
     "services/sync-server": {
       "release-type": "go",
