@@ -18,7 +18,7 @@ base=https://raw.githubusercontent.com/rowan-vr/memuki/main/services/sync-server
 for f in compose.yaml Caddyfile .env.example memuki-sync-update.service memuki-sync-update.timer; do
   sudo curl -fsSLO "$base/$f"
 done
-sudo cp .env.example .env && sudo chmod 600 .env
+sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p config
 ```
 
 Edit `.env`: set `DOMAIN` to your domain and `POSTGRES_PASSWORD` to the output of `openssl rand -hex 32`. Then start it:
@@ -34,6 +34,38 @@ curl https://<your domain>/healthz   # ok
 ```
 
 The account page is at `https://<your domain>/account`.
+
+## Sign-in providers
+
+People sign in with the providers you configure in `config/providers.json` next to `compose.yaml`. Leave out the ones you don't use; a provider's button appears on the account page when it is configured. The server reads the file when it starts, so restart it after a change (`sudo docker compose restart server`).
+
+```json
+{
+  "google":    { "client_id": "…", "client_secret": "…" },
+  "microsoft": { "client_id": "…", "client_secret": "…" },
+  "apple":     { "client_id": "…", "team_id": "…", "key_id": "…",
+                 "key_file": "/etc/memuki/apple.p8" },
+  "oidc": [
+    { "name": "Authentik", "issuer": "https://auth.example.org",
+      "client_id": "…", "client_secret": "…" }
+  ]
+}
+```
+
+Register Memuki with each provider as a web application whose redirect URI is `https://<your domain>/account/oidc/callback`:
+
+- **Google:** an OAuth client of type *Web application* in the Google Cloud console.
+- **Microsoft:** an app registration in Microsoft Entra for *personal Microsoft accounts and accounts in any organizational directory*, with a client secret.
+- **Apple:** a Services ID (its identifier is the `client_id`) with *Sign in with Apple* enabled, and a key for Sign in with Apple. Put the downloaded `.p8` key in `config/` and set `team_id` and `key_id`. Apple accepts only HTTPS redirect URIs on a real domain.
+- **Generic OIDC** (Authentik, Keycloak, and others): any provider that publishes `/.well-known/openid-configuration` at its issuer URL. You can add several, each with its own name.
+
+Memuki asks providers only for the `openid` scope and stores only the issuer and the user's subject ID; no email or name.
+
+The server runs as user 65532, so make the files readable by it and no one else:
+
+```sh
+sudo chown -R 65532 config && sudo chmod 600 config/*
+```
 
 ## Updates
 

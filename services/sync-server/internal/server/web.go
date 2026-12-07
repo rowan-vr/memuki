@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 )
 
 //go:embed web
@@ -28,6 +29,8 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 	if s.opts.DevSignIn {
 		web.HandleFunc("POST /account/dev-signin", s.webDevSignIn)
 	}
+	web.HandleFunc("GET /account/oidc/{provider}", s.oidcBegin)
+	web.HandleFunc("GET "+oidc.CallbackPath, s.oidcCallback)
 	web.HandleFunc("POST /account/signout", s.webSignOut)
 	web.HandleFunc("POST /account/devices/{id}/signout", s.webSignOutDevice)
 	// Form posts must come from the page itself (Sec-Fetch-Site / Origin).
@@ -66,6 +69,8 @@ func setSession(w http.ResponseWriter, token string, maxAge int) {
 type page struct {
 	Title     string
 	DevSignIn bool
+	Providers []*oidc.Provider
+	Error     string
 	Devices   []webDevice
 }
 
@@ -84,7 +89,7 @@ func render(w http.ResponseWriter, r *http.Request, name string, p page) {
 func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
 	session, err := s.session(r)
 	if errors.Is(err, accounts.ErrInvalidToken) {
-		render(w, r, "signin.html", page{Title: "Sign in", DevSignIn: s.opts.DevSignIn})
+		render(w, r, "signin.html", s.signInPage(""))
 		return
 	}
 	if err != nil {

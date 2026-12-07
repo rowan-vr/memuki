@@ -196,3 +196,51 @@ func TestRunCleanupStopsWithContext(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestSignInCreatesAccountOnce(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newStore(t)
+	first, created, err := s.SignIn(ctx, "https://idp.example", "user-1", KindWeb, nil)
+	if err != nil || !created {
+		t.Fatalf("first sign-in: created=%v err=%v", created, err)
+	}
+	second, created, err := s.SignIn(ctx, "https://idp.example", "user-1", KindApp, []byte("phone"))
+	if err != nil || created {
+		t.Fatalf("second sign-in: created=%v err=%v", created, err)
+	}
+	if second.Account != first.Account || second.Device == first.Device {
+		t.Errorf("second sign-in %+v after %+v", second, first)
+	}
+	if n := deviceCount(t, s, first.Account); n != 2 {
+		t.Errorf("%d devices, want 2", n)
+	}
+	other, created, err := s.SignIn(ctx, "https://other.example", "user-1", KindWeb, nil)
+	if err != nil || !created || other.Account == first.Account {
+		t.Errorf("same subject at another issuer: account %s, created=%v err=%v", other.Account, created, err)
+	}
+}
+
+func TestSignInRace(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newStore(t)
+	const n = 8
+	accounts := make(chan string, n)
+	errs := make(chan error, n)
+	for range n {
+		go func() {
+			session, _, err := s.SignIn(ctx, "https://idp.example", "racer", KindWeb, nil)
+			errs <- err
+			accounts <- session.Account
+		}()
+	}
+	seen := map[string]bool{}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+		seen[<-accounts] = true
+	}
+	if len(seen) != 1 {
+		t.Errorf("one identity made %d accounts", len(seen))
+	}
+}
