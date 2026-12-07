@@ -85,8 +85,7 @@ func (s *Store) PasskeySignIn(ctx context.Context, p Passkey, kind string, name 
 	var session Session
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var account string
-		err := tx.QueryRow(ctx, `UPDATE passkeys SET sign_count = $2, backup_state = $3, last_used_at = now()
-			WHERE credential_id = $1 RETURNING account_id`, p.ID, int64(p.SignCount), p.BackupState).Scan(&account)
+		err := tx.QueryRow(ctx, passkeyUsed, p.ID, int64(p.SignCount), p.BackupState).Scan(&account)
 		if err != nil {
 			return notFound(err)
 		}
@@ -94,6 +93,17 @@ func (s *Store) PasskeySignIn(ctx context.Context, p Passkey, kind string, name 
 		return err
 	})
 	return session, err
+}
+
+const passkeyUsed = `UPDATE passkeys SET sign_count = $2, backup_state = $3, last_used_at = now()
+	WHERE credential_id = $1 RETURNING account_id`
+
+// PasskeyUsed records a verified passkey use (its new signature counter and
+// backup state) and returns the passkey's account.
+func (s *Store) PasskeyUsed(ctx context.Context, p Passkey) (string, error) {
+	var account string
+	err := s.db.QueryRow(ctx, passkeyUsed, p.ID, int64(p.SignCount), p.BackupState).Scan(&account)
+	return account, notFound(err)
 }
 
 func notFound(err error) error {

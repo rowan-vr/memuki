@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -27,11 +28,20 @@ func (s *server) provider(id string) *oidc.Provider {
 
 func (s *server) oidcBegin(w http.ResponseWriter, r *http.Request) {
 	p := s.provider(r.PathValue("provider"))
-	if p == nil {
+	intent := r.URL.Query().Get("intent")
+	if p == nil || (intent != "" && intent != intentLink && intent != intentConfirm) {
 		http.NotFound(w, r)
 		return
 	}
-	url, start := p.Begin()
+	if intent != "" {
+		// Linking and confirming are for the signed-in browser.
+		session, err := s.session(r)
+		if err != nil || (intent == intentLink && !recent(session)) {
+			http.Redirect(w, r, "/account", http.StatusSeeOther)
+			return
+		}
+	}
+	url, start := p.Begin(intent)
 	value, _ := json.Marshal(start)
 	http.SetCookie(w, &http.Cookie{
 		Name: startCookie, Value: base64.RawURLEncoding.EncodeToString(value), Path: "/account/oidc",
@@ -69,16 +79,94 @@ func (s *server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.signInError(w, r, "Signing in with "+p.Name+" didn't work. Please try again.")
 		return
 	}
-	session, _, err := s.accounts.SignIn(r.Context(), identity.Issuer, identity.Subject, accounts.KindWeb, nil)
+	// The session cookie is SameSite=Strict, so it is not sent on a redirect
+	// chain that began at the provider. A page of our own moves on as a
+	// same-site navigation.
+	if start.Intent == "" {
+		session, _, err := s.accounts.SignIn(r.Context(), identity.Issuer, identity.Subject, accounts.KindWeb, nil)
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		setSession(w, session.Refresh, int(accounts.WebSessionAge.Seconds()))
+		render(w, r, "continue.html", page{Title: "Signed in", Next: "/account"})
+		return
+	}
+	// Linking and confirming need the session, so the identity waits for that
+	// next request, under a cookie only this browser has.
+	data, _ := json.Marshal(pendingIdentity{Identity: identity, Intent: start.Intent, Provider: p.ID})
+	id, err := s.accounts.SaveChallenge(r.Context(), data)
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	setSession(w, session.Refresh, int(accounts.WebSessionAge.Seconds()))
-	// The session cookie is SameSite=Strict, so it is not sent on a redirect
-	// chain that began at the provider. A page of our own moves on to /account
-	// as a same-site navigation.
-	render(w, r, "continue.html", page{Title: "Signed in"})
+	http.SetCookie(w, &http.Cookie{
+		Name: pendingCookie, Value: id, Path: "/account/oidc",
+		MaxAge: int(accounts.ChallengeAge.Seconds()), HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+	})
+	render(w, r, "continue.html", page{Title: "Continue", Next: "/account/oidc/finish"})
+}
+
+// pendingCookie names a verified provider identity waiting to be linked or to
+// confirm the signed-in browser.
+const pendingCookie = "memuki_oidc_pending"
+
+type pendingIdentity struct {
+	oidc.Identity
+	Intent, Provider string
+}
+
+func (s *server) oidcFinish(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: pendingCookie, Path: "/account/oidc", MaxAge: -1, HttpOnly: true, Secure: true})
+	session, err := s.session(r)
+	c, cookieErr := r.Cookie(pendingCookie)
+	if err != nil || cookieErr != nil {
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
+		return
+	}
+	data, err := s.accounts.TakeChallenge(r.Context(), c.Value)
+	var pending pendingIdentity
+	if err == nil {
+		err = json.Unmarshal(data, &pending)
+	}
+	if errors.Is(err, accounts.ErrNotFound) {
+		notice(w, r, "expired")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	switch pending.Intent {
+	case intentLink:
+		if !recent(session) {
+			notice(w, r, "confirm-first")
+			return
+		}
+		err = s.accounts.LinkIdentity(r.Context(), session.Account, pending.Issuer, pending.Subject)
+		if errors.Is(err, accounts.ErrTaken) {
+			notice(w, r, "taken")
+			return
+		}
+		if err == nil {
+			notice(w, r, "linked")
+			return
+		}
+	case intentConfirm:
+		var owner string
+		owner, err = s.accounts.IdentityAccount(r.Context(), pending.Issuer, pending.Subject)
+		if errors.Is(err, accounts.ErrNotFound) || (err == nil && owner != session.Account) {
+			notice(w, r, "not-yours")
+			return
+		}
+		if err == nil {
+			if err = s.accounts.Verify(r.Context(), session.Device); err == nil {
+				notice(w, r, "confirmed")
+				return
+			}
+		}
+	}
+	internalError(w, r, err)
 }
 
 func (s *server) signInError(w http.ResponseWriter, r *http.Request, message string) {

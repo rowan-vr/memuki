@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
@@ -17,12 +18,18 @@ import (
 
 func testServer(t *testing.T, opts Options) http.Handler {
 	t.Helper()
+	h, _ := testServerPool(t, opts)
+	return h
+}
+
+func testServerPool(t *testing.T, opts Options) (http.Handler, *pgxpool.Pool) {
+	t.Helper()
 	pool := dbtest.Pool(t)
 	keys, err := auth.LoadKeys(context.Background(), pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(pool, keys, opts)
+	return New(pool, keys, opts), pool
 }
 
 // call sends a request with an optional protobuf body and bearer token.
