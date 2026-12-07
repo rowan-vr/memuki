@@ -4,6 +4,7 @@ package server
 import (
 	"net/http"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
@@ -23,6 +24,8 @@ type Options struct {
 	DevSignIn bool
 	// Providers are the sign-in providers on the account page.
 	Providers []*oidc.Provider
+	// Passkeys enables passkey sign-in; nil turns it off.
+	Passkeys *webauthn.WebAuthn
 }
 
 type server struct {

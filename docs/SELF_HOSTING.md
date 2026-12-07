@@ -59,6 +59,8 @@ Register Memuki with each provider as a web application whose redirect URI is `h
 - **Apple:** a Services ID (its identifier is the `client_id`) with *Sign in with Apple* enabled, and a key for Sign in with Apple. Put the downloaded `.p8` key in `config/` and set `team_id` and `key_id`. Apple accepts only HTTPS redirect URIs on a real domain.
 - **Generic OIDC** (Authentik, Keycloak, and others): any provider that publishes `/.well-known/openid-configuration` at its issuer URL. You can add several, each with its own name.
 
+Passkeys need no setup: the account page offers them on every server. They are bound to `DOMAIN`, or to a parent domain of it if you set `PASSKEY_RP_ID` in `.env` (for example `example.org` for `sync.example.org`). Decide this before anyone registers a passkey: changing it later makes every existing passkey stop working.
+
 Memuki asks providers only for the `openid` scope and stores only the issuer and the user's subject ID; no email or name.
 
 The server runs as user 65532, so make the files readable by it and no one else:

@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
@@ -58,6 +61,9 @@ func run() error {
 	}
 
 	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers}
+	if opts.Passkeys, err = passkeys(os.Getenv("MEMUKI_PUBLIC_URL"), os.Getenv("MEMUKI_PASSKEY_RP_ID")); err != nil {
+		return fmt.Errorf("passkeys: %w", err)
+	}
 	if opts.DevSignIn {
 		slog.Warn("MEMUKI_DEV_SIGNIN is set: anyone can create accounts without signing in")
 	}
@@ -75,4 +81,22 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+// passkeys configures WebAuthn for the account page at publicURL. Passkeys are
+// bound to rpID (default: publicURL's host), which must be that host or a
+// parent domain of it, and must never change. No public URL turns passkeys off.
+func passkeys(publicURL, rpID string) (*webauthn.WebAuthn, error) {
+	if publicURL == "" {
+		return nil, nil
+	}
+	u, err := url.Parse(publicURL)
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("MEMUKI_PUBLIC_URL %q is not a URL", publicURL)
+	}
+	if rpID == "" {
+		rpID = u.Hostname()
+	}
+	slog.Info("passkeys", "rp_id", rpID)
+	return webauthn.New(&webauthn.Config{RPID: rpID, RPDisplayName: "Memuki", RPOrigins: []string{u.Scheme + "://" + u.Host}})
 }
