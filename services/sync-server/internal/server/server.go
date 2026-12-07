@@ -1,41 +1,63 @@
-// Package server serves the sync server's HTTP API.
+// Package server serves the sync server's HTTP API and account page.
 package server
 
 import (
-	"context"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
 
 // ProtocolVersions lists the sync protocol versions this server accepts.
 var ProtocolVersions = []uint32{1}
 
-// Pinger reports whether the database is reachable.
-type Pinger interface {
-	Ping(ctx context.Context) error
+// Options are server settings from the environment.
+type Options struct {
+	// DevSignIn allows creating accounts without a sign-in provider, for
+	// development and tests only.
+	DevSignIn bool
+}
+
+type server struct {
+	db       *pgxpool.Pool
+	keys     *auth.Keys
+	accounts *accounts.Store
+	opts     Options
 }
 
 // New returns the server's HTTP handler.
-func New(db Pinger) http.Handler {
+func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
+	s := &server{db: db, keys: keys, accounts: accounts.NewStore(db), opts: opts}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := db.Ping(r.Context()); err != nil {
-			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		_, _ = w.Write([]byte("ok\n"))
-	})
-	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, r *http.Request) {
-		body, err := proto.Marshal(&syncpb.ServerInfo{ProtocolVersions: ProtocolVersions})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/x-protobuf")
-		_, _ = w.Write(body)
-	})
+	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /v1/info", s.info)
+	s.routeAPI(mux)
+	s.routeWeb(mux)
 	return mux
+}
+
+func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	if err := s.db.Ping(r.Context()); err != nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	_, _ = w.Write([]byte("ok\n"))
+}
+
+func (s *server) info(w http.ResponseWriter, _ *http.Request) {
+	writeProto(w, &syncpb.ServerInfo{ProtocolVersions: ProtocolVersions})
+}
+
+func writeProto(w http.ResponseWriter, m proto.Message) {
+	body, err := proto.Marshal(m)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-protobuf")
+	_, _ = w.Write(body)
 }

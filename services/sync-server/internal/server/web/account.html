@@ -1,0 +1,28 @@
+{{template "top" .}}
+<div class="header">
+  <div>
+    <h1>Memuki account</h1>
+    <p class="muted">Signed in on this browser.</p>
+  </div>
+  <form method="post" action="/account/signout"><button type="submit">Sign out</button></form>
+</div>
+<h2>Devices</h2>
+<div class="card">
+  <ul class="devices">
+  {{range .Devices}}
+    <li>
+      <div>
+        <div class="device-name">{{if eq .Kind "web"}}Browser{{else}}App{{end}}{{if .Current}}<span class="tag">This browser</span>{{end}}</div>
+        <div class="muted">Added {{date .Created}} · last seen {{date .LastSeen}}</div>
+      </div>
+      {{if not .Current}}
+      <form method="post" action="/account/devices/{{.ID}}/signout">
+        <button type="submit" aria-label="Sign out this {{if eq .Kind "web"}}browser{{else}}app{{end}}, added {{date .Created}}">Sign out</button>
+      </form>
+      {{end}}
+    </li>
+  {{end}}
+  </ul>
+</div>
+<p class="muted note">Device names are encrypted, so only your apps can show them. A signed-out device stops syncing within five minutes.</p>
+{{template "bottom" .}}
