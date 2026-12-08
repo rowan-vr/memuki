@@ -127,11 +127,11 @@ relationships:
   - spdxElementId: "SPDXRef-Package-memuki-assets"
     relationshipType: "CONTAINS"
     relatedSpdxElement: "SPDXRef-Package-apple-logo"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-bip39-english"
 
 hasExtractedLicensingInfos:
   - licenseId: "LicenseRef-Trademark"
     name: "Trademark"
     extractedText: "A trademark or logo of its owner, not under Memuki's licence, shown only to identify the owner's service as its branding guidelines allow. See LICENSES/LicenseRef-Trademark.txt."
-  - spdxElementId: "SPDXRef-Package-memuki-assets"
-    relationshipType: "CONTAINS"
-    relatedSpdxElement: "SPDXRef-Package-bip39-english"
