@@ -73,4 +73,5 @@ abstract final class MemukiIcons {
   static const signIn = LucideIcons.logIn;
   static const recoveryKey = LucideIcons.keyRound;
   static const replaceKey = LucideIcons.rotateCcwKey;
+  static const passkey = LucideIcons.fingerprintPattern;
 }

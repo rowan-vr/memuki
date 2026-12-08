@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../storage/providers.dart';
 import 'oauth.dart';
 import 'proto/memuki/sync/v1/accounts.pb.dart';
+import 'proto/memuki/sync/v1/keys.pb.dart';
 import 'sync_api.dart';
 import 'sync_keys.dart';
 
@@ -42,6 +43,15 @@ enum SyncKeyState {
 class WrongRecoveryKey implements Exception {
   const WrongRecoveryKey();
 }
+
+/// The passkey can't unlock sync: the browser or the passkey has no PRF, or
+/// (when unlocking) the passkey has no slot.
+class PasskeyCantUnlock implements Exception {
+  const PasskeyCantUnlock();
+}
+
+/// A passkey and its PRF output, from a ceremony in the browser.
+typedef _Prf = ({Uint8List passkey, Uint8List output});
 
 /// [SyncAccount.method] after signing in with a passkey.
 const passkeyMethod = 'passkey';
@@ -148,18 +158,32 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     );
   }
 
-  /// A passkey ceremony on [api]'s server page in the browser, in [mode].
-  Future<ProviderProof> _passkeyProof(
+  /// A passkey ceremony on [api]'s server page in the browser, in [mode],
+  /// with the passkey's PRF output when [prf] (null when the browser or
+  /// passkey gave none).
+  Future<(ProviderProof, _Prf?)> _passkeyProof(
     SyncApi api,
     String mode, {
     String? ticket,
+    bool prf = false,
   }) async {
+    final handoff = prf ? await newPrfHandoffKey() : null;
+    final prfKey = handoff == null ? null : await prfHandoffPublic(handoff);
     final code = await browserCode(
-      (redirect, state, challenge) =>
-          api.passkeyPage(mode, redirect, state, challenge, ticket: ticket),
+      (redirect, state, challenge) => api.passkeyPage(
+        mode,
+        redirect,
+        state,
+        challenge,
+        ticket: ticket,
+        prfKey: prfKey,
+      ),
       ref.read(openBrowserProvider),
     );
-    return ProviderProof(code: code.code, codeVerifier: code.verifier);
+    return (
+      ProviderProof(code: code.code, codeVerifier: code.verifier),
+      handoff == null ? null : await openPrfHandoff(handoff, code.query),
+    );
   }
 
   /// Signs in to [server] with [provider], through the browser.
@@ -178,7 +202,9 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   // Windows, macOS, Android, and iOS when their runners are added (#116).
   Future<void> signInWithPasskey(Uri server) async {
     final api = SyncApi(server, client: _client);
-    final proof = await _passkeyProof(api, 'signin');
+    // The same ceremony can unlock this device, in keyState.
+    final (proof, prf) = await _passkeyProof(api, 'signin', prf: true);
+    _signInPrf = prf;
     await _signedIn(
       server,
       await api.codeSignIn(proof.code, proof.codeVerifier),
@@ -275,10 +301,8 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// Confirms this device is the account's owner with one of its passkeys.
   Future<AccountInfo> confirmWithPasskey() => _authed((api, access) async {
     final ticket = await api.passkeyTicket(access, 'confirm');
-    return api.confirm(
-      access,
-      await _passkeyProof(api, 'confirm', ticket: ticket),
-    );
+    final (proof, _) = await _passkeyProof(api, 'confirm', ticket: ticket);
+    return api.confirm(access, proof);
   });
 
   /// Adds a new passkey to the account. Needs a recent confirmation.
@@ -304,6 +328,9 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   Uint8List? _dataKey;
   final _collectionKeys = <String, Uint8List>{};
 
+  /// The PRF output of the passkey this device just signed in with.
+  _Prf? _signInPrf;
+
   Future<Uint8List?> _storedDataKey() async {
     if (_dataKey case final key?) return key;
     final stored = await ref.read(secureStorageProvider).read(key: _dataKeyKey);
@@ -316,7 +343,14 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   Future<SyncKeyState> keyState() async {
     if (await _storedDataKey() != null) return SyncKeyState.unlocked;
     final slots = await _authed((api, access) => api.keySlots(access));
-    if (slots.slots.isNotEmpty) return SyncKeyState.locked;
+    if (slots.slots.isNotEmpty) {
+      final prf = _signInPrf;
+      _signInPrf = null;
+      if (prf != null && await _unlockWithPrf(slots, prf)) {
+        return SyncKeyState.unlocked;
+      }
+      return SyncKeyState.locked;
+    }
     final dataKey = newKey();
     final words = newRecoveryWords();
     final slot = await wrapForRecovery(dataKey, words);
@@ -347,12 +381,74 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await _keep(dataKey, recoveryWordsOf(entropy));
   }
 
-  /// Keeps the data key and recovery words in the keychain, and names this
-  /// device now that its name can be encrypted.
-  Future<void> _keep(Uint8List dataKey, List<String> words) async {
+  /// The account's key slots.
+  Future<KeySlotList> keySlots() =>
+      _authed((api, access) => api.keySlots(access));
+
+  /// Unlocks with the passkey slot [prf] opens; false when it opens none.
+  Future<bool> _unlockWithPrf(KeySlotList slots, _Prf prf) async {
+    for (final slot in slots.slots) {
+      if (slot.kind != 'passkey' || !listEquals(slot.passkeyId, prf.passkey)) {
+        continue;
+      }
+      try {
+        await _keep(await unwrapWithPasskey(slot.wrapped, prf.output), null);
+        return true;
+      } on SealException {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /// Unlocks this device with one of the account's passkeys that has a slot.
+  /// Throws [PasskeyCantUnlock] when the passkey used has none, or gave no
+  /// PRF output.
+  Future<void> unlockWithPasskey() => _authed((api, access) async {
+    final ticket = await api.passkeyTicket(access, 'confirm');
+    final (proof, prf) = await _passkeyProof(
+      api,
+      'confirm',
+      ticket: ticket,
+      prf: true,
+    );
+    await api.confirm(access, proof);
+    if (prf == null || !await _unlockWithPrf(await api.keySlots(access), prf)) {
+      throw const PasskeyCantUnlock();
+    }
+  });
+
+  /// Lets a passkey of the account unlock sync on new devices, by giving it
+  /// a slot. The user picks the passkey in the browser. Throws
+  /// [PasskeyCantUnlock] when the browser or passkey has no PRF.
+  Future<KeySlotList> addPasskeySlot() => _authed((api, access) async {
+    final dataKey = await _storedDataKey();
+    if (dataKey == null) throw StateError('sync is locked on this device');
+    final ticket = await api.passkeyTicket(access, 'confirm');
+    final (proof, prf) = await _passkeyProof(
+      api,
+      'confirm',
+      ticket: ticket,
+      prf: true,
+    );
+    await api.confirm(access, proof);
+    if (prf == null) throw const PasskeyCantUnlock();
+    return api.setPasskeySlot(
+      access,
+      prf.passkey,
+      await wrapForPasskey(dataKey, prf.output),
+    );
+  });
+
+  /// Keeps the data key and recovery words (unless unlocked another way) in
+  /// the keychain, and names this device now that its name can be
+  /// encrypted.
+  Future<void> _keep(Uint8List dataKey, List<String>? words) async {
     final storage = ref.read(secureStorageProvider);
     await storage.write(key: _dataKeyKey, value: base64.encode(dataKey));
-    await storage.write(key: _recoveryKey, value: words.join(' '));
+    if (words != null) {
+      await storage.write(key: _recoveryKey, value: words.join(' '));
+    }
     _dataKey = dataKey;
     final deviceId = state!.deviceId;
     final name = await seal(
@@ -422,6 +518,7 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   Future<void> _forget() async {
     _access = null;
     _dataKey = null;
+    _signInPrf = null;
     _collectionKeys.clear();
     final storage = ref.read(secureStorageProvider);
     await storage.delete(key: _refreshKey);

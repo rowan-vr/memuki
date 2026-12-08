@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/presentation/settings/sync_screen.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -82,6 +83,12 @@ class FakeSync extends SyncAccountNotifier {
 
   @override
   Future<String?> deviceName(Device device) async => null;
+
+  @override
+  Future<KeySlotList> keySlots() async => KeySlotList();
+
+  @override
+  Future<List<String>?> recoveryWords() async => null;
 
   @override
   Future<DeviceList> devices() => _do(

@@ -30,6 +30,7 @@ const KeySlot$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {'1': 'passkey_id', '3': 5, '4': 1, '5': 12, '10': 'passkeyId'},
   ],
 };
 
@@ -37,7 +38,7 @@ const KeySlot$json = {
 final $typed_data.Uint8List keySlotDescriptor = $convert.base64Decode(
     'CgdLZXlTbG90Eg4KAmlkGAEgASgJUgJpZBISCgRraW5kGAIgASgJUgRraW5kEhgKB3dyYXBwZW'
     'QYAyABKAxSB3dyYXBwZWQSOQoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
-    'aW1lc3RhbXBSCWNyZWF0ZWRBdA==');
+    'aW1lc3RhbXBSCWNyZWF0ZWRBdBIdCgpwYXNza2V5X2lkGAUgASgMUglwYXNza2V5SWQ=');
 
 @$core.Deprecated('Use keySlotListDescriptor instead')
 const KeySlotList$json = {

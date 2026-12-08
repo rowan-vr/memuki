@@ -11,10 +11,14 @@ option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/sy
 message KeySlot {
   string id = 1;
   // "recovery": wrapped with a key derived from the recovery key's words.
+  // "passkey": wrapped with a key derived from a passkey's WebAuthn PRF
+  // output.
   string kind = 2;
   // The wrapped data key, in the client's format.
   bytes wrapped = 3;
   google.protobuf.Timestamp created_at = 4;
+  // The credential ID of a passkey slot's passkey.
+  bytes passkey_id = 5;
 }
 
 // GET /v1/keys: the account's key slots. An account has none until a device
@@ -27,6 +31,10 @@ message KeySlot {
 //
 // PUT /v1/keys/recovery replaces the recovery slot with a KeySlot (403 until
 // this device confirmed it's the owner) and answers the list.
+//
+// PUT /v1/keys/passkey sets the slot of one of the account's passkeys, named
+// by the KeySlot's passkey_id (404 when it is not the account's), replacing
+// any it had, and answers the list.
 message KeySlotList {
   repeated KeySlot slots = 1;
 }

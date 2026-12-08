@@ -28,10 +28,14 @@ type KeySlot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// "recovery": wrapped with a key derived from the recovery key's words.
+	// "passkey": wrapped with a key derived from a passkey's WebAuthn PRF
+	// output.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The wrapped data key, in the client's format.
-	Wrapped       []byte                 `protobuf:"bytes,3,opt,name=wrapped,proto3" json:"wrapped,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Wrapped   []byte                 `protobuf:"bytes,3,opt,name=wrapped,proto3" json:"wrapped,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The credential ID of a passkey slot's passkey.
+	PasskeyId     []byte `protobuf:"bytes,5,opt,name=passkey_id,json=passkeyId,proto3" json:"passkey_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -94,6 +98,13 @@ func (x *KeySlot) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *KeySlot) GetPasskeyId() []byte {
+	if x != nil {
+		return x.PasskeyId
+	}
+	return nil
+}
+
 // GET /v1/keys: the account's key slots. An account has none until a device
 // sets up its encryption.
 //
@@ -104,6 +115,10 @@ func (x *KeySlot) GetCreatedAt() *timestamppb.Timestamp {
 //
 // PUT /v1/keys/recovery replaces the recovery slot with a KeySlot (403 until
 // this device confirmed it's the owner) and answers the list.
+//
+// PUT /v1/keys/passkey sets the slot of one of the account's passkeys, named
+// by the KeySlot's passkey_id (404 when it is not the account's), replacing
+// any it had, and answers the list.
 type KeySlotList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Slots         []*KeySlot             `protobuf:"bytes,1,rep,name=slots,proto3" json:"slots,omitempty"`
@@ -247,13 +262,15 @@ var File_memuki_sync_v1_keys_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_keys_proto_rawDesc = "" +
 	"\n" +
-	"\x19memuki/sync/v1/keys.proto\x12\x0ememuki.sync.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\x01\n" +
+	"\x19memuki/sync/v1/keys.proto\x12\x0ememuki.sync.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa1\x01\n" +
 	"\aKeySlot\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x18\n" +
 	"\awrapped\x18\x03 \x01(\fR\awrapped\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"<\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"passkey_id\x18\x05 \x01(\fR\tpasskeyId\"<\n" +
 	"\vKeySlotList\x12-\n" +
 	"\x05slots\x18\x01 \x03(\v2\x17.memuki.sync.v1.KeySlotR\x05slots\"0\n" +
 	"\rCollectionKey\x12\x1f\n" +

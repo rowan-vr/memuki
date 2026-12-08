@@ -22,6 +22,7 @@ func (s *server) routeKeys(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/keys", s.authed(s.keySlots))
 	mux.HandleFunc("POST /v1/keys", s.authed(s.setUpKeys))
 	mux.HandleFunc("PUT /v1/keys/recovery", s.authed(s.replaceRecovery))
+	mux.HandleFunc("PUT /v1/keys/passkey", s.authed(s.setPasskeySlot))
 	mux.HandleFunc("PUT /v1/collections/{id}/key", s.authed(s.setCollectionKey))
 	mux.HandleFunc("PUT /v1/devices/current/name", s.authed(s.nameDevice))
 }
@@ -42,13 +43,13 @@ func (s *server) keySlots(w http.ResponseWriter, r *http.Request, c *auth.Claims
 	}
 	list := &syncpb.KeySlotList{}
 	for _, k := range slots {
-		list.Slots = append(list.Slots, &syncpb.KeySlot{Id: k.ID, Kind: k.Kind, Wrapped: k.Wrapped, CreatedAt: timestamppb.New(k.Created)})
+		list.Slots = append(list.Slots, &syncpb.KeySlot{Id: k.ID, Kind: k.Kind, Wrapped: k.Wrapped, CreatedAt: timestamppb.New(k.Created), PasskeyId: k.PasskeyID})
 	}
 	writeProto(w, list)
 }
 
-// readWrapped reads a KeySlot whose wrapped key is present and not too big.
-func readWrapped(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+// readSlot reads a KeySlot whose wrapped key is present and not too big.
+func readSlot(w http.ResponseWriter, r *http.Request) (*syncpb.KeySlot, bool) {
 	var slot syncpb.KeySlot
 	if !readProto(w, r, &slot) {
 		return nil, false
@@ -57,7 +58,12 @@ func readWrapped(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		http.Error(w, "malformed request", http.StatusBadRequest)
 		return nil, false
 	}
-	return slot.GetWrapped(), true
+	return &slot, true
+}
+
+func readWrapped(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	slot, ok := readSlot(w, r)
+	return slot.GetWrapped(), ok
 }
 
 func (s *server) setUpKeys(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
@@ -91,6 +97,21 @@ func (s *server) replaceRecovery(w http.ResponseWriter, r *http.Request, c *auth
 		s.keySlots(w, r, c)
 	case errors.Is(err, accounts.ErrNotFound):
 		http.Error(w, "encryption not set up", http.StatusNotFound)
+	default:
+		internalError(w, r, err)
+	}
+}
+
+func (s *server) setPasskeySlot(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	slot, ok := readSlot(w, r)
+	if !ok {
+		return
+	}
+	switch err := s.accounts.SetPasskeySlot(r.Context(), c.Account(), slot.GetPasskeyId(), slot.GetWrapped()); {
+	case err == nil:
+		s.keySlots(w, r, c)
+	case errors.Is(err, accounts.ErrNotFound):
+		http.Error(w, "no such passkey", http.StatusNotFound)
 	default:
 		internalError(w, r, err)
 	}

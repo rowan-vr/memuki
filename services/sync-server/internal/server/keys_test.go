@@ -83,3 +83,32 @@ func TestNameDevice(t *testing.T) {
 		t.Errorf("long name: %d", rec.Code)
 	}
 }
+
+func TestPasskeySlotOverAPI(t *testing.T) {
+	h, pool := testServerPool(t, Options{DevSignIn: true})
+	session := devSignIn(t, h)
+	me := session.GetAccessToken()
+	cred := []byte(uuid.NewString())
+	if _, err := pool.Exec(t.Context(), `INSERT INTO passkeys (credential_id, account_id, public_key, backup_eligible, backup_state)
+		VALUES ($1, $2, 'pk', true, true)`, cred, session.GetAccountId()); err != nil {
+		t.Fatal(err)
+	}
+	for _, wrapped := range []string{"p1", "p2"} { // the second replaces the first
+		slots := decode(t, call(t, h, "PUT", "/v1/keys/passkey", me, &syncpb.KeySlot{PasskeyId: cred, Wrapped: []byte(wrapped)}), &syncpb.KeySlotList{})
+		if len(slots.GetSlots()) != 1 || slots.GetSlots()[0].GetKind() != "passkey" ||
+			!bytes.Equal(slots.GetSlots()[0].GetPasskeyId(), cred) || string(slots.GetSlots()[0].GetWrapped()) != wrapped {
+			t.Fatalf("slots %v", slots)
+		}
+	}
+	other := devSignIn(t, h).GetAccessToken()
+	if rec := call(t, h, "PUT", "/v1/keys/passkey", other, &syncpb.KeySlot{PasskeyId: cred, Wrapped: []byte("x")}); rec.Code != http.StatusNotFound {
+		t.Errorf("other account's passkey: %d", rec.Code)
+	}
+	// Removing the passkey removes its slot.
+	if _, err := pool.Exec(t.Context(), `DELETE FROM passkeys WHERE credential_id = $1`, cred); err != nil {
+		t.Fatal(err)
+	}
+	if got := decode(t, call(t, h, "GET", "/v1/keys", me, nil), &syncpb.KeySlotList{}); len(got.GetSlots()) != 0 {
+		t.Errorf("slot outlived its passkey: %v", got)
+	}
+}

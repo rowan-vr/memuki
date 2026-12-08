@@ -115,8 +115,8 @@ Future<String> providerIdToken(
 
 /// Signs in on the sync server's own page in the browser, for providers the
 /// app cannot use itself, and returns the code and PKCE verifier to exchange
-/// for a session.
-Future<({String code, String verifier})> browserCode(
+/// for a session, with the rest of the query the page sent back.
+Future<({String code, String verifier, Map<String, String> query})> browserCode(
   Uri Function(Uri redirect, String state, String challenge) page,
   Future<void> Function(Uri) open,
 ) async {
@@ -127,7 +127,7 @@ Future<({String code, String verifier})> browserCode(
   );
   final code = query['code'];
   if (code == null) throw SignInCancelled(query['error']);
-  return (code: code, verifier: pkce.verifier);
+  return (code: code, verifier: pkce.verifier, query: query);
 }
 
 /// The provider sent the browser back without signing in.

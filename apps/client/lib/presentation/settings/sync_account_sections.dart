@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
+import '../../sync/proto/memuki/sync/v1/keys.pb.dart';
 import '../../sync/sync_account.dart';
 import '../../sync/sync_api.dart';
 import '../components/animations.dart';
@@ -44,6 +45,9 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   final _recovery = TextEditingController();
   bool _wrongRecovery = false;
   bool _unlocking = false;
+  KeySlotList? _slots;
+  bool _hasWords = false;
+  bool _passkeyCantUnlock = false;
 
   SyncAccountNotifier get _sync => ref.read(syncAccountProvider.notifier);
 
@@ -63,14 +67,15 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     // Before the devices, so this device's name is set when it was just
     // unlocked or set up.
     final keys = await _sync.keyState();
-    final (info, devices, providers) = await (
+    final (info, devices, providers, slots, words) = await (
       _sync.account(),
       _sync.devices(),
       _sync.methods(widget.account.server),
+      _sync.keySlots(),
+      _sync.recoveryWords(),
     ).wait;
     final names = {
-      for (final d in devices.devices)
-        d.id: ?await _sync.deviceName(d),
+      for (final d in devices.devices) d.id: ?await _sync.deviceName(d),
     };
     if (mounted) {
       setState(() {
@@ -79,6 +84,8 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
         _devices = devices;
         _providers = providers;
         _names = names;
+        _slots = slots;
+        _hasWords = words != null;
       });
     }
   });
@@ -102,6 +109,37 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
       if (mounted) setState(() => _unlocking = false);
     }
   }
+
+  Future<void> _unlockWithPasskey() async {
+    setState(() {
+      _unlocking = true;
+      _passkeyCantUnlock = false;
+    });
+    try {
+      await _attempt(() async {
+        try {
+          await _sync.unlockWithPasskey();
+          await _reload();
+        } on PasskeyCantUnlock {
+          if (mounted) setState(() => _passkeyCantUnlock = true);
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _unlocking = false);
+    }
+  }
+
+  Future<void> _addPasskeySlot() => _attempt(() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final slots = await _sync.addPasskeySlot();
+      if (!mounted) return;
+      setState(() => _slots = slots);
+      showNotice(context, l10n.syncPasskeySlotAdded);
+    } on PasskeyCantUnlock {
+      if (mounted) showNotice(context, l10n.syncPasskeyCantUnlock);
+    }
+  });
 
   Future<void> _showRecoveryWords([List<String>? words]) => _attempt(() async {
     words ??= await _sync.recoveryWords();
@@ -127,6 +165,7 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
       return;
     }
     await _showRecoveryWords(await _sync.replaceRecoveryKey());
+    if (mounted) setState(() => _hasWords = true);
   });
 
   /// Runs [action], showing what went wrong as a notice.
@@ -306,6 +345,8 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final devices = _devices;
     if (info == null || devices == null) return const SizedBox.shrink();
     if (_keys == SyncKeyState.locked) return _locked(l10n);
+    final passkeySlots =
+        _slots?.slots.where((k) => k.kind == 'passkey').length ?? 0;
     final date = DateFormat.yMMMd(l10n.localeName);
     final muted = context.colors.textMuted;
     return Entrance(
@@ -317,12 +358,24 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
           SectionHeader(title: l10n.syncEncryption),
           RowGroup(
             children: [
-              ListRow(
-                leading: Icon(MemukiIcons.recoveryKey, color: muted),
-                title: l10n.syncRecoveryKey,
-                subtitle: l10n.syncRecoveryKeyDetail,
-                onTap: _showRecoveryWords,
-              ),
+              if (_hasWords)
+                ListRow(
+                  leading: Icon(MemukiIcons.recoveryKey, color: muted),
+                  title: l10n.syncRecoveryKey,
+                  subtitle: passkeySlots == 0
+                      ? l10n.syncRecoveryKeyDetail
+                      : l10n.syncRecoveryKeyBackupDetail,
+                  onTap: _showRecoveryWords,
+                ),
+              if (info.methods.any((m) => m.passkey))
+                ListRow(
+                  leading: Icon(MemukiIcons.passkey, color: muted),
+                  title: l10n.syncPasskeyUnlock,
+                  subtitle: passkeySlots == 0
+                      ? l10n.syncPasskeyUnlockDetail
+                      : l10n.syncPasskeyUnlockCount(passkeySlots),
+                  onTap: _addPasskeySlot,
+                ),
               ListRow(
                 leading: Icon(MemukiIcons.replaceKey, color: muted),
                 title: l10n.syncReplaceRecoveryKey,
@@ -437,14 +490,33 @@ extension on _SyncAccountSectionsState {
               onSubmitted: (_) => _unlock(),
             ),
             const SizedBox(height: Spacing.md),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Button(
-                label: l10n.syncUnlock,
-                icon: MemukiIcons.recoveryKey,
-                onPressed: _unlocking ? null : _unlock,
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: Spacing.sm,
+              runSpacing: Spacing.sm,
+              children: [
+                if (_slots?.slots.any((k) => k.kind == 'passkey') ?? false)
+                  QuietButton(
+                    label: l10n.syncUsePasskey,
+                    icon: MemukiIcons.passkey,
+                    onPressed: _unlocking ? null : _unlockWithPasskey,
+                  ),
+                Button(
+                  label: l10n.syncUnlock,
+                  icon: MemukiIcons.recoveryKey,
+                  onPressed: _unlocking ? null : _unlock,
+                ),
+              ],
             ),
+            if (_passkeyCantUnlock) ...[
+              const SizedBox(height: Spacing.sm),
+              Text(
+                l10n.syncPasskeyCantUnlock,
+                style: context.type.caption.copyWith(
+                  color: context.colors.danger,
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -4240,6 +4240,42 @@ abstract class AppLocalizations {
   /// **'Write these words down, in order, and keep them somewhere safe. Anyone with them and access to your account can read your synced data.'**
   String get syncRecoveryWordsBody;
 
+  /// Sync page: under the recovery key row, once a passkey can also unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks sync on a new device if you lose your passkeys. Keep a copy somewhere safe.'**
+  String get syncRecoveryKeyBackupDetail;
+
+  /// Sync page: row that lets one of the account's passkeys unlock sync on new devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with a passkey'**
+  String get syncPasskeyUnlock;
+
+  /// Sync page: under the passkey unlock row, while no passkey can unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock sync on a new device with a passkey instead of the recovery key.'**
+  String get syncPasskeyUnlockDetail;
+
+  /// Sync page: notice after a passkey was given a key slot.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey now unlocks sync on new devices'**
+  String get syncPasskeySlotAdded;
+
+  /// Sync page: the passkey used gave no PRF output, or has no key slot.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey or browser can\'t unlock sync. Your recovery key still works.'**
+  String get syncPasskeyCantUnlock;
+
+  /// Sync page: under the passkey unlock row, how many passkeys can unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 passkey unlocks sync on new devices. Tap to add another.} other{{count} passkeys unlock sync on new devices. Tap to add another.}}'**
+  String syncPasskeyUnlockCount(int count);
+
   /// Sync page: heading over storage used.
   ///
   /// In en, this message translates to:

@@ -152,3 +152,75 @@ Future<List<int>> _recoveryKey(Uint8List entropy, List<int> salt) async =>
       secretKey: SecretKey(entropy),
       nonce: salt,
     )).extractBytes();
+
+/// A one-off key pair for the server's passkey page to seal a passkey's PRF
+/// output to, so the output reaches only this app.
+Future<SimpleKeyPair> newPrfHandoffKey() => X25519().newKeyPair();
+
+/// The public half of [key], for the page's `prf_key` parameter.
+Future<String> prfHandoffPublic(SimpleKeyPair key) async =>
+    base64Url.encode((await key.extractPublicKey()).bytes).replaceAll('=', '');
+
+/// The passkey and its PRF output in what the page sent back to the app
+/// (`prf`, `prf_pub`, `prf_cred`), or null when it sent none: the browser or
+/// the passkey has no PRF, or the sealed value doesn't open.
+Future<({Uint8List passkey, Uint8List output})?> openPrfHandoff(
+  SimpleKeyPair key,
+  Map<String, String> query,
+) async {
+  final (sealed, pub, cred) = (
+    query['prf'],
+    query['prf_pub'],
+    query['prf_cred'],
+  );
+  if (sealed == null || pub == null || cred == null) return null;
+  try {
+    final passkey = _fromBase64Url(cred);
+    final shared = await X25519().sharedSecretKey(
+      keyPair: key,
+      remotePublicKey: SimplePublicKey(
+        _fromBase64Url(pub),
+        type: KeyPairType.x25519,
+      ),
+    );
+    final aesKey = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+      secretKey: shared,
+      nonce: Uint8List(32),
+      info: utf8.encode('memuki prf handoff'),
+    );
+    final bytes = _fromBase64Url(sealed);
+    final output = await AesGcm.with256bits().decrypt(
+      SecretBox.fromConcatenation(bytes, nonceLength: 12, macLength: 16),
+      secretKey: aesKey,
+      aad: passkey,
+    );
+    return (passkey: passkey, output: Uint8List.fromList(output));
+  } on Exception {
+    return null;
+  }
+}
+
+Uint8List _fromBase64Url(String s) =>
+    base64Url.decode(s.padRight((s.length + 3) ~/ 4 * 4, '='));
+
+const passkeySlotContext = 'memuki passkey slot';
+
+Future<List<int>> _passkeyKey(List<int> prfOutput) async =>
+    (await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+      secretKey: SecretKey(prfOutput),
+      nonce: Uint8List(32),
+      info: utf8.encode(passkeySlotContext),
+    )).extractBytes();
+
+/// The data key wrapped with a passkey's PRF output, for its slot.
+Future<Uint8List> wrapForPasskey(
+  List<int> dataKey,
+  List<int> prfOutput,
+) async => seal(await _passkeyKey(prfOutput), dataKey, passkeySlotContext);
+
+/// The data key in a passkey slot. Throws [SealException] for another
+/// passkey's output.
+Future<Uint8List> unwrapWithPasskey(
+  List<int> slot,
+  List<int> prfOutput,
+) async => open(await _passkeyKey(prfOutput), slot, passkeySlotContext);

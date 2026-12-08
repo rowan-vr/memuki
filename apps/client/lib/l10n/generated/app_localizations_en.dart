@@ -2862,6 +2862,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Write these words down, in order, and keep them somewhere safe. Anyone with them and access to your account can read your synced data.';
 
   @override
+  String get syncRecoveryKeyBackupDetail =>
+      'Unlocks sync on a new device if you lose your passkeys. Keep a copy somewhere safe.';
+
+  @override
+  String get syncPasskeyUnlock => 'Unlock with a passkey';
+
+  @override
+  String get syncPasskeyUnlockDetail =>
+      'Unlock sync on a new device with a passkey instead of the recovery key.';
+
+  @override
+  String get syncPasskeySlotAdded =>
+      'This passkey now unlocks sync on new devices';
+
+  @override
+  String get syncPasskeyCantUnlock =>
+      'This passkey or browser can\'t unlock sync. Your recovery key still works.';
+
+  @override
+  String syncPasskeyUnlockCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passkeys unlock sync on new devices. Tap to add another.',
+      one: '1 passkey unlocks sync on new devices. Tap to add another.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get syncStorage => 'Storage';
 
   @override

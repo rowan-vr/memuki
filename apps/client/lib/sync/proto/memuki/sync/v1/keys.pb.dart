@@ -26,12 +26,14 @@ class KeySlot extends $pb.GeneratedMessage {
     $core.String? kind,
     $core.List<$core.int>? wrapped,
     $0.Timestamp? createdAt,
+    $core.List<$core.int>? passkeyId,
   }) {
     final result = KeySlot._();
     if (id != null) result.id = id;
     if (kind != null) result.kind = kind;
     if (wrapped != null) result.wrapped = wrapped;
     if (createdAt != null) result.createdAt = createdAt;
+    if (passkeyId != null) result.passkeyId = passkeyId;
     return result;
   }
 
@@ -54,6 +56,8 @@ class KeySlot extends $pb.GeneratedMessage {
         3, _omitFieldNames ? '' : 'wrapped', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'passkeyId', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -86,6 +90,8 @@ class KeySlot extends $pb.GeneratedMessage {
   void clearId() => $_clearField(1);
 
   /// "recovery": wrapped with a key derived from the recovery key's words.
+  /// "passkey": wrapped with a key derived from a passkey's WebAuthn PRF
+  /// output.
   @$pb.TagNumber(2)
   $core.String get kind => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -115,6 +121,16 @@ class KeySlot extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(4);
   @$pb.TagNumber(4)
   $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// The credential ID of a passkey slot's passkey.
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get passkeyId => $_getN(4);
+  @$pb.TagNumber(5)
+  set passkeyId($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPasskeyId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPasskeyId() => $_clearField(5);
 }
 
 /// GET /v1/keys: the account's key slots. An account has none until a device
@@ -127,6 +143,10 @@ class KeySlot extends $pb.GeneratedMessage {
 ///
 /// PUT /v1/keys/recovery replaces the recovery slot with a KeySlot (403 until
 /// this device confirmed it's the owner) and answers the list.
+///
+/// PUT /v1/keys/passkey sets the slot of one of the account's passkeys, named
+/// by the KeySlot's passkey_id (404 when it is not the account's), replacing
+/// any it had, and answers the list.
 class KeySlotList extends $pb.GeneratedMessage {
   factory KeySlotList({
     $core.Iterable<KeySlot>? slots,

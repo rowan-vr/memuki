@@ -17,18 +17,20 @@ type KeySlot struct {
 	ID, Kind string
 	Wrapped  []byte
 	Created  time.Time
+	// PasskeyID is the credential ID of a passkey slot's passkey.
+	PasskeyID []byte
 }
 
 // KeySlots lists the account's key slots, oldest first.
 func (s *Store) KeySlots(ctx context.Context, account string) ([]KeySlot, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, kind, wrapped, created_at FROM key_slots
+	rows, err := s.db.Query(ctx, `SELECT id, kind, wrapped, created_at, passkey_id FROM key_slots
 		WHERE account_id = $1 ORDER BY created_at, id`, account)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (KeySlot, error) {
 		var k KeySlot
-		err := row.Scan(&k.ID, &k.Kind, &k.Wrapped, &k.Created)
+		err := row.Scan(&k.ID, &k.Kind, &k.Wrapped, &k.Created, &k.PasskeyID)
 		return k, err
 	})
 }
@@ -60,6 +62,19 @@ func (s *Store) SetUpKeys(ctx context.Context, account string, wrapped []byte) e
 func (s *Store) ReplaceRecovery(ctx context.Context, account string, wrapped []byte) error {
 	tag, err := s.db.Exec(ctx, `UPDATE key_slots SET wrapped = $2, created_at = now()
 		WHERE account_id = $1 AND kind = 'recovery'`, account, wrapped)
+	if err == nil && tag.RowsAffected() == 0 {
+		err = ErrNotFound
+	}
+	return err
+}
+
+// SetPasskeySlot sets the slot of one of the account's passkeys, replacing
+// any it had. ErrNotFound means the passkey is not the account's.
+func (s *Store) SetPasskeySlot(ctx context.Context, account string, passkey, wrapped []byte) error {
+	tag, err := s.db.Exec(ctx, `INSERT INTO key_slots (account_id, kind, wrapped, passkey_id)
+		SELECT account_id, 'passkey', $3, credential_id FROM passkeys WHERE credential_id = $2 AND account_id = $1
+		ON CONFLICT (passkey_id) DO UPDATE SET wrapped = excluded.wrapped, created_at = now()`,
+		account, passkey, wrapped)
 	if err == nil && tag.RowsAffected() == 0 {
 		err = ErrNotFound
 	}

@@ -152,6 +152,19 @@ class SyncApi {
     accessToken: access,
   );
 
+  /// Sets the slot of the account's passkey [passkey].
+  Future<KeySlotList> setPasskeySlot(
+    String access,
+    List<int> passkey,
+    List<int> wrapped,
+  ) => _call(
+    'PUT',
+    '/v1/keys/passkey',
+    KeySlot(kind: 'passkey', passkeyId: passkey, wrapped: wrapped),
+    KeySlotList.fromBuffer,
+    accessToken: access,
+  );
+
   /// Sets [collection]'s wrapped key unless it has one, and answers the one
   /// it has.
   Future<List<int>> setCollectionKey(
@@ -194,6 +207,7 @@ class SyncApi {
     String state,
     String challenge, {
     String? ticket,
+    String? prfKey,
   }) => server
       .resolve('/account/app/passkey')
       .replace(
@@ -203,6 +217,7 @@ class SyncApi {
           'state': state,
           'code_challenge': challenge,
           'ticket': ?ticket,
+          'prf_key': ?prfKey,
         },
       );
 
