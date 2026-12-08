@@ -1,17 +1,27 @@
 {{template "top" .}}
-{{if eq .Next "create"}}<h1>Create an account with a passkey</h1>
+<div class="auth">
+<p class="brand">Memuki</p>
+<div class="card auth-card">
+{{if eq .Next "create"}}<h1>Create an account</h1>
 <p class="muted">Your device saves a new passkey for your Memuki account, then sends you back to the app.</p>
 {{else if eq .Next "add"}}<h1>Add a passkey</h1>
 <p class="muted">Your device saves a new passkey you can sign in with from now on, then sends you back to the app.</p>
 {{else if eq .Next "confirm"}}<h1>Confirm it's you</h1>
 <p class="muted">Use one of your account's passkeys to continue in the app.</p>
-{{else}}<h1>Sign in with a passkey</h1>
-<p class="muted">Use your passkey to sign in to Memuki in the app.</p>{{end}}
+{{else}}<h1>Welcome back</h1>
+<p class="muted">Sign in to Memuki with your passkey.</p>{{end}}
 <p class="error" role="alert" id="passkey-error" hidden></p>
-<div class="card stack">
-  <button class="primary" type="button" data-passkey-base="/account/app/passkey"
-    data-passkey="{{if or (eq .Next "create") (eq .Next "add")}}register{{else}}login{{end}}" hidden>
-    {{if or (eq .Next "create") (eq .Next "add")}}Create passkey{{else}}Use passkey{{end}}</button>
+<button class="primary block" type="button" data-passkey-base="/account/app/passkey{{if eq .Next "create"}}/new{{end}}"
+  data-passkey="{{if or (eq .Next "create") (eq .Next "add")}}register{{else}}login{{end}}" hidden>
+  {{if or (eq .Next "create") (eq .Next "add")}}Create passkey{{else}}Use passkey{{end}}</button>
+{{if eq .Next "signin"}}<div data-passkey-only hidden>
+  <p class="divider"><span>or</span></p>
+  <h2>First time using Memuki?</h2>
+  <p class="muted">Sign up with a passkey: no email or other account needed. Fully private and anonymous.</p>
+  <button class="block" type="button" data-passkey-base="/account/app/passkey/new" data-passkey="register" hidden>Sign up with a passkey</button>
+</div>{{end}}
+</div>
+<p class="muted small">You'll go back to the app when you're done.</p>
 </div>
 <script src="/account/passkey.js"></script>
 {{template "bottom" .}}

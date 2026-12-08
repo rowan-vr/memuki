@@ -49,8 +49,12 @@ func (s *server) routeAppPasskey(mux *http.ServeMux) {
 	protect := func(h http.HandlerFunc) http.Handler {
 		return webHeaders(http.NewCrossOriginProtection().Handler(h))
 	}
-	mux.Handle("POST /account/app/passkey/begin", protect(s.appPasskeyBegin))
+	// Sign-in and create share a handoff: the page posts under /new to create,
+	// as when someone without a passkey asks for one.
+	mux.Handle("POST /account/app/passkey/begin", protect(s.appPasskeyBegin(false)))
+	mux.Handle("POST /account/app/passkey/new/begin", protect(s.appPasskeyBegin(true)))
 	mux.Handle("POST /account/app/passkey/finish", protect(s.appPasskeyFinish))
+	mux.Handle("POST /account/app/passkey/new/finish", protect(s.appPasskeyFinish))
 }
 
 func (s *server) passkeyTicket(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
@@ -144,10 +148,20 @@ func (s *server) takeHandoff(w http.ResponseWriter, r *http.Request) (passkeyHan
 	return h, true
 }
 
-func (s *server) appPasskeyBegin(w http.ResponseWriter, r *http.Request) {
+func (s *server) appPasskeyBegin(create bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { s.beginAppPasskey(w, r, create) }
+}
+
+func (s *server) beginAppPasskey(w http.ResponseWriter, r *http.Request, create bool) {
 	h, ok := s.takeHandoff(w, r)
 	if !ok {
 		return
+	}
+	if h.Mode == modeSignIn || h.Mode == modeCreate {
+		h.Mode = modeSignIn
+		if create {
+			h.Mode = modeCreate
+		}
 	}
 	var options any
 	var session *webauthn.SessionData

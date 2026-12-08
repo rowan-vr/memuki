@@ -291,7 +291,11 @@ func appPasskey(t *testing.T, h http.Handler, mode, ticket, challenge string, a 
 	if c == nil || c.SameSite != http.SameSiteStrictMode || c.Path != "/account/app/passkey" {
 		t.Fatalf("%s page: status %d, cookie %+v", mode, status, c)
 	}
-	rec := appPasskeyPost(h, "begin", "", c)
+	begin := "begin"
+	if mode == modeCreate {
+		begin = "new/begin"
+	}
+	rec := appPasskeyPost(h, begin, "", c)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%s begin: status %d: %s", mode, rec.Code, rec.Body)
 	}
@@ -311,7 +315,7 @@ func appPasskey(t *testing.T, h http.Handler, mode, ticket, challenge string, a 
 		}
 		response = virtualwebauthn.CreateAssertionResponse(rp, *a, cred, *parsed)
 	}
-	rec = appPasskeyPost(h, "finish", response, c)
+	rec = appPasskeyPost(h, strings.Replace(begin, "begin", "finish", 1), response, c)
 	var result struct{ Next string }
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &result) != nil {
 		return "", rec
@@ -354,6 +358,12 @@ func TestAppPasskey(t *testing.T) {
 		t.Errorf("signed in to an account with %d devices, want the created one (2)", n)
 	}
 
+	// Someone without a passkey creates one from the sign-in page.
+	c, _ := appPasskeyPage(t, h, modeSignIn, "", challenge)
+	if rec := appPasskeyPost(h, "new/begin", "", c); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"user"`) {
+		t.Errorf("create from the sign-in page: status %d: %s", rec.Code, rec.Body)
+	}
+
 	// Confirming: the ticket names the account; the code goes to confirm.
 	ageDevice(t, pool, session)
 	if code := ticket(t, h, token, modeAdd).Code; code != http.StatusForbidden {
@@ -388,7 +398,7 @@ func TestAppPasskey(t *testing.T) {
 
 	// An account without passkeys can't confirm with one.
 	other := decode(t, nativeSignIn(t, h, nativeProof(t, h, fake, rand.Text())), &syncpb.Session{}).GetAccessToken()
-	c, _ := appPasskeyPage(t, h, modeConfirm, decode(t, ticket(t, h, other, modeConfirm), &syncpb.PasskeyTicket{}).GetTicket(), challenge)
+	c, _ = appPasskeyPage(t, h, modeConfirm, decode(t, ticket(t, h, other, modeConfirm), &syncpb.PasskeyTicket{}).GetTicket(), challenge)
 	if rec := appPasskeyPost(h, "begin", "", c); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no passkeys") {
 		t.Errorf("confirm without passkeys: status %d: %s", rec.Code, rec.Body)
 	}
