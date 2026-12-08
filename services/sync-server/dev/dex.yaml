@@ -19,3 +19,7 @@ staticClients:
     name: Memuki (development)
     redirectURIs:
       - http://localhost:8080/account/oidc/callback
+  # The app's public client: no secret, PKCE, any loopback port.
+  - id: memuki-app-dev
+    public: true
+    name: Memuki app (development)

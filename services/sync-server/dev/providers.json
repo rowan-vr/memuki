@@ -4,7 +4,8 @@
       "name": "Dex",
       "issuer": "http://localhost:5556/dex",
       "client_id": "memuki-dev",
-      "client_secret": "memuki-dev-secret"
+      "client_secret": "memuki-dev-secret",
+      "desktop_client_id": "memuki-app-dev"
     }
   ]
 }

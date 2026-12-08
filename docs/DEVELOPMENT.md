@@ -8,20 +8,20 @@ All `flutter` and `dart` commands go through [FVM](https://fvm.app/) so everyone
 
 ### System packages
 
-Linux is the current development target. Install Git, the tools FVM and Flutter need, and the Linux desktop build dependencies. GStreamer plays sounds, and its plugins decide which formats play (base: Ogg, Vorbis, Opus; good: MP3, FLAC, WAV; libav: AAC). libmpv plays videos.
+Linux is the current development target. Install Git, the tools FVM and Flutter need, and the Linux desktop build dependencies. GStreamer plays sounds, and its plugins decide which formats play (base: Ogg, Vorbis, Opus; good: MP3, FLAC, WAV; libav: AAC). libmpv plays videos. libsecret keeps the sync sign-in in the system keyring.
 
 Arch Linux:
 
 ```sh
 sudo pacman -S --needed git curl unzip xz zip clang cmake ninja pkgconf gtk3 \
-  gstreamer gst-plugins-base gst-plugins-good gst-libav mpv
+  gstreamer gst-plugins-base gst-plugins-good gst-libav mpv libsecret
 ```
 
 Debian / Ubuntu:
 
 ```sh
 sudo apt-get install git curl unzip xz-utils zip clang cmake ninja-build pkg-config libgtk-3-dev \
-  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav libmpv-dev
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav libmpv-dev libsecret-1-dev
 ```
 
 Fedora:
@@ -65,6 +65,8 @@ fvm flutter run -d linux
 ```
 
 While it runs, press `r` to hot reload (keeps app state), `R` to hot restart (resets state), and `q` to quit.
+
+The app runs once per session: starting it again brings the running window to the front. Sign-in pages in the browser link back to the app through `memuki://`; to make that work for a development build, run `tool/register_url_scheme.sh` once in `apps/client` (it registers the debug bundle that `flutter run` builds).
 
 ### Before pushing
 

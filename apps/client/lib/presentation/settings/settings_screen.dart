@@ -5,6 +5,7 @@ import '../../domain/collection.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../services/providers.dart';
 import '../../storage/providers.dart';
+import '../../sync/sync_account.dart';
 import '../components/animations.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
@@ -20,6 +21,7 @@ import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
 import 'appearance_settings.dart';
 import 'backup_actions.dart';
+import 'sync_screen.dart';
 
 /// The release version, passed by release-client.yml with
 /// `--dart-define=MEMUKI_VERSION=<version>`; `dev` for other builds.
@@ -56,6 +58,7 @@ class SettingsScreen extends ConsumerWidget {
         ? null
         : ref.watch(presetsProvider(active)).value?.all.length;
     final muted = context.colors.textMuted;
+    final sync = ref.watch(syncAccountProvider);
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navSettings,
@@ -130,9 +133,28 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
                 const SizedBox(height: Spacing.xl),
-                SectionHeader(title: l10n.settingsBackupGroup),
+                SectionHeader(title: l10n.settingsSyncGroup),
                 Entrance(
                   index: 2,
+                  child: RowGroup(
+                    children: [
+                      ListRow(
+                        leading: Icon(MemukiIcons.sync, color: muted),
+                        title: l10n.settingsSync,
+                        subtitle: sync == null
+                            ? l10n.settingsSyncSignedOut
+                            : l10n.settingsSyncSignedIn(
+                                serverName(sync.server),
+                              ),
+                        onTap: () => const SyncRoute().go(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Spacing.xl),
+                SectionHeader(title: l10n.settingsBackupGroup),
+                Entrance(
+                  index: 3,
                   child: RowGroup(
                     children: [
                       ListRow(
@@ -153,7 +175,7 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: Spacing.xl),
                 SectionHeader(title: l10n.settingsDangerGroup),
                 Entrance(
-                  index: 3,
+                  index: 4,
                   child: RowGroup(
                     children: [
                       ListRow(

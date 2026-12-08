@@ -12,11 +12,25 @@ import 'pressable.dart';
 /// An option of a [SegmentedChoice].
 @immutable
 class Choice<T> {
-  const Choice(this.value, this.label, {this.icon, this.shortLabel});
+  const Choice(
+    this.value,
+    this.label, {
+    this.icon,
+    this.shortLabel,
+    this.detail,
+    this.enabled = true,
+  });
 
   final T value;
   final String label;
   final IconData? icon;
+
+  /// A second line under [label] in a [choose] dialog.
+  final String? detail;
+
+  /// Whether it can be picked in a [choose] dialog; otherwise it is shown
+  /// greyed out.
+  final bool enabled;
 
   /// Shown in place of [label] where the choice stands on its own, such as
   /// on a [MenuChip] that has it selected, when [label] is laid out for a

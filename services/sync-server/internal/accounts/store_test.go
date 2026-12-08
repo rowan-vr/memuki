@@ -319,3 +319,29 @@ func newUUID(t *testing.T, s *Store) string {
 	}
 	return id
 }
+
+func TestSignInAccountAndVerified(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newStore(t)
+	account := newUUID(t, s)
+	if _, err := s.CreatePasskeyAccount(ctx, account, Passkey{ID: []byte(rand.Text()), PublicKey: []byte("pk")}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := deviceCount(t, s, account); n != 0 {
+		t.Errorf("account created without a kind has %d devices", n)
+	}
+
+	session, err := s.SignInAccount(ctx, account, KindApp, []byte("name"))
+	if err != nil || deviceCount(t, s, account) != 1 {
+		t.Fatalf("sign in: %+v, %v", session, err)
+	}
+	if at, err := s.Verified(ctx, session.Account, session.Device); err != nil || time.Since(at) > time.Minute {
+		t.Errorf("verified %v, %v; want just now", at, err)
+	}
+	if _, err := s.Verified(ctx, newUUID(t, s), session.Device); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another account's device: err = %v", err)
+	}
+	if _, err := s.SignInAccount(ctx, newUUID(t, s), KindApp, nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("account that doesn't exist: err = %v", err)
+	}
+}

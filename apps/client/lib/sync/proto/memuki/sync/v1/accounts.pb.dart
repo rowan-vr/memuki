@@ -12,6 +12,7 @@
 
 import 'dart:core' as $core;
 
+import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
@@ -426,6 +427,862 @@ class DeviceList extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<Device> get devices => $_getList(0);
+}
+
+/// GET /v1/auth/methods: how apps can sign in to this server.
+class AuthMethods extends $pb.GeneratedMessage {
+  factory AuthMethods({
+    $core.Iterable<AuthProvider>? providers,
+    $core.bool? passkeys,
+  }) {
+    final result = AuthMethods._();
+    if (providers != null) result.providers.addAll(providers);
+    if (passkeys != null) result.passkeys = passkeys;
+    return result;
+  }
+
+  AuthMethods._();
+
+  factory AuthMethods.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AuthMethods()..mergeFromBuffer(data, registry);
+  factory AuthMethods.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AuthMethods()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AuthMethods',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: AuthMethods.$_createMessage)
+    ..pPM<AuthProvider>(1, _omitFieldNames ? '' : 'providers',
+        subBuilder: AuthProvider.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'passkeys')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthMethods clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthMethods copyWith(void Function(AuthMethods) updates) =>
+      super.copyWith((message) => updates(message as AuthMethods))
+          as AuthMethods;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AuthMethods() / AuthMethods.new instead')
+  static AuthMethods create() => AuthMethods._();
+  static $pb.GeneratedMessage $_createMessage() => AuthMethods._();
+  @$core.override
+  AuthMethods createEmptyInstance() => AuthMethods._();
+  @$core.pragma('dart2js:noInline')
+  static AuthMethods getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthMethods>(
+          AuthMethods.$_createMessage);
+  static AuthMethods? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<AuthProvider> get providers => $_getList(0);
+
+  /// Whether the server has passkeys. Apps without a system passkey API use
+  /// them through /account/app/passkey in the browser.
+  @$pb.TagNumber(2)
+  $core.bool get passkeys => $_getBF(1);
+  @$pb.TagNumber(2)
+  set passkeys($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPasskeys() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPasskeys() => $_clearField(2);
+}
+
+class AuthProvider extends $pb.GeneratedMessage {
+  factory AuthProvider({
+    $core.String? id,
+    $core.String? name,
+    $core.String? issuer,
+    $core.String? clientId,
+    $core.String? clientSecret,
+    $core.bool? native,
+  }) {
+    final result = AuthProvider._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (issuer != null) result.issuer = issuer;
+    if (clientId != null) result.clientId = clientId;
+    if (clientSecret != null) result.clientSecret = clientSecret;
+    if (native != null) result.native = native;
+    return result;
+  }
+
+  AuthProvider._();
+
+  factory AuthProvider.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AuthProvider()..mergeFromBuffer(data, registry);
+  factory AuthProvider.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AuthProvider()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AuthProvider',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: AuthProvider.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'issuer')
+    ..aOS(4, _omitFieldNames ? '' : 'clientId')
+    ..aOS(5, _omitFieldNames ? '' : 'clientSecret')
+    ..aOB(6, _omitFieldNames ? '' : 'native')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthProvider clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthProvider copyWith(void Function(AuthProvider) updates) =>
+      super.copyWith((message) => updates(message as AuthProvider))
+          as AuthProvider;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AuthProvider() / AuthProvider.new instead')
+  static AuthProvider create() => AuthProvider._();
+  static $pb.GeneratedMessage $_createMessage() => AuthProvider._();
+  @$core.override
+  AuthProvider createEmptyInstance() => AuthProvider._();
+  @$core.pragma('dart2js:noInline')
+  static AuthProvider getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthProvider>(
+          AuthProvider.$_createMessage);
+  static AuthProvider? _defaultInstance;
+
+  /// Used in requests, such as "google".
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  /// Shown on the button.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// The OpenID issuer; the app reads its endpoints from the issuer's
+  /// /.well-known/openid-configuration.
+  @$pb.TagNumber(3)
+  $core.String get issuer => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set issuer($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIssuer() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIssuer() => $_clearField(3);
+
+  /// The app's own OAuth client. Desktop clients are public, so the secret,
+  /// where a provider wants one (Google), is not confidential.
+  @$pb.TagNumber(4)
+  $core.String get clientId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set clientId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasClientId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearClientId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get clientSecret => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set clientSecret($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasClientSecret() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearClientSecret() => $_clearField(5);
+
+  /// Whether the app signs in with the provider itself and sends the ID token
+  /// to POST /v1/auth/oidc. Otherwise (Apple off Apple devices) it opens
+  /// /account/app/{id} in the browser and exchanges the code it gets back at
+  /// POST /v1/auth/code.
+  @$pb.TagNumber(6)
+  $core.bool get native => $_getBF(5);
+  @$pb.TagNumber(6)
+  set native($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasNative() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearNative() => $_clearField(6);
+}
+
+/// POST /v1/auth/oidc/nonce: a nonce for one app sign-in, valid for five
+/// minutes. The provider puts it in the ID token, so a token can be used once.
+class OidcNonce extends $pb.GeneratedMessage {
+  factory OidcNonce({
+    $core.String? nonce,
+  }) {
+    final result = OidcNonce._();
+    if (nonce != null) result.nonce = nonce;
+    return result;
+  }
+
+  OidcNonce._();
+
+  factory OidcNonce.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OidcNonce()..mergeFromBuffer(data, registry);
+  factory OidcNonce.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OidcNonce()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OidcNonce',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: OidcNonce.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nonce')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OidcNonce clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OidcNonce copyWith(void Function(OidcNonce) updates) =>
+      super.copyWith((message) => updates(message as OidcNonce)) as OidcNonce;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OidcNonce() / OidcNonce.new instead')
+  static OidcNonce create() => OidcNonce._();
+  static $pb.GeneratedMessage $_createMessage() => OidcNonce._();
+  @$core.override
+  OidcNonce createEmptyInstance() => OidcNonce._();
+  @$core.pragma('dart2js:noInline')
+  static OidcNonce getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OidcNonce>(OidcNonce.$_createMessage);
+  static OidcNonce? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get nonce => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nonce($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNonce() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNonce() => $_clearField(1);
+}
+
+/// POST /v1/auth/oidc: signs the app in with an ID token from a provider whose
+/// nonce came from POST /v1/auth/oidc/nonce. Answers a Session; an identity the
+/// server has not seen gets a new account.
+class OidcSignInRequest extends $pb.GeneratedMessage {
+  factory OidcSignInRequest({
+    $core.String? provider,
+    $core.String? idToken,
+    $core.List<$core.int>? deviceName,
+  }) {
+    final result = OidcSignInRequest._();
+    if (provider != null) result.provider = provider;
+    if (idToken != null) result.idToken = idToken;
+    if (deviceName != null) result.deviceName = deviceName;
+    return result;
+  }
+
+  OidcSignInRequest._();
+
+  factory OidcSignInRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OidcSignInRequest()..mergeFromBuffer(data, registry);
+  factory OidcSignInRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OidcSignInRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OidcSignInRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: OidcSignInRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'provider')
+    ..aOS(2, _omitFieldNames ? '' : 'idToken')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'deviceName', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OidcSignInRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OidcSignInRequest copyWith(void Function(OidcSignInRequest) updates) =>
+      super.copyWith((message) => updates(message as OidcSignInRequest))
+          as OidcSignInRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OidcSignInRequest() / OidcSignInRequest.new instead')
+  static OidcSignInRequest create() => OidcSignInRequest._();
+  static $pb.GeneratedMessage $_createMessage() => OidcSignInRequest._();
+  @$core.override
+  OidcSignInRequest createEmptyInstance() => OidcSignInRequest._();
+  @$core.pragma('dart2js:noInline')
+  static OidcSignInRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OidcSignInRequest>(
+          OidcSignInRequest.$_createMessage);
+  static OidcSignInRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get provider => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set provider($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProvider() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProvider() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get idToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set idToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIdToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIdToken() => $_clearField(2);
+
+  /// The device's name, encrypted by the client.
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get deviceName => $_getN(2);
+  @$pb.TagNumber(3)
+  set deviceName($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDeviceName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDeviceName() => $_clearField(3);
+}
+
+/// POST /v1/auth/code: swaps the code a browser sign-in sent to the app's
+/// loopback address for a Session. The verifier is the PKCE verifier whose
+/// S256 challenge the app passed to /account/app/{provider}.
+class CodeSignInRequest extends $pb.GeneratedMessage {
+  factory CodeSignInRequest({
+    $core.String? code,
+    $core.String? codeVerifier,
+    $core.List<$core.int>? deviceName,
+  }) {
+    final result = CodeSignInRequest._();
+    if (code != null) result.code = code;
+    if (codeVerifier != null) result.codeVerifier = codeVerifier;
+    if (deviceName != null) result.deviceName = deviceName;
+    return result;
+  }
+
+  CodeSignInRequest._();
+
+  factory CodeSignInRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CodeSignInRequest()..mergeFromBuffer(data, registry);
+  factory CodeSignInRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CodeSignInRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CodeSignInRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: CodeSignInRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..aOS(2, _omitFieldNames ? '' : 'codeVerifier')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'deviceName', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CodeSignInRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CodeSignInRequest copyWith(void Function(CodeSignInRequest) updates) =>
+      super.copyWith((message) => updates(message as CodeSignInRequest))
+          as CodeSignInRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CodeSignInRequest() / CodeSignInRequest.new instead')
+  static CodeSignInRequest create() => CodeSignInRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CodeSignInRequest._();
+  @$core.override
+  CodeSignInRequest createEmptyInstance() => CodeSignInRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CodeSignInRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CodeSignInRequest>(
+          CodeSignInRequest.$_createMessage);
+  static CodeSignInRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get codeVerifier => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set codeVerifier($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCodeVerifier() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCodeVerifier() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get deviceName => $_getN(2);
+  @$pb.TagNumber(3)
+  set deviceName($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDeviceName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDeviceName() => $_clearField(3);
+}
+
+/// GET /v1/account: the account as the app's settings show it.
+class AccountInfo extends $pb.GeneratedMessage {
+  factory AccountInfo({
+    $core.Iterable<SignInMethod>? methods,
+    $fixnum.Int64? storageUsed,
+    $fixnum.Int64? storageQuota,
+    $0.Timestamp? verifiedUntil,
+  }) {
+    final result = AccountInfo._();
+    if (methods != null) result.methods.addAll(methods);
+    if (storageUsed != null) result.storageUsed = storageUsed;
+    if (storageQuota != null) result.storageQuota = storageQuota;
+    if (verifiedUntil != null) result.verifiedUntil = verifiedUntil;
+    return result;
+  }
+
+  AccountInfo._();
+
+  factory AccountInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountInfo()..mergeFromBuffer(data, registry);
+  factory AccountInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: AccountInfo.$_createMessage)
+    ..pPM<SignInMethod>(1, _omitFieldNames ? '' : 'methods',
+        subBuilder: SignInMethod.$_createMessage)
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'storageUsed', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'storageQuota', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'verifiedUntil',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountInfo copyWith(void Function(AccountInfo) updates) =>
+      super.copyWith((message) => updates(message as AccountInfo))
+          as AccountInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AccountInfo() / AccountInfo.new instead')
+  static AccountInfo create() => AccountInfo._();
+  static $pb.GeneratedMessage $_createMessage() => AccountInfo._();
+  @$core.override
+  AccountInfo createEmptyInstance() => AccountInfo._();
+  @$core.pragma('dart2js:noInline')
+  static AccountInfo getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountInfo>(
+          AccountInfo.$_createMessage);
+  static AccountInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SignInMethod> get methods => $_getList(0);
+
+  /// Bytes synced, and the account's limit; 0 means no limit.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get storageUsed => $_getI64(1);
+  @$pb.TagNumber(2)
+  set storageUsed($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStorageUsed() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStorageUsed() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get storageQuota => $_getI64(2);
+  @$pb.TagNumber(3)
+  set storageQuota($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStorageQuota() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStorageQuota() => $_clearField(3);
+
+  /// Until when this device may change sign-in methods or delete the account
+  /// without confirming it's the owner again (POST /v1/account/confirm).
+  @$pb.TagNumber(4)
+  $0.Timestamp get verifiedUntil => $_getN(3);
+  @$pb.TagNumber(4)
+  set verifiedUntil($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVerifiedUntil() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVerifiedUntil() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureVerifiedUntil() => $_ensure(3);
+}
+
+class SignInMethod extends $pb.GeneratedMessage {
+  factory SignInMethod({
+    $core.String? id,
+    $core.String? name,
+    $core.bool? passkey,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? lastUsedAt,
+  }) {
+    final result = SignInMethod._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (passkey != null) result.passkey = passkey;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (lastUsedAt != null) result.lastUsedAt = lastUsedAt;
+    return result;
+  }
+
+  SignInMethod._();
+
+  factory SignInMethod.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInMethod()..mergeFromBuffer(data, registry);
+  factory SignInMethod.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInMethod()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInMethod',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: SignInMethod.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOB(3, _omitFieldNames ? '' : 'passkey')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'lastUsedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInMethod clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInMethod copyWith(void Function(SignInMethod) updates) =>
+      super.copyWith((message) => updates(message as SignInMethod))
+          as SignInMethod;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SignInMethod() / SignInMethod.new instead')
+  static SignInMethod create() => SignInMethod._();
+  static $pb.GeneratedMessage $_createMessage() => SignInMethod._();
+  @$core.override
+  SignInMethod createEmptyInstance() => SignInMethod._();
+  @$core.pragma('dart2js:noInline')
+  static SignInMethod getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignInMethod>(
+          SignInMethod.$_createMessage);
+  static SignInMethod? _defaultInstance;
+
+  /// Names the method in DELETE /v1/account/methods/{id}.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  /// The provider's name, such as "Google", or "Passkey".
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get passkey => $_getBF(2);
+  @$pb.TagNumber(3)
+  set passkey($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPasskey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPasskey() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get createdAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set createdAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreatedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreatedAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// Passkeys only.
+  @$pb.TagNumber(5)
+  $0.Timestamp get lastUsedAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set lastUsedAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLastUsedAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLastUsedAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureLastUsedAt() => $_ensure(4);
+}
+
+/// A fresh sign-in with a provider, proving who is at the device: an ID token
+/// the app got itself (with a nonce from POST /v1/auth/oidc/nonce), or a code
+/// and PKCE verifier from a browser sign-in at /account/app/{provider}.
+///
+/// POST /v1/account/confirm confirms this device is the account's owner (403
+/// when the sign-in is not one of the account's methods). POST
+/// /v1/account/methods adds the sign-in as a method (403 until confirmed, 409
+/// when another account uses it). Both answer AccountInfo.
+class ProviderProof extends $pb.GeneratedMessage {
+  factory ProviderProof({
+    $core.String? provider,
+    $core.String? idToken,
+    $core.String? code,
+    $core.String? codeVerifier,
+  }) {
+    final result = ProviderProof._();
+    if (provider != null) result.provider = provider;
+    if (idToken != null) result.idToken = idToken;
+    if (code != null) result.code = code;
+    if (codeVerifier != null) result.codeVerifier = codeVerifier;
+    return result;
+  }
+
+  ProviderProof._();
+
+  factory ProviderProof.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProviderProof()..mergeFromBuffer(data, registry);
+  factory ProviderProof.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProviderProof()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProviderProof',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: ProviderProof.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'provider')
+    ..aOS(2, _omitFieldNames ? '' : 'idToken')
+    ..aOS(3, _omitFieldNames ? '' : 'code')
+    ..aOS(4, _omitFieldNames ? '' : 'codeVerifier')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProviderProof clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProviderProof copyWith(void Function(ProviderProof) updates) =>
+      super.copyWith((message) => updates(message as ProviderProof))
+          as ProviderProof;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ProviderProof() / ProviderProof.new instead')
+  static ProviderProof create() => ProviderProof._();
+  static $pb.GeneratedMessage $_createMessage() => ProviderProof._();
+  @$core.override
+  ProviderProof createEmptyInstance() => ProviderProof._();
+  @$core.pragma('dart2js:noInline')
+  static ProviderProof getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProviderProof>(
+          ProviderProof.$_createMessage);
+  static ProviderProof? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get provider => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set provider($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProvider() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProvider() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get idToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set idToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIdToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIdToken() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get code => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set code($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCode() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get codeVerifier => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set codeVerifier($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCodeVerifier() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCodeVerifier() => $_clearField(4);
+}
+
+/// POST /v1/account/passkey-ticket: lets this device's account use a passkey
+/// in the browser, at `/account/app/passkey?mode=<mode>&ticket=<ticket>`. The
+/// ticket works once, for five minutes. Adding a passkey needs a recent
+/// confirmation (403 otherwise).
+class PasskeyTicketRequest extends $pb.GeneratedMessage {
+  factory PasskeyTicketRequest({
+    $core.String? mode,
+  }) {
+    final result = PasskeyTicketRequest._();
+    if (mode != null) result.mode = mode;
+    return result;
+  }
+
+  PasskeyTicketRequest._();
+
+  factory PasskeyTicketRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyTicketRequest()..mergeFromBuffer(data, registry);
+  factory PasskeyTicketRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyTicketRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PasskeyTicketRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: PasskeyTicketRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'mode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyTicketRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyTicketRequest copyWith(void Function(PasskeyTicketRequest) updates) =>
+      super.copyWith((message) => updates(message as PasskeyTicketRequest))
+          as PasskeyTicketRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PasskeyTicketRequest() / PasskeyTicketRequest.new instead')
+  static PasskeyTicketRequest create() => PasskeyTicketRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PasskeyTicketRequest._();
+  @$core.override
+  PasskeyTicketRequest createEmptyInstance() => PasskeyTicketRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PasskeyTicketRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PasskeyTicketRequest>(
+          PasskeyTicketRequest.$_createMessage);
+  static PasskeyTicketRequest? _defaultInstance;
+
+  /// "confirm" or "add".
+  @$pb.TagNumber(1)
+  $core.String get mode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set mode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMode() => $_clearField(1);
+}
+
+class PasskeyTicket extends $pb.GeneratedMessage {
+  factory PasskeyTicket({
+    $core.String? ticket,
+  }) {
+    final result = PasskeyTicket._();
+    if (ticket != null) result.ticket = ticket;
+    return result;
+  }
+
+  PasskeyTicket._();
+
+  factory PasskeyTicket.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyTicket()..mergeFromBuffer(data, registry);
+  factory PasskeyTicket.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyTicket()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PasskeyTicket',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: PasskeyTicket.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'ticket')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyTicket clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyTicket copyWith(void Function(PasskeyTicket) updates) =>
+      super.copyWith((message) => updates(message as PasskeyTicket))
+          as PasskeyTicket;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PasskeyTicket() / PasskeyTicket.new instead')
+  static PasskeyTicket create() => PasskeyTicket._();
+  static $pb.GeneratedMessage $_createMessage() => PasskeyTicket._();
+  @$core.override
+  PasskeyTicket createEmptyInstance() => PasskeyTicket._();
+  @$core.pragma('dart2js:noInline')
+  static PasskeyTicket getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PasskeyTicket>(
+          PasskeyTicket.$_createMessage);
+  static PasskeyTicket? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get ticket => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ticket($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTicket() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTicket() => $_clearField(1);
 }
 
 const $core.bool _omitFieldNames =

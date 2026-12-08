@@ -1,5 +1,5 @@
-// Passkey ceremonies for the account page: sign in, create an account, add a
-// passkey, and confirm it's you. The buttons stay
+// Passkey ceremonies for the account page, and for apps that use passkeys in
+// the browser: sign in, create an account, add a passkey, and confirm it's you. The buttons stay
 // hidden in browsers without WebAuthn.
 "use strict";
 
@@ -19,13 +19,13 @@ async function post(path, body) {
   return res.status === 204 ? null : res.json();
 }
 
-async function register(kind) {
-  const { publicKey } = await post(`/account/passkey/${kind}/begin`);
+async function register(base) {
+  const { publicKey } = await post(`${base}/begin`);
   publicKey.challenge = fromB64(publicKey.challenge);
   publicKey.user.id = fromB64(publicKey.user.id);
   for (const c of publicKey.excludeCredentials || []) c.id = fromB64(c.id);
   const cred = await navigator.credentials.create({ publicKey });
-  await post(`/account/passkey/${kind}/finish`, {
+  return post(`${base}/finish`, {
     id: cred.id, rawId: toB64(cred.rawId), type: cred.type,
     authenticatorAttachment: cred.authenticatorAttachment,
     clientExtensionResults: cred.getClientExtensionResults(),
@@ -37,13 +37,13 @@ async function register(kind) {
   });
 }
 
-async function login(kind) {
-  const { publicKey } = await post(`/account/passkey/${kind}/begin`);
+async function login(base) {
+  const { publicKey } = await post(`${base}/begin`);
   publicKey.challenge = fromB64(publicKey.challenge);
   for (const c of publicKey.allowCredentials || []) c.id = fromB64(c.id);
   const cred = await navigator.credentials.get({ publicKey });
   const r = cred.response;
-  await post(`/account/passkey/${kind}/finish`, {
+  return post(`${base}/finish`, {
     id: cred.id, rawId: toB64(cred.rawId), type: cred.type,
     authenticatorAttachment: cred.authenticatorAttachment,
     clientExtensionResults: cred.getClientExtensionResults(),
@@ -65,8 +65,11 @@ if (window.PublicKeyCredential) {
       button.disabled = true;
       try {
         const kind = button.dataset.passkey;
-        await (kind === "register" || kind === "add" ? register(kind) : login(kind));
-        location.assign(kind === "add" ? "/account?notice=linked" : kind === "confirm" ? "/account?notice=confirmed" : "/account");
+        // The app's page posts elsewhere and is told where to go next.
+        const base = button.dataset.passkeyBase || `/account/passkey/${kind}`;
+        const result = await (kind === "register" || kind === "add" ? register(base) : login(base));
+        location.assign(result && result.next ? result.next
+          : kind === "add" ? "/account?notice=linked" : kind === "confirm" ? "/account?notice=confirmed" : "/account");
       } catch (e) {
         // Closing the browser's passkey dialog is not an error worth showing.
         if (e.name !== "NotAllowedError" && e.name !== "AbortError") {

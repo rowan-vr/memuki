@@ -42,12 +42,16 @@ func (s *server) oidcBegin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	url, start := p.Begin(intent)
+	setStart(w, start)
+	http.Redirect(w, r, url, http.StatusSeeOther)
+}
+
+func setStart(w http.ResponseWriter, start oidc.Start) {
 	value, _ := json.Marshal(start)
 	http.SetCookie(w, &http.Cookie{
 		Name: startCookie, Value: base64.RawURLEncoding.EncodeToString(value), Path: "/account/oidc",
 		MaxAge: 600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, url, http.StatusSeeOther)
 }
 
 func readStart(r *http.Request) (oidc.Start, bool) {
@@ -77,6 +81,10 @@ func (s *server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "OIDC sign-in failed", "provider", p.ID, "err", err)
 		s.signInError(w, r, "Signing in with "+p.Name+" didn't work. Please try again.")
+		return
+	}
+	if start.App != nil {
+		s.appCallback(w, r, p, identity, start)
 		return
 	}
 	// The session cookie is SameSite=Strict, so it is not sent on a redirect
