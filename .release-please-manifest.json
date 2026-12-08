@@ -1,4 +1,4 @@
 {
-  "apps/client": "0.0.0",
-  "services/sync-server": "0.0.0"
+  "apps/client": "0.1.0-alpha.1",
+  "services/sync-server": "0.1.0-alpha.1"
 }
