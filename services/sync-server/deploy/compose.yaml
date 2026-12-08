@@ -20,7 +20,7 @@ services:
       retries: 20
 
   server:
-    # Released images; set MEMUKI_VERSION in .env to stay on one version.
+    # Released images; MEMUKI_VERSION in .env picks a channel or one version.
     image: ghcr.io/rowan-vr/memuki-sync:${MEMUKI_VERSION:-latest}
     restart: unless-stopped
     environment:

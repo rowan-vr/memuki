@@ -1,0 +1,191 @@
+name: Release promote
+
+# Moves a component to the next channel, run by hand from the Actions tab:
+#
+# - beta: branches release/<component>-X.Y from the latest X.Y.0-alpha.N tag
+#   on main and releases that code as X.Y.0-beta.1. Opens a pull request on
+#   main so its next alpha is X.(Y+1).0-alpha.1, and adds the label
+#   `backport release/<component>-X.Y`.
+# - rc, stable: releases the head of the component's newest release branch
+#   as X.Y.0-rc.1 or X.Y.0.
+#
+# The promoted version is released right away, then a pull request sets up
+# the release branch's manifest and config so release-please continues from it
+# (beta.2, rc.2, X.Y.1, ...). Merge it before anything else on that branch.
+# See docs/VERSIONING.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to promote
+        type: choice
+        options: [client, sync]
+      stage:
+        description: Channel to move it to
+        type: choice
+        options: [beta, rc, stable]
+
+concurrency:
+  group: release-promote
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  promote:
+    name: Promote ${{ inputs.component }} to ${{ inputs.stage }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMPONENT: ${{ inputs.component }}
+      STAGE: ${{ inputs.stage }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: plan
+        run: |
+          case $COMPONENT in
+            client) path=apps/client ;;
+            sync) path=services/sync-server ;;
+          esac
+          fail() { echo "::error::$1"; exit 1; }
+
+          if [ "$STAGE" = beta ]; then
+            current=$(jq -r --arg p "$path" '.[$p]' .release-please-manifest.json)
+            [[ "$current" == *-alpha.* ]] || fail "$COMPONENT on main is $current, not an alpha"
+            base=${current%%-*}
+            branch=release/$COMPONENT-${base%.*}
+            git ls-remote --exit-code --heads origin "$branch" >/dev/null && fail "$branch already exists"
+            from=$COMPONENT-v$current
+            sha=$(git rev-list -n 1 "$from")
+            version=$base-beta.1
+          else
+            branch=$(git ls-remote --heads origin "refs/heads/release/$COMPONENT-*" \
+              | sed 's|.*refs/heads/||' | sort -V | tail -n 1)
+            [ -n "$branch" ] || fail "$COMPONENT has no release branch; promote it to beta first"
+            git switch -q "$branch"
+            current=$(jq -r --arg p "$path" '.[$p]' .release-please-manifest.json)
+            base=${current%%-*}
+            [ "$current" != "$base" ] || fail "$branch is already stable ($current)"
+            [ "$STAGE" = stable ] || [[ "$current" == *-beta.* ]] || fail "$branch is at $current, not a beta"
+            from=$COMPONENT-v$current
+            sha=$(git rev-parse HEAD)
+            if [ "$STAGE" = rc ]; then version=$base-rc.1; else version=$base; fi
+          fi
+          {
+            echo "path=$path"
+            echo "branch=$branch"
+            echo "from=$from"
+            echo "sha=$sha"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the release branch
+        if: inputs.stage == 'beta'
+        env:
+          BRANCH: ${{ steps.plan.outputs.branch }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$SHA" > /dev/null
+          gh label create "backport $BRANCH" --repo "$GITHUB_REPOSITORY" --color ededed \
+            --description "Copy this pull request to $BRANCH after merging" --force
+
+      - name: Release the promoted version
+        id: release
+        env:
+          FROM: ${{ steps.plan.outputs.from }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          tag=$COMPONENT-v$VERSION
+          flags=()
+          [ "$STAGE" = stable ] || flags=(--prerelease --latest=false)
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "$COMPONENT: v$VERSION" "${flags[@]}" \
+            --notes "Promoted from [$FROM](https://github.com/$GITHUB_REPOSITORY/releases/tag/$FROM), with the fixes merged since. See CHANGELOG.md for the changes in each release."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up the release branch
+        env:
+          BRANCH: ${{ steps.plan.outputs.branch }}
+          CONFIG_PATH: ${{ steps.plan.outputs.path }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git fetch -q origin "$BRANCH"
+          git switch -qC setup "origin/$BRANCH"
+          jq --arg p "$CONFIG_PATH" --arg v "$VERSION" '.[$p] = $v' \
+            .release-please-manifest.json > manifest.json
+          mv manifest.json .release-please-manifest.json
+          # Only this component releases from its branch. Betas and release
+          # candidates bump their number; stable releases bump normally.
+          jq --arg p "$CONFIG_PATH" --arg s "$STAGE" '
+            del(.["bootstrap-sha"])
+            | .packages |= {($p): (.[$p] | del(.["release-as"]))}
+            | if $s == "stable" then del(.versioning, .["prerelease-type"])
+              else .versioning = "prerelease" | .["prerelease-type"] = $s end
+          ' release-please-config.json > config.json
+          mv config.json release-please-config.json
+          .github/scripts/open-pr.sh "$BRANCH" "release-setup/$TAG" \
+            "chore(release): continue $BRANCH from $TAG" \
+            "$TAG was released by the promote workflow. This sets the branch's manifest and config so release-please continues from it. Merge it before anything else on $BRANCH."
+
+      - name: Start the next alpha on main
+        if: inputs.stage == 'beta'
+        env:
+          CONFIG_PATH: ${{ steps.plan.outputs.path }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          base=${VERSION%%-*}
+          IFS=. read -r major minor _ <<< "$base"
+          next=$major.$((minor + 1)).0-alpha.1
+          git switch -qC next origin/main
+          jq --arg p "$CONFIG_PATH" --arg v "$next" '.packages[$p]["release-as"] = $v' \
+            release-please-config.json > config.json
+          mv config.json release-please-config.json
+          .github/scripts/open-pr.sh main "release-next/$COMPONENT-$next" \
+            "chore(release): start $COMPONENT $next on main" \
+            "$COMPONENT ${VERSION%%-*} continues on its release branch, so main's next alpha is $next. The setting is removed again after that release."
+
+  client:
+    name: Client
+    needs: promote
+    if: inputs.component == 'client'
+    uses: ./.github/workflows/release-client.yml
+    with:
+      tag: ${{ needs.promote.outputs.tag }}
+    permissions:
+      contents: write
+
+  sync:
+    name: Sync server
+    needs: promote
+    if: inputs.component == 'sync'
+    uses: ./.github/workflows/release-sync.yml
+    with:
+      tag: ${{ needs.promote.outputs.tag }}
+    permissions:
+      contents: read
+      packages: write
+
+  compliance:
+    name: Compliance
+    needs: promote
+    uses: ./.github/workflows/compliance-full.yml
+    with:
+      tags: ${{ needs.promote.outputs.tag }}
+    permissions:
+      contents: write
+      security-events: write
