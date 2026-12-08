@@ -1,7 +1,7 @@
 name: memuki
 description: "Offline-first, cross-platform spaced-repetition and knowledge-mining application."
 publish_to: 'none'
-version: 0.1.0-alpha.1 # x-release-please-version
+version: 0.0.0 # releases build with the version of their tag; see docs/VERSIONING.md
 
 environment:
   sdk: ^3.13.7

@@ -1,0 +1,5 @@
+# Caddyfile for compose.edge.yaml: this machine's sync server, plus one site
+# per environment deployed next to it (compose.environment.yaml). memuki-deploy
+# writes environments/<name>.caddy when it creates an environment.
+import /etc/caddy/Caddyfile
+import /etc/caddy/environments/*.caddy

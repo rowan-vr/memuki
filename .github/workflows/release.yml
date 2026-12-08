@@ -1,15 +1,16 @@
 name: Release
 
-# Keeps a release pull request open on main and on each release branch that
-# bumps the version and changelog of every component changed since its last
-# release (release-please-config.json on that branch). Merging it tags each one
-# (client-v1.2.3, sync-v1.2.3), creates its GitHub release, and runs the
-# component's release workflow. See docs/VERSIONING.md.
+# Releases every component changed by a push, with no release pull request:
 #
-# Pushes, pull requests, and releases made with GITHUB_TOKEN start no workflows.
-# So this workflow starts the checks on the release pull request itself (a
-# manual run is the one trigger GITHUB_TOKEN may use), and calls the release
-# workflows directly rather than having them run on `release: published`.
+# - main: X.Y.0-dev.N, deployed to the development environment. Only the
+#   newest 10 dev releases of each component are kept.
+# - release/<component>-X.Y: the next beta or release candidate (beta.2,
+#   rc.3), deployed to staging, while the branch is at that stage. After a
+#   release, a push releases nothing; promoting releases the patch.
+#
+# Versions and notes come from git (.github/scripts/versions.sh); see
+# docs/VERSIONING.md. Releases made with GITHUB_TOKEN start no workflows, so
+# this calls the release and deploy workflows itself.
 
 on:
   push:
@@ -22,116 +23,92 @@ concurrency:
 permissions: {}
 
 jobs:
-  release-please:
-    name: Release PR and tags
+  tag:
+    name: Tag and release
     runs-on: ubuntu-latest
     permissions:
-      actions: write
       contents: write
-      issues: write
-      pull-requests: write
     outputs:
-      client: ${{ steps.release.outputs['apps/client--release_created'] }}
-      client-tag: ${{ steps.release.outputs['apps/client--tag_name'] }}
-      sync: ${{ steps.release.outputs['services/sync-server--release_created'] }}
-      sync-tag: ${{ steps.release.outputs['services/sync-server--tag_name'] }}
+      client: ${{ steps.release.outputs.client }}
+      sync: ${{ steps.release.outputs.sync }}
+      sync-version: ${{ steps.release.outputs.sync-version }}
+      environment: ${{ github.ref_name == 'main' && 'development' || 'staging' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - name: Release changed components
         id: release
-        with:
-          target-branch: ${{ github.ref_name }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-
-      # The PR is read in the script because env is evaluated even when `if`
-      # skips the step, and fromJSON fails on the empty output when no PR was
-      # touched.
-      - name: Run checks on the release pull request
-        if: steps.release.outputs.prs_created == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ steps.release.outputs.pr }}
+          BRANCH: ${{ github.ref_name }}
+          RUN: ${{ github.run_number }}
         run: |
-          branch=$(jq -r '.headBranchName // empty' <<< "$PR")
-          [ -z "$branch" ] || .github/scripts/run-checks.sh "$branch" \
-            client.yml server.yml compliance.yml codeql.yml
+          for component in client sync; do
+            read -r version from <<< "$(.github/scripts/versions.sh push "$component" "$BRANCH" "$RUN")"
+            [[ -n "$version" ]] || continue
+            .github/scripts/create-release.sh "$component" "$version" "$GITHUB_SHA" "$from"
+            echo "$component=$component-v$version" >> "$GITHUB_OUTPUT"
+            echo "$component-version=$version" >> "$GITHUB_OUTPUT"
+          done
 
-      # release-please's own prerelease option also flags every 0.x release,
-      # so only versions with a suffix (1.2.0-rc.1) are marked here.
-      - name: Mark pre-releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAGS: ${{ steps.release.outputs['apps/client--tag_name'] }} ${{ steps.release.outputs['services/sync-server--tag_name'] }}
+      - name: Delete old dev releases
+        if: github.ref_name == 'main'
         run: |
-          for tag in $TAGS; do
-            if [[ "$tag" == *-v*-* ]]; then
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false
-            fi
+          for component in client sync; do
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+              --jq "[.[] | select(.tagName | startswith(\"$component-v\") and contains(\"-dev.\"))]
+                | sort_by(.createdAt) | reverse | .[10:][] | .tagName" |
+              while read -r tag; do
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              done
           done
 
   client:
     name: Client
-    needs: release-please
-    if: needs.release-please.outputs.client == 'true'
+    needs: tag
+    if: needs.tag.outputs.client != ''
     uses: ./.github/workflows/release-client.yml
     with:
-      tag: ${{ needs.release-please.outputs.client-tag }}
+      tag: ${{ needs.tag.outputs.client }}
     permissions:
       contents: write
 
   sync:
     name: Sync server
-    needs: release-please
-    if: needs.release-please.outputs.sync == 'true'
+    needs: tag
+    if: needs.tag.outputs.sync != ''
     uses: ./.github/workflows/release-sync.yml
     with:
-      tag: ${{ needs.release-please.outputs.sync-tag }}
+      tag: ${{ needs.tag.outputs.sync }}
     permissions:
       contents: read
       packages: write
 
+  deploy:
+    name: Deploy
+    needs: [tag, sync]
+    uses: ./.github/workflows/deploy-sync.yml
+    with:
+      environment: ${{ needs.tag.outputs.environment }}
+      version: ${{ needs.tag.outputs.sync-version }}
+    secrets: inherit
+    permissions:
+      contents: read
+      deployments: write
+
+  # SBOMs and the full scan take long, so only betas and release candidates
+  # get them, not every dev release.
   compliance:
     name: Compliance
-    needs: release-please
-    if: needs.release-please.outputs.client == 'true' || needs.release-please.outputs.sync == 'true'
+    needs: tag
+    if: github.ref_name != 'main' && (needs.tag.outputs.client != '' || needs.tag.outputs.sync != '')
     uses: ./.github/workflows/compliance-full.yml
     with:
-      tags: ${{ needs.release-please.outputs.client-tag }} ${{ needs.release-please.outputs.sync-tag }}
+      tags: ${{ needs.tag.outputs.client }} ${{ needs.tag.outputs.sync }}
     permissions:
       contents: write
       security-events: write
-
-  # A `release-as` set by release-promote.yml forces that version until it is
-  # removed, so once it is released, a pull request removes it.
-  clear-release-as:
-    name: Clear release-as
-    needs: release-please
-    if: needs.release-please.outputs.client == 'true' || needs.release-please.outputs.sync == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      - name: Open a pull request removing used release-as settings
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAGS: ${{ needs.release-please.outputs.client-tag }} ${{ needs.release-please.outputs.sync-tag }}
-          BASE: ${{ github.ref_name }}
-        run: |
-          for tag in $TAGS; do
-            version=${tag#*-v}
-            jq --arg v "$version" \
-              '.packages |= map_values(if .["release-as"] == $v then del(.["release-as"]) else . end)' \
-              release-please-config.json > config.json
-            mv config.json release-please-config.json
-          done
-          .github/scripts/open-pr.sh "$BASE" "release-cleanup/${BASE//\//-}" \
-            "chore(release): remove release-as after $TAGS" \
-            "The forced versions were released ($TAGS), so release-please goes back to bumping versions from commits."
