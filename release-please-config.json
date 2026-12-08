@@ -5,6 +5,7 @@
   "bump-minor-pre-major": true,
   "versioning": "prerelease",
   "prerelease-type": "alpha",
+  "prerelease": true,
   "packages": {
     "apps/client": {
       "release-type": "go",

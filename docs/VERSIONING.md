@@ -37,7 +37,7 @@ Each component is released on three channels:
 
 Every server image is also tagged with its version. A channel tag moves only to the highest version in that channel, so a patch to an older stable release does not take `latest` from a newer one. Self-hosters choose a channel or a version with `MEMUKI_VERSION` (see [Self-hosting](SELF_HOSTING.md#updates)).
 
-On `main`, `release-please-config.json` sets `"versioning": "prerelease"`, so each release only increases the alpha number, whatever its commits. A release branch has its own config for its one component: betas and release candidates increase their number, and stable releases bump from commits as usual.
+On `main`, `release-please-config.json` sets `"versioning": "prerelease"` and `"prerelease": true`, so each release only increases the alpha number, whatever its commits. Both are needed: without `prerelease`, release-please drops the suffix and releases `0.1.0`. A release branch has its own config for its one component: betas and release candidates increase their number, and stable releases bump from commits as usual.
 
 ### Promoting
 
