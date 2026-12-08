@@ -87,7 +87,9 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
-      - run: flutter build linux --release --build-name "$NAME" --build-number "$BUILD"
+      - run: |
+          flutter build linux --release --build-name "$NAME" --build-number "$BUILD" \
+            --dart-define=MEMUKI_VERSION="$NAME"
         env:
           NAME: ${{ steps.version.outputs.name }}
           BUILD: ${{ steps.version.outputs.build }}

@@ -21,8 +21,15 @@ import '../theme/spacing.dart';
 import 'appearance_settings.dart';
 import 'backup_actions.dart';
 
+/// The release version, passed by release-client.yml with
+/// `--dart-define=MEMUKI_VERSION=<version>`; `dev` for other builds.
+const appVersion = String.fromEnvironment(
+  'MEMUKI_VERSION',
+  defaultValue: 'dev',
+);
+
 /// The settings: those kept on this device, then those of the collection
-/// being worked on, each opening its page.
+/// being worked on, each opening its page, and the app's version.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -160,6 +167,13 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: Spacing.xl),
+                SelectableText(
+                  l10n.settingsVersion(appVersion),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: muted),
                 ),
               ],
             ),
