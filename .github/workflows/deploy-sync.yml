@@ -36,6 +36,11 @@ concurrency:
 
 permissions: {}
 
+# An explicit bash runs with pipefail, so a failing ssh is not hidden by tee.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   deploy:
     name: ${{ inputs.version }} to ${{ inputs.environment }}
@@ -81,11 +86,15 @@ jobs:
           KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
           HOST: ${{ vars.DEPLOY_HOST }}
         run: |
+          [[ -n "$SSH_KEY" && -n "$HOST" && -n "$KNOWN_HOSTS" ]] || {
+            echo "::error::Set the secret DEPLOY_SSH_KEY and the variables DEPLOY_HOST and DEPLOY_SSH_KNOWN_HOSTS; see docs/SELF_HOSTING.md"
+            exit 1; }
           install -m 700 -d ~/.ssh
           (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -o BatchMode=yes "$HOST" "deploy $ENVIRONMENT $VERSION" < files.tar | tee output
           domain=$(sed -n 's/^deployed .* on //p' output)
+          [[ -n "$domain" ]] || { echo "::error::memuki-deploy did not report a domain"; exit 1; }
           echo "url=https://$domain" >> "$GITHUB_OUTPUT"
 
       - name: Check that the new version answers
