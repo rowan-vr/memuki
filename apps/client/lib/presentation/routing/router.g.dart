@@ -106,6 +106,11 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
               factory: $ShortcutsRoute._fromState,
             ),
             GoRouteData.$route(
+              path: 'sync',
+              hasOverriddenOnExit: false,
+              factory: $SyncRoute._fromState,
+            ),
+            GoRouteData.$route(
               path: 'note-types',
               hasOverriddenOnExit: false,
               factory: $NoteTypesRoute._fromState,
@@ -481,6 +486,26 @@ mixin $ShortcutsRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/shortcuts');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $SyncRoute on GoRouteData {
+  static SyncRoute _fromState(GoRouterState state) => const SyncRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/sync');
 
   @override
   void go(BuildContext context) => context.go(location);

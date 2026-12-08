@@ -141,3 +141,191 @@ const DeviceList$json = {
 final $typed_data.Uint8List deviceListDescriptor = $convert.base64Decode(
     'CgpEZXZpY2VMaXN0EjAKB2RldmljZXMYASADKAsyFi5tZW11a2kuc3luYy52MS5EZXZpY2VSB2'
     'RldmljZXM=');
+
+@$core.Deprecated('Use authMethodsDescriptor instead')
+const AuthMethods$json = {
+  '1': 'AuthMethods',
+  '2': [
+    {
+      '1': 'providers',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.memuki.sync.v1.AuthProvider',
+      '10': 'providers'
+    },
+    {'1': 'passkeys', '3': 2, '4': 1, '5': 8, '10': 'passkeys'},
+  ],
+};
+
+/// Descriptor for `AuthMethods`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List authMethodsDescriptor = $convert.base64Decode(
+    'CgtBdXRoTWV0aG9kcxI6Cglwcm92aWRlcnMYASADKAsyHC5tZW11a2kuc3luYy52MS5BdXRoUH'
+    'JvdmlkZXJSCXByb3ZpZGVycxIaCghwYXNza2V5cxgCIAEoCFIIcGFzc2tleXM=');
+
+@$core.Deprecated('Use authProviderDescriptor instead')
+const AuthProvider$json = {
+  '1': 'AuthProvider',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'issuer', '3': 3, '4': 1, '5': 9, '10': 'issuer'},
+    {'1': 'client_id', '3': 4, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'client_secret', '3': 5, '4': 1, '5': 9, '10': 'clientSecret'},
+    {'1': 'native', '3': 6, '4': 1, '5': 8, '10': 'native'},
+  ],
+};
+
+/// Descriptor for `AuthProvider`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List authProviderDescriptor = $convert.base64Decode(
+    'CgxBdXRoUHJvdmlkZXISDgoCaWQYASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSFgoGaX'
+    'NzdWVyGAMgASgJUgZpc3N1ZXISGwoJY2xpZW50X2lkGAQgASgJUghjbGllbnRJZBIjCg1jbGll'
+    'bnRfc2VjcmV0GAUgASgJUgxjbGllbnRTZWNyZXQSFgoGbmF0aXZlGAYgASgIUgZuYXRpdmU=');
+
+@$core.Deprecated('Use oidcNonceDescriptor instead')
+const OidcNonce$json = {
+  '1': 'OidcNonce',
+  '2': [
+    {'1': 'nonce', '3': 1, '4': 1, '5': 9, '10': 'nonce'},
+  ],
+};
+
+/// Descriptor for `OidcNonce`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List oidcNonceDescriptor =
+    $convert.base64Decode('CglPaWRjTm9uY2USFAoFbm9uY2UYASABKAlSBW5vbmNl');
+
+@$core.Deprecated('Use oidcSignInRequestDescriptor instead')
+const OidcSignInRequest$json = {
+  '1': 'OidcSignInRequest',
+  '2': [
+    {'1': 'provider', '3': 1, '4': 1, '5': 9, '10': 'provider'},
+    {'1': 'id_token', '3': 2, '4': 1, '5': 9, '10': 'idToken'},
+    {'1': 'device_name', '3': 3, '4': 1, '5': 12, '10': 'deviceName'},
+  ],
+};
+
+/// Descriptor for `OidcSignInRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List oidcSignInRequestDescriptor = $convert.base64Decode(
+    'ChFPaWRjU2lnbkluUmVxdWVzdBIaCghwcm92aWRlchgBIAEoCVIIcHJvdmlkZXISGQoIaWRfdG'
+    '9rZW4YAiABKAlSB2lkVG9rZW4SHwoLZGV2aWNlX25hbWUYAyABKAxSCmRldmljZU5hbWU=');
+
+@$core.Deprecated('Use codeSignInRequestDescriptor instead')
+const CodeSignInRequest$json = {
+  '1': 'CodeSignInRequest',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+    {'1': 'code_verifier', '3': 2, '4': 1, '5': 9, '10': 'codeVerifier'},
+    {'1': 'device_name', '3': 3, '4': 1, '5': 12, '10': 'deviceName'},
+  ],
+};
+
+/// Descriptor for `CodeSignInRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List codeSignInRequestDescriptor = $convert.base64Decode(
+    'ChFDb2RlU2lnbkluUmVxdWVzdBISCgRjb2RlGAEgASgJUgRjb2RlEiMKDWNvZGVfdmVyaWZpZX'
+    'IYAiABKAlSDGNvZGVWZXJpZmllchIfCgtkZXZpY2VfbmFtZRgDIAEoDFIKZGV2aWNlTmFtZQ==');
+
+@$core.Deprecated('Use accountInfoDescriptor instead')
+const AccountInfo$json = {
+  '1': 'AccountInfo',
+  '2': [
+    {
+      '1': 'methods',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.memuki.sync.v1.SignInMethod',
+      '10': 'methods'
+    },
+    {'1': 'storage_used', '3': 2, '4': 1, '5': 4, '10': 'storageUsed'},
+    {'1': 'storage_quota', '3': 3, '4': 1, '5': 4, '10': 'storageQuota'},
+    {
+      '1': 'verified_until',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'verifiedUntil'
+    },
+  ],
+};
+
+/// Descriptor for `AccountInfo`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountInfoDescriptor = $convert.base64Decode(
+    'CgtBY2NvdW50SW5mbxI2CgdtZXRob2RzGAEgAygLMhwubWVtdWtpLnN5bmMudjEuU2lnbkluTW'
+    'V0aG9kUgdtZXRob2RzEiEKDHN0b3JhZ2VfdXNlZBgCIAEoBFILc3RvcmFnZVVzZWQSIwoNc3Rv'
+    'cmFnZV9xdW90YRgDIAEoBFIMc3RvcmFnZVF1b3RhEkEKDnZlcmlmaWVkX3VudGlsGAQgASgLMh'
+    'ouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFINdmVyaWZpZWRVbnRpbA==');
+
+@$core.Deprecated('Use signInMethodDescriptor instead')
+const SignInMethod$json = {
+  '1': 'SignInMethod',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'passkey', '3': 3, '4': 1, '5': 8, '10': 'passkey'},
+    {
+      '1': 'created_at',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'last_used_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'lastUsedAt'
+    },
+  ],
+};
+
+/// Descriptor for `SignInMethod`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInMethodDescriptor = $convert.base64Decode(
+    'CgxTaWduSW5NZXRob2QSDgoCaWQYASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSGAoHcG'
+    'Fzc2tleRgDIAEoCFIHcGFzc2tleRI5CgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3Rv'
+    'YnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EjwKDGxhc3RfdXNlZF9hdBgFIAEoCzIaLmdvb2dsZS'
+    '5wcm90b2J1Zi5UaW1lc3RhbXBSCmxhc3RVc2VkQXQ=');
+
+@$core.Deprecated('Use providerProofDescriptor instead')
+const ProviderProof$json = {
+  '1': 'ProviderProof',
+  '2': [
+    {'1': 'provider', '3': 1, '4': 1, '5': 9, '10': 'provider'},
+    {'1': 'id_token', '3': 2, '4': 1, '5': 9, '10': 'idToken'},
+    {'1': 'code', '3': 3, '4': 1, '5': 9, '10': 'code'},
+    {'1': 'code_verifier', '3': 4, '4': 1, '5': 9, '10': 'codeVerifier'},
+  ],
+};
+
+/// Descriptor for `ProviderProof`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List providerProofDescriptor = $convert.base64Decode(
+    'Cg1Qcm92aWRlclByb29mEhoKCHByb3ZpZGVyGAEgASgJUghwcm92aWRlchIZCghpZF90b2tlbh'
+    'gCIAEoCVIHaWRUb2tlbhISCgRjb2RlGAMgASgJUgRjb2RlEiMKDWNvZGVfdmVyaWZpZXIYBCAB'
+    'KAlSDGNvZGVWZXJpZmllcg==');
+
+@$core.Deprecated('Use passkeyTicketRequestDescriptor instead')
+const PasskeyTicketRequest$json = {
+  '1': 'PasskeyTicketRequest',
+  '2': [
+    {'1': 'mode', '3': 1, '4': 1, '5': 9, '10': 'mode'},
+  ],
+};
+
+/// Descriptor for `PasskeyTicketRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List passkeyTicketRequestDescriptor = $convert
+    .base64Decode('ChRQYXNza2V5VGlja2V0UmVxdWVzdBISCgRtb2RlGAEgASgJUgRtb2Rl');
+
+@$core.Deprecated('Use passkeyTicketDescriptor instead')
+const PasskeyTicket$json = {
+  '1': 'PasskeyTicket',
+  '2': [
+    {'1': 'ticket', '3': 1, '4': 1, '5': 9, '10': 'ticket'},
+  ],
+};
+
+/// Descriptor for `PasskeyTicket`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List passkeyTicketDescriptor = $convert
+    .base64Decode('Cg1QYXNza2V5VGlja2V0EhYKBnRpY2tldBgBIAEoCVIGdGlja2V0');

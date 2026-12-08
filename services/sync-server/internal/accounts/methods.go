@@ -131,3 +131,12 @@ func (s *Store) DeleteAccount(ctx context.Context, account string) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, account)
 	return err
 }
+
+// Verified returns when a device of an account last signed in or confirmed
+// it's the owner. ErrNotFound means the device has been signed out.
+func (s *Store) Verified(ctx context.Context, account, device string) (time.Time, error) {
+	var at time.Time
+	err := s.db.QueryRow(ctx, `SELECT verified_at FROM devices WHERE id = $1 AND account_id = $2`,
+		device, account).Scan(&at)
+	return at, notFound(err)
+}

@@ -42,7 +42,8 @@ func (s *Store) TakeChallenge(ctx context.Context, id string) ([]byte, error) {
 }
 
 // CreatePasskeyAccount makes an account with the given ID, registers its first
-// passkey, and signs a device in.
+// passkey, and signs a device in, unless kind is empty (an app signs in later
+// with SignInAccount).
 func (s *Store) CreatePasskeyAccount(ctx context.Context, account string, p Passkey, kind string, name []byte) (Session, error) {
 	var session Session
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -52,6 +53,9 @@ func (s *Store) CreatePasskeyAccount(ctx context.Context, account string, p Pass
 		if _, err := tx.Exec(ctx, `INSERT INTO passkeys (credential_id, account_id, public_key, sign_count, backup_eligible, backup_state)
 			VALUES ($1, $2, $3, $4, $5, $6)`, p.ID, account, p.PublicKey, int64(p.SignCount), p.BackupEligible, p.BackupState); err != nil {
 			return err
+		}
+		if kind == "" {
+			return nil
 		}
 		var err error
 		session, err = addDevice(ctx, tx, account, kind, name)
@@ -114,4 +118,19 @@ func notFound(err error) error {
 		return ErrNotFound
 	}
 	return err
+}
+
+// SignInAccount signs a device in to an account whose owner has just proven
+// it, such as with a passkey. ErrNotFound means the account no longer exists.
+func (s *Store) SignInAccount(ctx context.Context, account, kind string, name []byte) (Session, error) {
+	var session Session
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var err error
+		session, err = addDevice(ctx, tx, account, kind, name)
+		return err
+	})
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" { // foreign_key_violation
+		return Session{}, ErrNotFound
+	}
+	return session, err
 }

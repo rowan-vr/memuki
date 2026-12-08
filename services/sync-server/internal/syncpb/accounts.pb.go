@@ -377,6 +377,648 @@ func (x *DeviceList) GetDevices() []*Device {
 	return nil
 }
 
+// GET /v1/auth/methods: how apps can sign in to this server.
+type AuthMethods struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Providers []*AuthProvider        `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
+	// Whether the server has passkeys. Apps without a system passkey API use
+	// them through /account/app/passkey in the browser.
+	Passkeys      bool `protobuf:"varint,2,opt,name=passkeys,proto3" json:"passkeys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthMethods) Reset() {
+	*x = AuthMethods{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthMethods) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthMethods) ProtoMessage() {}
+
+func (x *AuthMethods) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthMethods.ProtoReflect.Descriptor instead.
+func (*AuthMethods) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AuthMethods) GetProviders() []*AuthProvider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+func (x *AuthMethods) GetPasskeys() bool {
+	if x != nil {
+		return x.Passkeys
+	}
+	return false
+}
+
+type AuthProvider struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Used in requests, such as "google".
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Shown on the button.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The OpenID issuer; the app reads its endpoints from the issuer's
+	// /.well-known/openid-configuration.
+	Issuer string `protobuf:"bytes,3,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	// The app's own OAuth client. Desktop clients are public, so the secret,
+	// where a provider wants one (Google), is not confidential.
+	ClientId     string `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientSecret string `protobuf:"bytes,5,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	// Whether the app signs in with the provider itself and sends the ID token
+	// to POST /v1/auth/oidc. Otherwise (Apple off Apple devices) it opens
+	// /account/app/{id} in the browser and exchanges the code it gets back at
+	// POST /v1/auth/code.
+	Native        bool `protobuf:"varint,6,opt,name=native,proto3" json:"native,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthProvider) Reset() {
+	*x = AuthProvider{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthProvider) ProtoMessage() {}
+
+func (x *AuthProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthProvider.ProtoReflect.Descriptor instead.
+func (*AuthProvider) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AuthProvider) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetNative() bool {
+	if x != nil {
+		return x.Native
+	}
+	return false
+}
+
+// POST /v1/auth/oidc/nonce: a nonce for one app sign-in, valid for five
+// minutes. The provider puts it in the ID token, so a token can be used once.
+type OidcNonce struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Nonce         string                 `protobuf:"bytes,1,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OidcNonce) Reset() {
+	*x = OidcNonce{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OidcNonce) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OidcNonce) ProtoMessage() {}
+
+func (x *OidcNonce) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OidcNonce.ProtoReflect.Descriptor instead.
+func (*OidcNonce) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *OidcNonce) GetNonce() string {
+	if x != nil {
+		return x.Nonce
+	}
+	return ""
+}
+
+// POST /v1/auth/oidc: signs the app in with an ID token from a provider whose
+// nonce came from POST /v1/auth/oidc/nonce. Answers a Session; an identity the
+// server has not seen gets a new account.
+type OidcSignInRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Provider string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	IdToken  string                 `protobuf:"bytes,2,opt,name=id_token,json=idToken,proto3" json:"id_token,omitempty"`
+	// The device's name, encrypted by the client.
+	DeviceName    []byte `protobuf:"bytes,3,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OidcSignInRequest) Reset() {
+	*x = OidcSignInRequest{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OidcSignInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OidcSignInRequest) ProtoMessage() {}
+
+func (x *OidcSignInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OidcSignInRequest.ProtoReflect.Descriptor instead.
+func (*OidcSignInRequest) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *OidcSignInRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *OidcSignInRequest) GetIdToken() string {
+	if x != nil {
+		return x.IdToken
+	}
+	return ""
+}
+
+func (x *OidcSignInRequest) GetDeviceName() []byte {
+	if x != nil {
+		return x.DeviceName
+	}
+	return nil
+}
+
+// POST /v1/auth/code: swaps the code a browser sign-in sent to the app's
+// loopback address for a Session. The verifier is the PKCE verifier whose
+// S256 challenge the app passed to /account/app/{provider}.
+type CodeSignInRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	CodeVerifier  string                 `protobuf:"bytes,2,opt,name=code_verifier,json=codeVerifier,proto3" json:"code_verifier,omitempty"`
+	DeviceName    []byte                 `protobuf:"bytes,3,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodeSignInRequest) Reset() {
+	*x = CodeSignInRequest{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodeSignInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodeSignInRequest) ProtoMessage() {}
+
+func (x *CodeSignInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodeSignInRequest.ProtoReflect.Descriptor instead.
+func (*CodeSignInRequest) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CodeSignInRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CodeSignInRequest) GetCodeVerifier() string {
+	if x != nil {
+		return x.CodeVerifier
+	}
+	return ""
+}
+
+func (x *CodeSignInRequest) GetDeviceName() []byte {
+	if x != nil {
+		return x.DeviceName
+	}
+	return nil
+}
+
+// GET /v1/account: the account as the app's settings show it.
+type AccountInfo struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Methods []*SignInMethod        `protobuf:"bytes,1,rep,name=methods,proto3" json:"methods,omitempty"`
+	// Bytes synced, and the account's limit; 0 means no limit.
+	StorageUsed  uint64 `protobuf:"varint,2,opt,name=storage_used,json=storageUsed,proto3" json:"storage_used,omitempty"`
+	StorageQuota uint64 `protobuf:"varint,3,opt,name=storage_quota,json=storageQuota,proto3" json:"storage_quota,omitempty"`
+	// Until when this device may change sign-in methods or delete the account
+	// without confirming it's the owner again (POST /v1/account/confirm).
+	VerifiedUntil *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=verified_until,json=verifiedUntil,proto3" json:"verified_until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountInfo) Reset() {
+	*x = AccountInfo{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountInfo) ProtoMessage() {}
+
+func (x *AccountInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountInfo.ProtoReflect.Descriptor instead.
+func (*AccountInfo) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AccountInfo) GetMethods() []*SignInMethod {
+	if x != nil {
+		return x.Methods
+	}
+	return nil
+}
+
+func (x *AccountInfo) GetStorageUsed() uint64 {
+	if x != nil {
+		return x.StorageUsed
+	}
+	return 0
+}
+
+func (x *AccountInfo) GetStorageQuota() uint64 {
+	if x != nil {
+		return x.StorageQuota
+	}
+	return 0
+}
+
+func (x *AccountInfo) GetVerifiedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.VerifiedUntil
+	}
+	return nil
+}
+
+type SignInMethod struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the method in DELETE /v1/account/methods/{id}.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The provider's name, such as "Google", or "Passkey".
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Passkey   bool                   `protobuf:"varint,3,opt,name=passkey,proto3" json:"passkey,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Passkeys only.
+	LastUsedAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInMethod) Reset() {
+	*x = SignInMethod{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInMethod) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInMethod) ProtoMessage() {}
+
+func (x *SignInMethod) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInMethod.ProtoReflect.Descriptor instead.
+func (*SignInMethod) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SignInMethod) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SignInMethod) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SignInMethod) GetPasskey() bool {
+	if x != nil {
+		return x.Passkey
+	}
+	return false
+}
+
+func (x *SignInMethod) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *SignInMethod) GetLastUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUsedAt
+	}
+	return nil
+}
+
+// A fresh sign-in with a provider, proving who is at the device: an ID token
+// the app got itself (with a nonce from POST /v1/auth/oidc/nonce), or a code
+// and PKCE verifier from a browser sign-in at /account/app/{provider}.
+//
+// POST /v1/account/confirm confirms this device is the account's owner (403
+// when the sign-in is not one of the account's methods). POST
+// /v1/account/methods adds the sign-in as a method (403 until confirmed, 409
+// when another account uses it). Both answer AccountInfo.
+type ProviderProof struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	IdToken       string                 `protobuf:"bytes,2,opt,name=id_token,json=idToken,proto3" json:"id_token,omitempty"`
+	Code          string                 `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	CodeVerifier  string                 `protobuf:"bytes,4,opt,name=code_verifier,json=codeVerifier,proto3" json:"code_verifier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderProof) Reset() {
+	*x = ProviderProof{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderProof) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderProof) ProtoMessage() {}
+
+func (x *ProviderProof) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderProof.ProtoReflect.Descriptor instead.
+func (*ProviderProof) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ProviderProof) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ProviderProof) GetIdToken() string {
+	if x != nil {
+		return x.IdToken
+	}
+	return ""
+}
+
+func (x *ProviderProof) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ProviderProof) GetCodeVerifier() string {
+	if x != nil {
+		return x.CodeVerifier
+	}
+	return ""
+}
+
+// POST /v1/account/passkey-ticket: lets this device's account use a passkey
+// in the browser, at `/account/app/passkey?mode=<mode>&ticket=<ticket>`. The
+// ticket works once, for five minutes. Adding a passkey needs a recent
+// confirmation (403 otherwise).
+type PasskeyTicketRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "confirm" or "add".
+	Mode          string `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeyTicketRequest) Reset() {
+	*x = PasskeyTicketRequest{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeyTicketRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeyTicketRequest) ProtoMessage() {}
+
+func (x *PasskeyTicketRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeyTicketRequest.ProtoReflect.Descriptor instead.
+func (*PasskeyTicketRequest) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PasskeyTicketRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+type PasskeyTicket struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ticket        string                 `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeyTicket) Reset() {
+	*x = PasskeyTicket{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeyTicket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeyTicket) ProtoMessage() {}
+
+func (x *PasskeyTicket) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeyTicket.ProtoReflect.Descriptor instead.
+func (*PasskeyTicket) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PasskeyTicket) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
 var File_memuki_sync_v1_accounts_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
@@ -405,7 +1047,51 @@ const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
 	"\acurrent\x18\x06 \x01(\bR\acurrent\">\n" +
 	"\n" +
 	"DeviceList\x120\n" +
-	"\adevices\x18\x01 \x03(\v2\x16.memuki.sync.v1.DeviceR\adevices*S\n" +
+	"\adevices\x18\x01 \x03(\v2\x16.memuki.sync.v1.DeviceR\adevices\"e\n" +
+	"\vAuthMethods\x12:\n" +
+	"\tproviders\x18\x01 \x03(\v2\x1c.memuki.sync.v1.AuthProviderR\tproviders\x12\x1a\n" +
+	"\bpasskeys\x18\x02 \x01(\bR\bpasskeys\"\xa4\x01\n" +
+	"\fAuthProvider\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06issuer\x18\x03 \x01(\tR\x06issuer\x12\x1b\n" +
+	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12#\n" +
+	"\rclient_secret\x18\x05 \x01(\tR\fclientSecret\x12\x16\n" +
+	"\x06native\x18\x06 \x01(\bR\x06native\"!\n" +
+	"\tOidcNonce\x12\x14\n" +
+	"\x05nonce\x18\x01 \x01(\tR\x05nonce\"k\n" +
+	"\x11OidcSignInRequest\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x19\n" +
+	"\bid_token\x18\x02 \x01(\tR\aidToken\x12\x1f\n" +
+	"\vdevice_name\x18\x03 \x01(\fR\n" +
+	"deviceName\"m\n" +
+	"\x11CodeSignInRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12#\n" +
+	"\rcode_verifier\x18\x02 \x01(\tR\fcodeVerifier\x12\x1f\n" +
+	"\vdevice_name\x18\x03 \x01(\fR\n" +
+	"deviceName\"\xd0\x01\n" +
+	"\vAccountInfo\x126\n" +
+	"\amethods\x18\x01 \x03(\v2\x1c.memuki.sync.v1.SignInMethodR\amethods\x12!\n" +
+	"\fstorage_used\x18\x02 \x01(\x04R\vstorageUsed\x12#\n" +
+	"\rstorage_quota\x18\x03 \x01(\x04R\fstorageQuota\x12A\n" +
+	"\x0everified_until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rverifiedUntil\"\xc5\x01\n" +
+	"\fSignInMethod\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\apasskey\x18\x03 \x01(\bR\apasskey\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
+	"\flast_used_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastUsedAt\"\x7f\n" +
+	"\rProviderProof\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x19\n" +
+	"\bid_token\x18\x02 \x01(\tR\aidToken\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04code\x12#\n" +
+	"\rcode_verifier\x18\x04 \x01(\tR\fcodeVerifier\"*\n" +
+	"\x14PasskeyTicketRequest\x12\x12\n" +
+	"\x04mode\x18\x01 \x01(\tR\x04mode\"'\n" +
+	"\rPasskeyTicket\x12\x16\n" +
+	"\x06ticket\x18\x01 \x01(\tR\x06ticket*S\n" +
 	"\n" +
 	"DeviceKind\x12\x1b\n" +
 	"\x17DEVICE_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
@@ -425,7 +1111,7 @@ func file_memuki_sync_v1_accounts_proto_rawDescGZIP() []byte {
 }
 
 var file_memuki_sync_v1_accounts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_memuki_sync_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_memuki_sync_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_memuki_sync_v1_accounts_proto_goTypes = []any{
 	(DeviceKind)(0),               // 0: memuki.sync.v1.DeviceKind
 	(*Session)(nil),               // 1: memuki.sync.v1.Session
@@ -433,19 +1119,34 @@ var file_memuki_sync_v1_accounts_proto_goTypes = []any{
 	(*RefreshRequest)(nil),        // 3: memuki.sync.v1.RefreshRequest
 	(*Device)(nil),                // 4: memuki.sync.v1.Device
 	(*DeviceList)(nil),            // 5: memuki.sync.v1.DeviceList
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(*AuthMethods)(nil),           // 6: memuki.sync.v1.AuthMethods
+	(*AuthProvider)(nil),          // 7: memuki.sync.v1.AuthProvider
+	(*OidcNonce)(nil),             // 8: memuki.sync.v1.OidcNonce
+	(*OidcSignInRequest)(nil),     // 9: memuki.sync.v1.OidcSignInRequest
+	(*CodeSignInRequest)(nil),     // 10: memuki.sync.v1.CodeSignInRequest
+	(*AccountInfo)(nil),           // 11: memuki.sync.v1.AccountInfo
+	(*SignInMethod)(nil),          // 12: memuki.sync.v1.SignInMethod
+	(*ProviderProof)(nil),         // 13: memuki.sync.v1.ProviderProof
+	(*PasskeyTicketRequest)(nil),  // 14: memuki.sync.v1.PasskeyTicketRequest
+	(*PasskeyTicket)(nil),         // 15: memuki.sync.v1.PasskeyTicket
+	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
 }
 var file_memuki_sync_v1_accounts_proto_depIdxs = []int32{
-	6, // 0: memuki.sync.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
-	0, // 1: memuki.sync.v1.Device.kind:type_name -> memuki.sync.v1.DeviceKind
-	6, // 2: memuki.sync.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	6, // 3: memuki.sync.v1.Device.last_seen_at:type_name -> google.protobuf.Timestamp
-	4, // 4: memuki.sync.v1.DeviceList.devices:type_name -> memuki.sync.v1.Device
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	16, // 0: memuki.sync.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 1: memuki.sync.v1.Device.kind:type_name -> memuki.sync.v1.DeviceKind
+	16, // 2: memuki.sync.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	16, // 3: memuki.sync.v1.Device.last_seen_at:type_name -> google.protobuf.Timestamp
+	4,  // 4: memuki.sync.v1.DeviceList.devices:type_name -> memuki.sync.v1.Device
+	7,  // 5: memuki.sync.v1.AuthMethods.providers:type_name -> memuki.sync.v1.AuthProvider
+	12, // 6: memuki.sync.v1.AccountInfo.methods:type_name -> memuki.sync.v1.SignInMethod
+	16, // 7: memuki.sync.v1.AccountInfo.verified_until:type_name -> google.protobuf.Timestamp
+	16, // 8: memuki.sync.v1.SignInMethod.created_at:type_name -> google.protobuf.Timestamp
+	16, // 9: memuki.sync.v1.SignInMethod.last_used_at:type_name -> google.protobuf.Timestamp
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_memuki_sync_v1_accounts_proto_init() }
@@ -459,7 +1160,7 @@ func file_memuki_sync_v1_accounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_memuki_sync_v1_accounts_proto_rawDesc), len(file_memuki_sync_v1_accounts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

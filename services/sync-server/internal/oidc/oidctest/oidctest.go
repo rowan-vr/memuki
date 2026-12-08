@@ -92,6 +92,21 @@ func (p *Provider) Verifier() string {
 	return p.verifier
 }
 
+// IDToken signs an ID token with the provider's claims, changed by extra:
+// one an app got from the provider itself.
+func (p *Provider) IDToken(extra jwt.MapClaims) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	c := jwt.MapClaims{}
+	for k, v := range p.claims {
+		c[k] = v
+	}
+	for k, v := range extra {
+		c[k] = v
+	}
+	return p.sign(c)
+}
+
 func (p *Provider) sign(claims jwt.MapClaims) string {
 	now := time.Now()
 	c := jwt.MapClaims{"iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}

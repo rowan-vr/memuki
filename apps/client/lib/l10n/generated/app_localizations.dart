@@ -4029,6 +4029,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memuki {version}'**
   String settingsVersion(String version);
+
+  /// Settings: heading over syncing with a server.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get settingsSyncGroup;
+
+  /// Settings: row opening the sync page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync account'**
+  String get settingsSync;
+
+  /// Settings: subtitle of the sync row when this device is not signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in'**
+  String get settingsSyncSignedOut;
+
+  /// Settings: subtitle of the sync row when signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in to {server}'**
+  String settingsSyncSignedIn(String server);
+
+  /// Sync page: explanation above the sign-in options.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync your collections between your devices. They are encrypted on this device, so the server cannot read them.'**
+  String get syncIntro;
+
+  /// Sync page: label of the server address field.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get syncServer;
+
+  /// Sync page: button that loads the sign-in options of the server typed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get syncServerLoad;
+
+  /// Sync page: sign-in button for one provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with {provider}'**
+  String syncContinueWith(String provider);
+
+  /// Sync page: shown while the browser sign-in is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in in your browser.'**
+  String get syncWaitingForBrowser;
+
+  /// Sync page: the server lists no providers.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no sign-in methods the app can use.'**
+  String get syncNoMethods;
+
+  /// Sync page: loading the server's sign-in options failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check the address and your connection.'**
+  String get syncServerUnreachable;
+
+  /// Sync page: the sign-in failed or was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in didn\'t work. Please try again.'**
+  String get syncSignInFailed;
+
+  /// Sync page: title of the signed-in panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing with your {server} account'**
+  String syncSignedInTo(String server);
+
+  /// Sync page: title above the sign-in options.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to your {server} account'**
+  String syncSignInTitle(String server);
+
+  /// Sync page: quiet button that shows the server address field, for self-hosted servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server'**
+  String get syncChangeServer;
+
+  /// Sync page: how this device signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in with {method}'**
+  String syncSignedInWith(String method);
+
+  /// Sync page: how and when this device signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in with {method} on {date}'**
+  String syncSignedInWithOn(String method, String date);
+
+  /// Sync page: button opening the server's account page (sign-in methods, devices, deleting the account) in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Account page'**
+  String get syncManageAccount;
+
+  /// Sync page: button signing this device out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get syncSignOut;
+
+  /// Sync page: notice after signing out.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Your data stays on this device.'**
+  String get syncSignedOut;
+
+  /// Sync page: heading over storage used.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get syncStorage;
+
+  /// Sync page: storage used on a server without a limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} used'**
+  String syncStorageUsed(String used);
+
+  /// Sync page: storage used and the account's limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {quota} used'**
+  String syncStorageUsedOf(String used, String quota);
+
+  /// Sync page: a size in megabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String syncSizeMB(String size);
+
+  /// Sync page: a size in gigabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} GB'**
+  String syncSizeGB(String size);
+
+  /// Sync page: heading over the account's sign-in methods.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in methods'**
+  String get syncMethods;
+
+  /// Sync page: when a sign-in method was added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {date}'**
+  String syncMethodSince(String date);
+
+  /// Sync page: row and dialog title for linking another provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sign-in method'**
+  String get syncAddMethod;
+
+  /// Sync page: notice after linking a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'{method} added'**
+  String syncMethodAdded(String method);
+
+  /// Sync page: confirm button removing a sign-in method.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get syncRemove;
+
+  /// Sync page: dialog title before removing a sign-in method; also its button's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {method}?'**
+  String syncRemoveMethodTitle(String method);
+
+  /// Sync page: dialog message before removing a sign-in method.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t be able to sign in with it any more.'**
+  String get syncRemoveMethodBody;
+
+  /// Sync page: notice when linking an identity of another account.
+  ///
+  /// In en, this message translates to:
+  /// **'That sign-in is already used by another Memuki account.'**
+  String get syncMethodTaken;
+
+  /// Sync page: notice when removing the last method.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your only sign-in method. Add another one before removing it.'**
+  String get syncMethodLast;
+
+  /// Sync page: heading over the account's signed-in devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get syncDevices;
+
+  /// Sync page: the device in use, in the device list.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get syncThisDevice;
+
+  /// Sync page: another app device, in the device list.
+  ///
+  /// In en, this message translates to:
+  /// **'Memuki app'**
+  String get syncDeviceApp;
+
+  /// Sync page: a browser signed in to the account page, in the device list.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get syncDeviceWeb;
+
+  /// Sync page: when a device last synced or signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {date}'**
+  String syncDeviceLastSeen(String date);
+
+  /// Sync page: dialog title before signing another device out; also its button's label.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out this device?'**
+  String get syncRemoveDeviceTitle;
+
+  /// Sync page: dialog message before signing another device out.
+  ///
+  /// In en, this message translates to:
+  /// **'It stops syncing. Its data stays on it.'**
+  String get syncRemoveDeviceBody;
+
+  /// Sync page: dialog asking to sign in again before a sensitive change.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you'**
+  String get syncConfirmTitle;
+
+  /// Sync page: notice when confirming with another account.
+  ///
+  /// In en, this message translates to:
+  /// **'That sign-in isn\'t one of this account\'s sign-in methods.'**
+  String get syncNotYours;
+
+  /// Sync page: row and confirm button deleting the sync account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get syncDeleteAccount;
+
+  /// Sync page: subtitle of the delete account row.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes your account and everything synced from the server'**
+  String get syncDeleteAccountDetail;
+
+  /// Sync page: dialog title before deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get syncDeleteTitle;
+
+  /// Sync page: dialog message before deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, its sign-in methods, and everything synced are removed from the server right away. Your data stays on this device and your other devices.'**
+  String get syncDeleteBody;
+
+  /// Sync page: notice after deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted. Your data stays on this device.'**
+  String get syncDeleted;
+
+  /// Sync page: notice when an account action fails.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Please try again.'**
+  String get syncActionFailed;
+
+  /// Sync page: detail under a provider in the add method and confirm dialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with it in your browser'**
+  String get syncInBrowser;
+
+  /// Sync page: detail under a provider the account already has, in the add method dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Already added'**
+  String get syncAlreadyAdded;
+
+  /// Sync page: the passkey sign-in method.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get syncPasskey;
+
+  /// Sync page: sign-in button for an existing account's passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with a passkey'**
+  String get syncContinueWithPasskey;
+
+  /// Sync page: quiet button creating a new account that signs in with a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account with a passkey'**
+  String get syncCreateWithPasskey;
+
+  /// Sync page: confirm-it's-you option using one of the account's passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a passkey'**
+  String get syncUsePasskey;
+
+  /// Sync page: detail under Passkey in the add sign-in method dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new passkey in your browser'**
+  String get syncAddPasskeyDetail;
 }
 
 class _AppLocalizationsDelegate

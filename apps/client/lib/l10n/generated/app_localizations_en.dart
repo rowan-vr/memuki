@@ -2735,4 +2735,209 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsVersion(String version) {
     return 'Memuki $version';
   }
+
+  @override
+  String get settingsSyncGroup => 'Sync';
+
+  @override
+  String get settingsSync => 'Sync account';
+
+  @override
+  String get settingsSyncSignedOut => 'Not signed in';
+
+  @override
+  String settingsSyncSignedIn(String server) {
+    return 'Signed in to $server';
+  }
+
+  @override
+  String get syncIntro =>
+      'Sign in to sync your collections between your devices. They are encrypted on this device, so the server cannot read them.';
+
+  @override
+  String get syncServer => 'Server';
+
+  @override
+  String get syncServerLoad => 'Connect';
+
+  @override
+  String syncContinueWith(String provider) {
+    return 'Continue with $provider';
+  }
+
+  @override
+  String get syncWaitingForBrowser => 'Finish signing in in your browser.';
+
+  @override
+  String get syncNoMethods =>
+      'This server has no sign-in methods the app can use.';
+
+  @override
+  String get syncServerUnreachable =>
+      'Couldn\'t reach the server. Check the address and your connection.';
+
+  @override
+  String get syncSignInFailed => 'Signing in didn\'t work. Please try again.';
+
+  @override
+  String syncSignedInTo(String server) {
+    return 'Syncing with your $server account';
+  }
+
+  @override
+  String syncSignInTitle(String server) {
+    return 'Sign in to your $server account';
+  }
+
+  @override
+  String get syncChangeServer => 'Change server';
+
+  @override
+  String syncSignedInWith(String method) {
+    return 'Signed in with $method';
+  }
+
+  @override
+  String syncSignedInWithOn(String method, String date) {
+    return 'Signed in with $method on $date';
+  }
+
+  @override
+  String get syncManageAccount => 'Account page';
+
+  @override
+  String get syncSignOut => 'Sign out';
+
+  @override
+  String get syncSignedOut => 'Signed out. Your data stays on this device.';
+
+  @override
+  String get syncStorage => 'Storage';
+
+  @override
+  String syncStorageUsed(String used) {
+    return '$used used';
+  }
+
+  @override
+  String syncStorageUsedOf(String used, String quota) {
+    return '$used of $quota used';
+  }
+
+  @override
+  String syncSizeMB(String size) {
+    return '$size MB';
+  }
+
+  @override
+  String syncSizeGB(String size) {
+    return '$size GB';
+  }
+
+  @override
+  String get syncMethods => 'Sign-in methods';
+
+  @override
+  String syncMethodSince(String date) {
+    return 'Added $date';
+  }
+
+  @override
+  String get syncAddMethod => 'Add sign-in method';
+
+  @override
+  String syncMethodAdded(String method) {
+    return '$method added';
+  }
+
+  @override
+  String get syncRemove => 'Remove';
+
+  @override
+  String syncRemoveMethodTitle(String method) {
+    return 'Remove $method?';
+  }
+
+  @override
+  String get syncRemoveMethodBody =>
+      'You won\'t be able to sign in with it any more.';
+
+  @override
+  String get syncMethodTaken =>
+      'That sign-in is already used by another Memuki account.';
+
+  @override
+  String get syncMethodLast =>
+      'This is your only sign-in method. Add another one before removing it.';
+
+  @override
+  String get syncDevices => 'Devices';
+
+  @override
+  String get syncThisDevice => 'This device';
+
+  @override
+  String get syncDeviceApp => 'Memuki app';
+
+  @override
+  String get syncDeviceWeb => 'Browser';
+
+  @override
+  String syncDeviceLastSeen(String date) {
+    return 'Last seen $date';
+  }
+
+  @override
+  String get syncRemoveDeviceTitle => 'Sign out this device?';
+
+  @override
+  String get syncRemoveDeviceBody => 'It stops syncing. Its data stays on it.';
+
+  @override
+  String get syncConfirmTitle => 'Confirm it\'s you';
+
+  @override
+  String get syncNotYours =>
+      'That sign-in isn\'t one of this account\'s sign-in methods.';
+
+  @override
+  String get syncDeleteAccount => 'Delete account';
+
+  @override
+  String get syncDeleteAccountDetail =>
+      'Removes your account and everything synced from the server';
+
+  @override
+  String get syncDeleteTitle => 'Delete your account?';
+
+  @override
+  String get syncDeleteBody =>
+      'Your account, its sign-in methods, and everything synced are removed from the server right away. Your data stays on this device and your other devices.';
+
+  @override
+  String get syncDeleted => 'Account deleted. Your data stays on this device.';
+
+  @override
+  String get syncActionFailed => 'That didn\'t work. Please try again.';
+
+  @override
+  String get syncInBrowser => 'Sign in with it in your browser';
+
+  @override
+  String get syncAlreadyAdded => 'Already added';
+
+  @override
+  String get syncPasskey => 'Passkey';
+
+  @override
+  String get syncContinueWithPasskey => 'Continue with a passkey';
+
+  @override
+  String get syncCreateWithPasskey => 'Create an account with a passkey';
+
+  @override
+  String get syncUsePasskey => 'Use a passkey';
+
+  @override
+  String get syncAddPasskeyDetail => 'Create a new passkey in your browser';
 }

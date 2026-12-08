@@ -1,0 +1,197 @@
+import 'package:http/http.dart' as http;
+import 'package:protobuf/protobuf.dart';
+
+import 'proto/memuki/sync/v1/accounts.pb.dart';
+
+/// A request to the sync server that did not succeed. [status] is the HTTP
+/// status, or null when the server could not be reached.
+class SyncApiException implements Exception {
+  const SyncApiException(this.status, this.message);
+
+  final int? status;
+  final String message;
+
+  /// Whether the server no longer accepts the device's tokens.
+  bool get signedOut => status == 401;
+
+  /// Whether the device must confirm it's the account's owner first.
+  bool get needsConfirm => status == 403;
+
+  /// Whether the server refused because of the account's state: the sign-in
+  /// is used by another account, or it is the account's only method.
+  bool get conflict => status == 409;
+
+  @override
+  String toString() => 'SyncApiException($status): $message';
+}
+
+/// The sync server's HTTP API at [server].
+class SyncApi {
+  SyncApi(this.server, {http.Client? client})
+    : _client = client ?? http.Client();
+
+  final Uri server;
+  final http.Client _client;
+
+  Future<AuthMethods> methods() =>
+      _call('GET', '/v1/auth/methods', null, AuthMethods.fromBuffer);
+
+  Future<String> oidcNonce() async => (await _call(
+    'POST',
+    '/v1/auth/oidc/nonce',
+    null,
+    OidcNonce.fromBuffer,
+  )).nonce;
+
+  Future<Session> oidcSignIn(String provider, String idToken) => _call(
+    'POST',
+    '/v1/auth/oidc',
+    OidcSignInRequest(provider: provider, idToken: idToken),
+    Session.fromBuffer,
+  );
+
+  Future<Session> codeSignIn(String code, String verifier) => _call(
+    'POST',
+    '/v1/auth/code',
+    CodeSignInRequest(code: code, codeVerifier: verifier),
+    Session.fromBuffer,
+  );
+
+  Future<Session> refresh(String refreshToken) => _call(
+    'POST',
+    '/v1/auth/refresh',
+    RefreshRequest(refreshToken: refreshToken),
+    Session.fromBuffer,
+  );
+
+  Future<void> signOut(String accessToken) =>
+      _call('POST', '/v1/auth/signout', null, (_) {}, accessToken: accessToken);
+
+  Future<AccountInfo> account(String access) => _call(
+    'GET',
+    '/v1/account',
+    null,
+    AccountInfo.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Confirms this device is the account's owner with a fresh sign-in.
+  Future<AccountInfo> confirm(String access, ProviderProof proof) => _call(
+    'POST',
+    '/v1/account/confirm',
+    proof,
+    AccountInfo.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Adds the sign-in in [proof] to the account's methods.
+  Future<AccountInfo> link(String access, ProviderProof proof) => _call(
+    'POST',
+    '/v1/account/methods',
+    proof,
+    AccountInfo.fromBuffer,
+    accessToken: access,
+  );
+
+  Future<AccountInfo> unlink(String access, String method) => _call(
+    'DELETE',
+    '/v1/account/methods/${Uri.encodeComponent(method)}',
+    null,
+    AccountInfo.fromBuffer,
+    accessToken: access,
+  );
+
+  Future<void> deleteAccount(String access) =>
+      _call('DELETE', '/v1/account', null, (_) {}, accessToken: access);
+
+  Future<DeviceList> devices(String access) => _call(
+    'GET',
+    '/v1/devices',
+    null,
+    DeviceList.fromBuffer,
+    accessToken: access,
+  );
+
+  Future<void> removeDevice(String access, String device) => _call(
+    'DELETE',
+    '/v1/devices/${Uri.encodeComponent(device)}',
+    null,
+    (_) {},
+    accessToken: access,
+  );
+
+  /// A single-use ticket for using a passkey of this device's account in the
+  /// browser, in [mode] "confirm" or "add".
+  Future<String> passkeyTicket(String access, String mode) async =>
+      (await _call(
+        'POST',
+        '/v1/account/passkey-ticket',
+        PasskeyTicketRequest(mode: mode),
+        PasskeyTicket.fromBuffer,
+        accessToken: access,
+      )).ticket;
+
+  /// The server's passkey page for an app waiting at [redirect], in [mode]
+  /// "signin", "create", "confirm", or "add" (the last two with a [ticket]).
+  Uri passkeyPage(
+    String mode,
+    Uri redirect,
+    String state,
+    String challenge, {
+    String? ticket,
+  }) => server
+      .resolve('/account/app/passkey')
+      .replace(
+        queryParameters: {
+          'mode': mode,
+          'redirect_uri': '$redirect',
+          'state': state,
+          'code_challenge': challenge,
+          'ticket': ?ticket,
+        },
+      );
+
+  /// Where the browser starts a sign-in with [provider] for an app waiting
+  /// at [redirect].
+  Uri browserSignIn(
+    String provider,
+    Uri redirect,
+    String state,
+    String challenge,
+  ) => server
+      .resolve('/account/app/$provider')
+      .replace(
+        queryParameters: {
+          'redirect_uri': '$redirect',
+          'state': state,
+          'code_challenge': challenge,
+        },
+      );
+
+  Future<T> _call<T>(
+    String method,
+    String path,
+    GeneratedMessage? body,
+    T Function(List<int>) parse, {
+    String? accessToken,
+  }) async {
+    final request = http.Request(method, server.resolve(path));
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/x-protobuf';
+      request.bodyBytes = body.writeToBuffer();
+    }
+    if (accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $accessToken';
+    }
+    final http.Response response;
+    try {
+      response = await http.Response.fromStream(await _client.send(request));
+    } on Exception catch (e) {
+      throw SyncApiException(null, '$e');
+    }
+    if (response.statusCode >= 300) {
+      throw SyncApiException(response.statusCode, response.body.trim());
+    }
+    return parse(response.bodyBytes);
+  }
+}

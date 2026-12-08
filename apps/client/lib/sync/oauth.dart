@@ -1,0 +1,183 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+
+import 'proto/memuki/sync/v1/accounts.pb.dart';
+
+/// How long a browser sign-in may take before the app stops waiting.
+const signInTimeout = Duration(minutes: 5);
+
+/// A PKCE verifier and its S256 challenge.
+typedef Pkce = ({String verifier, String challenge});
+
+Pkce newPkce() {
+  final verifier = _random();
+  final digest = sha256.convert(ascii.encode(verifier)).bytes;
+  return (verifier: verifier, challenge: _base64Url(digest));
+}
+
+String _random() {
+  final random = Random.secure();
+  return _base64Url([for (var i = 0; i < 32; i++) random.nextInt(256)]);
+}
+
+String _base64Url(List<int> bytes) =>
+    base64Url.encode(bytes).replaceAll('=', '');
+
+/// Opens [url] for a redirect URI on this machine and returns the query of
+/// the request the browser makes to it, once its state matches. [open] shows
+/// the page in the system browser.
+Future<Map<String, String>> _loopback(
+  Uri Function(Uri redirect, String state) url,
+  Future<void> Function(Uri) open,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  try {
+    final redirect = Uri.parse('http://127.0.0.1:${server.port}/callback');
+    final state = _random();
+    await open(url(redirect, state));
+    await for (final request in server.timeout(signInTimeout)) {
+      final query = request.uri.queryParameters;
+      if (request.uri.path != '/callback' || query['state'] != state) {
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+        continue;
+      }
+      request.response.headers.contentType = ContentType.html;
+      request.response.write(_returnPage(signedIn: query['code'] != null));
+      await request.response.close();
+      await _raiseWindow();
+      return query;
+    }
+    throw StateError('loopback server closed');
+  } finally {
+    await server.close(force: true);
+  }
+}
+
+/// Signs in with [provider] in the browser using the app's own client, and
+/// returns the ID token. [nonce] comes from the sync server, which checks it.
+Future<String> providerIdToken(
+  AuthProvider provider,
+  String nonce,
+  Future<void> Function(Uri) open, {
+  required http.Client client,
+}) async {
+  final config = jsonDecode(
+    (await client.get(
+      Uri.parse(
+        '${provider.issuer.replaceFirst(RegExp(r'/$'), '')}'
+        '/.well-known/openid-configuration',
+      ),
+    )).body,
+  ) as Map<String, dynamic>;
+  final pkce = newPkce();
+  late Uri redirect;
+  final query = await _loopback((uri, state) {
+    redirect = uri;
+    return Uri.parse(config['authorization_endpoint'] as String).replace(
+      queryParameters: {
+        'client_id': provider.clientId,
+        'response_type': 'code',
+        'scope': 'openid',
+        'redirect_uri': '$uri',
+        'state': state,
+        'nonce': nonce,
+        'code_challenge': pkce.challenge,
+        'code_challenge_method': 'S256',
+      },
+    );
+  }, open);
+  final code = query['code'];
+  if (code == null) throw SignInCancelled(query['error']);
+  final response = await client.post(
+    Uri.parse(config['token_endpoint'] as String),
+    body: {
+      'grant_type': 'authorization_code',
+      'code': code,
+      'redirect_uri': '$redirect',
+      'client_id': provider.clientId,
+      if (provider.clientSecret.isNotEmpty)
+        'client_secret': provider.clientSecret,
+      'code_verifier': pkce.verifier,
+    },
+  );
+  final token = (jsonDecode(response.body) as Map<String, dynamic>)['id_token'];
+  if (response.statusCode != 200 || token is! String) {
+    throw SignInCancelled('token endpoint: ${response.body}');
+  }
+  return token;
+}
+
+/// Signs in on the sync server's own page in the browser, for providers the
+/// app cannot use itself, and returns the code and PKCE verifier to exchange
+/// for a session.
+Future<({String code, String verifier})> browserCode(
+  Uri Function(Uri redirect, String state, String challenge) page,
+  Future<void> Function(Uri) open,
+) async {
+  final pkce = newPkce();
+  final query = await _loopback(
+    (redirect, state) => page(redirect, state, pkce.challenge),
+    open,
+  );
+  final code = query['code'];
+  if (code == null) throw SignInCancelled(query['error']);
+  return (code: code, verifier: pkce.verifier);
+}
+
+/// The provider sent the browser back without signing in.
+class SignInCancelled implements Exception {
+  const SignInCancelled(this.reason);
+
+  final String? reason;
+
+  @override
+  String toString() => 'SignInCancelled($reason)';
+}
+
+/// Brings the app's window to the front, where the runner supports it.
+Future<void> _raiseWindow() async {
+  try {
+    await const MethodChannel('memuki/window').invokeMethod<void>('raise');
+  } on MissingPluginException {
+    // Not on this platform; the user switches back themselves.
+  }
+}
+
+/// The page the browser shows once it has handed the result to the app,
+/// in the account page's colours. "Open Memuki" follows the memuki:// link,
+/// which brings the running app to the front.
+// shortcut: English only; localize when the app passes its locale here.
+String _returnPage({required bool signedIn}) {
+  final (title, text) = signedIn
+      ? ('Signed in', 'You can close this tab and return to Memuki.')
+      : ('Sign-in cancelled', 'Return to Memuki to try again.');
+  return '''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title · Memuki</title>
+<style>
+:root { --bg: #f3eee6; --surface: #fbf9f5; --border: #e2dacd; --text: #2a2724;
+  --muted: #635d55; --accent: #b84a38; --on-accent: #fff; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1a1b1e; --surface: #232428;
+  --border: #35373d; --text: #ece9e4; --muted: #a9a6a0; --accent: #ef8c79; --on-accent: #1c1a17; } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  box-sizing: border-box; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif; }
+main { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 2rem; max-width: 24rem; text-align: center; }
+.brand { font-size: .75rem; font-weight: 600; color: var(--accent); letter-spacing: .08em;
+  text-transform: uppercase; }
+h1 { font-size: 1.4rem; margin: .5rem 0; }
+p { color: var(--muted); margin: 0 0 1.5rem; }
+a { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: 600;
+  text-decoration: none; border-radius: 8px; padding: .6rem 1.2rem; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<main><div class="brand">Memuki</div><h1>$title</h1><p>$text</p>
+<a href="memuki://signed-in">Open Memuki</a></main></html>''';
+}

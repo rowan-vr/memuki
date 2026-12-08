@@ -51,6 +51,9 @@ func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /v1/info", s.info)
 	s.routeAPI(mux)
+	s.routeApp(mux)
+	s.routeAccountAPI(mux)
+	s.routeAppPasskey(mux)
 	s.routeBatches(mux)
 	s.routeWeb(mux)
 	return mux

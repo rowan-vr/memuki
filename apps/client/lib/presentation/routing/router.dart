@@ -20,6 +20,7 @@ import '../presets/presets_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/shortcuts_screen.dart';
+import '../settings/sync_screen.dart';
 import '../shell/app_shell.dart';
 import '../stats/stats_screen.dart';
 import '../study/review_screen.dart';
@@ -87,6 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           routes: [
             TypedGoRoute<AppearanceRoute>(path: 'appearance'),
             TypedGoRoute<ShortcutsRoute>(path: 'shortcuts'),
+            TypedGoRoute<SyncRoute>(path: 'sync'),
             TypedGoRoute<NoteTypesRoute>(
               path: 'note-types',
               routes: [TypedGoRoute<NoteTypeRoute>(path: ':id')],
@@ -295,6 +297,14 @@ class ShortcutsRoute extends GoRouteData with $ShortcutsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const ShortcutsScreen();
+}
+
+/// Signing in to a sync server.
+class SyncRoute extends GoRouteData with $SyncRoute {
+  const SyncRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SyncScreen();
 }
 
 /// The note types of the active collection.

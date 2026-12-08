@@ -172,11 +172,19 @@ Future<Choice<T>?> choose<T>(
         child: RowGroup(
           children: [
             for (final choice in choices)
-              ListRow(
-                title: choice.label,
-                leading: choice.icon == null ? null : Icon(choice.icon),
-                trailing: const SizedBox.shrink(),
-                onTap: () => Navigator.of(context).pop(choice),
+              Opacity(
+                opacity: choice.enabled ? 1 : 0.5,
+                child: ListRow(
+                  title: choice.label,
+                  subtitle: choice.detail,
+                  leading: choice.icon == null
+                      ? null
+                      : Icon(choice.icon, color: context.colors.textMuted),
+                  trailing: const SizedBox.shrink(),
+                  onTap: choice.enabled
+                      ? () => Navigator.of(context).pop(choice)
+                      : null,
+                ),
               ),
           ],
         ),

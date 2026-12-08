@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,10 +42,18 @@ type Provider struct {
 	// issues tokens under several issuers (Microsoft's tenants).
 	checkIssuer  func(iss string, claims map[string]any) bool
 	clientSecret func() (string, error) // Apple signs a fresh secret
+
+	// The desktop app's own client, if it has one.
+	DesktopClientID, DesktopClientSecret string
+	// appAudiences are the clients whose ID tokens apps may sign in with: the
+	// desktop client, and the mobile ones (Google's iOS client, the web client
+	// Google's Android sign-in issues tokens for, Apple's bundle ID).
+	appAudiences []string
+	appVerifier  *gooidc.IDTokenVerifier // checks everything but the audience
 }
 
 type fileConfig struct {
-	Google    *clientConfig   `json:"google"`
+	Google    *googleConfig   `json:"google"`
 	Microsoft *clientConfig   `json:"microsoft"`
 	Apple     *appleConfig    `json:"apple"`
 	OIDC      []genericConfig `json:"oidc"`
@@ -53,20 +62,29 @@ type fileConfig struct {
 type clientConfig struct {
 	ClientID     string `json:"client_id"`
 	ClientSecret string `json:"client_secret"`
+	// The desktop app's public client.
+	DesktopClientID     string `json:"desktop_client_id"`
+	DesktopClientSecret string `json:"desktop_client_secret"`
+}
+
+type googleConfig struct {
+	clientConfig
+	IOSClientID string `json:"ios_client_id"`
 }
 
 type appleConfig struct {
 	ClientID string `json:"client_id"`
+	// BundleID is the app's, for Sign in with Apple in the iOS and macOS app.
+	BundleID string `json:"bundle_id"`
 	TeamID   string `json:"team_id"`
 	KeyID    string `json:"key_id"`
 	KeyFile  string `json:"key_file"`
 }
 
 type genericConfig struct {
-	Name         string `json:"name"`
-	Issuer       string `json:"issuer"`
-	ClientID     string `json:"client_id"`
-	ClientSecret string `json:"client_secret"`
+	Name   string `json:"name"`
+	Issuer string `json:"issuer"`
+	clientConfig
 }
 
 // Load reads the providers file and discovers each provider's endpoints.
@@ -108,7 +126,7 @@ func Load(ctx context.Context, path, publicURL string) ([]*Provider, error) {
 		return nil
 	}
 	if c := cfg.Google; c != nil {
-		if err := add(discover(ctx, "google", "Google", "https://accounts.google.com", c.ClientID, c.ClientSecret, redirect, false)); err != nil {
+		if err := add(google(ctx, c, redirect)); err != nil {
 			return nil, err
 		}
 	}
@@ -126,7 +144,7 @@ func Load(ctx context.Context, path, publicURL string) ([]*Provider, error) {
 		if c.Name == "" || c.Issuer == "" {
 			return nil, errors.New("every oidc provider needs a name and an issuer")
 		}
-		if err := add(discover(ctx, slug(c.Name), c.Name, c.Issuer, c.ClientID, c.ClientSecret, redirect, false)); err != nil {
+		if err := add(discover(ctx, slug(c.Name), c.Name, c.Issuer, &c.clientConfig, redirect, false)); err != nil {
 			return nil, err
 		}
 	}
@@ -141,22 +159,45 @@ func slug(name string) string {
 
 // discover reads the provider's OpenID configuration. skipIssuerCheck is for
 // providers whose tokens carry a varying issuer that is checked separately.
-func discover(ctx context.Context, id, name, issuer, clientID, secret, redirect string, skipIssuerCheck bool) (*Provider, error) {
-	if clientID == "" {
+func discover(ctx context.Context, id, name, issuer string, c *clientConfig, redirect string, skipIssuerCheck bool) (*Provider, error) {
+	if c.ClientID == "" {
 		return nil, fmt.Errorf("%s: client_id is not set", name)
 	}
 	op, err := gooidc.NewProvider(ctx, issuer)
 	if err != nil {
 		return nil, fmt.Errorf("%s: discover %s: %w", name, issuer, err)
 	}
-	return &Provider{
+	p := &Provider{
 		ID: id, Name: name, issuer: issuer,
 		oauth: oauth2.Config{
-			ClientID: clientID, ClientSecret: secret, RedirectURL: redirect,
+			ClientID: c.ClientID, ClientSecret: c.ClientSecret, RedirectURL: redirect,
 			Endpoint: op.Endpoint(), Scopes: []string{gooidc.ScopeOpenID},
 		},
-		verifier: op.Verifier(&gooidc.Config{ClientID: clientID, SkipIssuerCheck: skipIssuerCheck}),
-	}, nil
+		verifier:        op.Verifier(&gooidc.Config{ClientID: c.ClientID, SkipIssuerCheck: skipIssuerCheck}),
+		DesktopClientID: c.DesktopClientID, DesktopClientSecret: c.DesktopClientSecret,
+		appVerifier: op.Verifier(&gooidc.Config{SkipClientIDCheck: true, SkipIssuerCheck: skipIssuerCheck}),
+	}
+	p.addAppAudience(c.DesktopClientID)
+	return p, nil
+}
+
+func (p *Provider) addAppAudience(id string) {
+	if id != "" {
+		p.appAudiences = append(p.appAudiences, id)
+	}
+}
+
+func google(ctx context.Context, c *googleConfig, redirect string) (*Provider, error) {
+	p, err := discover(ctx, "google", "Google", "https://accounts.google.com", &c.clientConfig, redirect, false)
+	if err != nil {
+		return nil, err
+	}
+	p.addAppAudience(c.IOSClientID)
+	// Android's sign-in issues tokens for the web client. A token from the web
+	// sign-in can't be replayed this way: app sign-ins need a nonce from
+	// OidcNonce.
+	p.addAppAudience(c.ClientID)
+	return p, nil
 }
 
 // Microsoft's multi-tenant endpoint issues tokens under each user's tenant,
@@ -166,7 +207,7 @@ var microsoftIssuer = regexp.MustCompile(`^https://login\.microsoftonline\.com/(
 
 func microsoft(ctx context.Context, c *clientConfig, redirect string) (*Provider, error) {
 	ctx = gooidc.InsecureIssuerURLContext(ctx, "https://login.microsoftonline.com/{tenantid}/v2.0")
-	p, err := discover(ctx, "microsoft", "Microsoft", "https://login.microsoftonline.com/common/v2.0", c.ClientID, c.ClientSecret, redirect, true)
+	p, err := discover(ctx, "microsoft", "Microsoft", "https://login.microsoftonline.com/common/v2.0", c, redirect, true)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +232,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	if c.TeamID == "" || c.KeyID == "" {
 		return nil, errors.New("Apple: team_id and key_id are required")
 	}
-	p, err := discover(ctx, "apple", "Apple", "https://appleid.apple.com", c.ClientID, "", redirect, false)
+	p, err := discover(ctx, "apple", "Apple", "https://appleid.apple.com", &clientConfig{ClientID: c.ClientID}, redirect, false)
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +241,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	p.oauth.Scopes = nil
 	p.oauth.Endpoint.AuthStyle = oauth2.AuthStyleInParams
 	p.clientSecret = func() (string, error) { return appleSecret(c, key, time.Now()) }
+	p.addAppAudience(c.BundleID)
 	return p, nil
 }
 
@@ -214,6 +256,9 @@ func appleSecret(c *appleConfig, key *ecdsa.PrivateKey, now time.Time) (string, 
 	return t.SignedString(key)
 }
 
+// Issuer is the provider's OpenID issuer URL.
+func (p *Provider) Issuer() string { return p.issuer }
+
 // Issues reports whether an identity's issuer is this provider.
 func (p *Provider) Issues(iss string) bool {
 	if p.checkIssuer != nil {
@@ -226,6 +271,14 @@ func (p *Provider) Issues(iss string) bool {
 // browser back. Intent is what the sign-in is for, such as linking.
 type Start struct {
 	Provider, Intent, State, Nonce, Verifier string
+	// App is set when the sign-in is for an app waiting on a loopback address.
+	App *AppStart `json:",omitempty"`
+}
+
+// AppStart is where to send an app's sign-in code, the app's state, and its
+// PKCE challenge for the code exchange.
+type AppStart struct {
+	Redirect, State, Challenge string
 }
 
 // Begin returns the provider's sign-in URL and the values to keep for the
@@ -254,26 +307,51 @@ func (p *Provider) Finish(ctx context.Context, code string, start Start) (Identi
 	if !ok {
 		return Identity{}, errors.New("no ID token in the token response")
 	}
-	idToken, err := p.verifier.Verify(ctx, raw)
+	identity, nonce, err := p.verify(ctx, p.verifier, raw, nil)
 	if err != nil {
 		return Identity{}, err
 	}
-	if idToken.Nonce != start.Nonce {
+	if nonce != start.Nonce {
 		return Identity{}, errors.New("ID token nonce does not match")
+	}
+	return identity, nil
+}
+
+// Native reports whether the desktop app signs in with this provider itself.
+func (p *Provider) Native() bool { return p.DesktopClientID != "" }
+
+// VerifyApp checks an ID token an app got with one of its own clients and
+// returns who signed in and the token's nonce.
+func (p *Provider) VerifyApp(ctx context.Context, raw string) (Identity, string, error) {
+	if len(p.appAudiences) == 0 {
+		return Identity{}, "", errors.New("no app client")
+	}
+	return p.verify(ctx, p.appVerifier, raw, p.appAudiences)
+}
+
+// verify checks raw with v and, given audiences (when v skips that check),
+// that the token is for one of them.
+func (p *Provider) verify(ctx context.Context, v *gooidc.IDTokenVerifier, raw string, audiences []string) (Identity, string, error) {
+	idToken, err := v.Verify(ctx, raw)
+	if err != nil {
+		return Identity{}, "", err
+	}
+	if audiences != nil && !slices.ContainsFunc(idToken.Audience, func(aud string) bool { return slices.Contains(audiences, aud) }) {
+		return Identity{}, "", fmt.Errorf("ID token is for %v, not an app client", idToken.Audience)
 	}
 	if p.checkIssuer != nil {
 		var claims map[string]any
 		if err := idToken.Claims(&claims); err != nil {
-			return Identity{}, err
+			return Identity{}, "", err
 		}
 		if !p.checkIssuer(idToken.Issuer, claims) {
-			return Identity{}, fmt.Errorf("unexpected issuer %q", idToken.Issuer)
+			return Identity{}, "", fmt.Errorf("unexpected issuer %q", idToken.Issuer)
 		}
 	}
 	if idToken.Subject == "" {
-		return Identity{}, errors.New("ID token has no subject")
+		return Identity{}, "", errors.New("ID token has no subject")
 	}
-	return Identity{Issuer: idToken.Issuer, Subject: idToken.Subject}, nil
+	return Identity{Issuer: idToken.Issuer, Subject: idToken.Subject}, idToken.Nonce, nil
 }
 
 func random() string { return rand.Text() }

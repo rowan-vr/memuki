@@ -54,3 +54,109 @@ message Device {
 message DeviceList {
   repeated Device devices = 1;
 }
+
+// GET /v1/auth/methods: how apps can sign in to this server.
+message AuthMethods {
+  repeated AuthProvider providers = 1;
+  // Whether the server has passkeys. Apps without a system passkey API use
+  // them through /account/app/passkey in the browser.
+  bool passkeys = 2;
+}
+
+message AuthProvider {
+  // Used in requests, such as "google".
+  string id = 1;
+  // Shown on the button.
+  string name = 2;
+  // The OpenID issuer; the app reads its endpoints from the issuer's
+  // /.well-known/openid-configuration.
+  string issuer = 3;
+  // The app's own OAuth client. Desktop clients are public, so the secret,
+  // where a provider wants one (Google), is not confidential.
+  string client_id = 4;
+  string client_secret = 5;
+  // Whether the app signs in with the provider itself and sends the ID token
+  // to POST /v1/auth/oidc. Otherwise (Apple off Apple devices) it opens
+  // /account/app/{id} in the browser and exchanges the code it gets back at
+  // POST /v1/auth/code.
+  bool native = 6;
+}
+
+// POST /v1/auth/oidc/nonce: a nonce for one app sign-in, valid for five
+// minutes. The provider puts it in the ID token, so a token can be used once.
+message OidcNonce {
+  string nonce = 1;
+}
+
+// POST /v1/auth/oidc: signs the app in with an ID token from a provider whose
+// nonce came from POST /v1/auth/oidc/nonce. Answers a Session; an identity the
+// server has not seen gets a new account.
+message OidcSignInRequest {
+  string provider = 1;
+  string id_token = 2;
+  // The device's name, encrypted by the client.
+  bytes device_name = 3;
+}
+
+// POST /v1/auth/code: swaps the code a browser sign-in sent to the app's
+// loopback address for a Session. The verifier is the PKCE verifier whose
+// S256 challenge the app passed to /account/app/{provider}.
+message CodeSignInRequest {
+  string code = 1;
+  string code_verifier = 2;
+  bytes device_name = 3;
+}
+
+// GET /v1/account: the account as the app's settings show it.
+message AccountInfo {
+  repeated SignInMethod methods = 1;
+  // Bytes synced, and the account's limit; 0 means no limit.
+  uint64 storage_used = 2;
+  uint64 storage_quota = 3;
+  // Until when this device may change sign-in methods or delete the account
+  // without confirming it's the owner again (POST /v1/account/confirm).
+  google.protobuf.Timestamp verified_until = 4;
+}
+
+message SignInMethod {
+  // Names the method in DELETE /v1/account/methods/{id}.
+  string id = 1;
+  // The provider's name, such as "Google", or "Passkey".
+  string name = 2;
+  bool passkey = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Passkeys only.
+  google.protobuf.Timestamp last_used_at = 5;
+}
+
+// A fresh sign-in with a provider, proving who is at the device: an ID token
+// the app got itself (with a nonce from POST /v1/auth/oidc/nonce), or a code
+// and PKCE verifier from a browser sign-in at /account/app/{provider}.
+//
+// POST /v1/account/confirm confirms this device is the account's owner (403
+// when the sign-in is not one of the account's methods). POST
+// /v1/account/methods adds the sign-in as a method (403 until confirmed, 409
+// when another account uses it). Both answer AccountInfo.
+message ProviderProof {
+  string provider = 1;
+  string id_token = 2;
+  string code = 3;
+  string code_verifier = 4;
+}
+
+// DELETE /v1/account/methods/{id} removes a sign-in method (403 until
+// confirmed, 409 for the last one) and answers AccountInfo. DELETE /v1/account
+// deletes the account with everything synced (403 until confirmed).
+
+// POST /v1/account/passkey-ticket: lets this device's account use a passkey
+// in the browser, at `/account/app/passkey?mode=<mode>&ticket=<ticket>`. The
+// ticket works once, for five minutes. Adding a passkey needs a recent
+// confirmation (403 otherwise).
+message PasskeyTicketRequest {
+  // "confirm" or "add".
+  string mode = 1;
+}
+
+message PasskeyTicket {
+  string ticket = 1;
+}

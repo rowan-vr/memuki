@@ -180,3 +180,34 @@ func TestIssues(t *testing.T) {
 		t.Error("Microsoft matches the wrong issuers")
 	}
 }
+
+func TestVerifyApp(t *testing.T) {
+	fake := oidctest.New(t, "web", "user-1")
+	path := writeConfig(t, `{"oidc": [{"name": "IdP", "issuer": "`+fake.URL+`", "client_id": "web", "desktop_client_id": "desktop"}]}`)
+	providers, err := Load(context.Background(), path, "https://x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := providers[0]
+	if !p.Native() || p.DesktopClientID != "desktop" || p.Issuer() != fake.URL {
+		t.Errorf("Native() = %v, desktop client %q, issuer %q", p.Native(), p.DesktopClientID, p.Issuer())
+	}
+	identity, nonce, err := p.VerifyApp(context.Background(), fake.IDToken(jwt.MapClaims{"aud": "desktop", "nonce": "n"}))
+	if err != nil || nonce != "n" || identity != (Identity{Issuer: fake.URL, Subject: "user-1"}) {
+		t.Errorf("desktop token: %+v, %q, %v", identity, nonce, err)
+	}
+	// Only Google's Android sign-in issues app tokens for the web client.
+	for name, aud := range map[string]any{"web client": "web", "other client": "other", "no audience": []string{}} {
+		if _, _, err := p.VerifyApp(context.Background(), fake.IDToken(jwt.MapClaims{"aud": aud})); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+
+	web := load(t, fake)
+	if web.Native() {
+		t.Error("Native() without a desktop client")
+	}
+	if _, _, err := web.VerifyApp(context.Background(), fake.IDToken(nil)); err == nil || !strings.Contains(err.Error(), "no app client") {
+		t.Errorf("no app clients: err = %v", err)
+	}
+}

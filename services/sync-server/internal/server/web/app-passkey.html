@@ -1,0 +1,17 @@
+{{template "top" .}}
+{{if eq .Next "create"}}<h1>Create an account with a passkey</h1>
+<p class="muted">Your device saves a new passkey for your Memuki account, then sends you back to the app.</p>
+{{else if eq .Next "add"}}<h1>Add a passkey</h1>
+<p class="muted">Your device saves a new passkey you can sign in with from now on, then sends you back to the app.</p>
+{{else if eq .Next "confirm"}}<h1>Confirm it's you</h1>
+<p class="muted">Use one of your account's passkeys to continue in the app.</p>
+{{else}}<h1>Sign in with a passkey</h1>
+<p class="muted">Use your passkey to sign in to Memuki in the app.</p>{{end}}
+<p class="error" role="alert" id="passkey-error" hidden></p>
+<div class="card stack">
+  <button class="primary" type="button" data-passkey-base="/account/app/passkey"
+    data-passkey="{{if or (eq .Next "create") (eq .Next "add")}}register{{else}}login{{end}}" hidden>
+    {{if or (eq .Next "create") (eq .Next "add")}}Create passkey{{else}}Use passkey{{end}}</button>
+</div>
+<script src="/account/passkey.js"></script>
+{{template "bottom" .}}

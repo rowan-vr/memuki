@@ -68,4 +68,7 @@ abstract final class MemukiIcons {
   static const moveToDeck = LucideIcons.folderInput;
   static const addTag = LucideIcons.tagPlus;
   static const removeTag = LucideIcons.tagX;
+  static const sync = LucideIcons.refreshCw;
+  static const signOut = LucideIcons.logOut;
+  static const signIn = LucideIcons.logIn;
 }
