@@ -2506,5 +2506,10 @@
   "deleteAllBackUpFirst": "Back up first",
   "@deleteAllBackUpFirst": {"description": "Delete all data: main button; makes a backup, then deletes once it is saved."},
   "deleteAllWarning": "This action cannot be undone.",
-  "@deleteAllWarning": {"description": "Delete all data: the warning set apart under the message."}
+  "@deleteAllWarning": {"description": "Delete all data: the warning set apart under the message."},
+  "settingsVersion": "Memuki {version}",
+  "@settingsVersion": {
+    "description": "Settings: the app's release version at the bottom of the page, such as 0.1.0-alpha.2, or dev for builds outside a release.",
+    "placeholders": {"version": {"type": "String"}}
+  }
 }

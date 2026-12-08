@@ -4023,6 +4023,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This action cannot be undone.'**
   String get deleteAllWarning;
+
+  /// Settings: the app's release version at the bottom of the page, such as 0.1.0-alpha.2, or dev for builds outside a release.
+  ///
+  /// In en, this message translates to:
+  /// **'Memuki {version}'**
+  String settingsVersion(String version);
 }
 
 class _AppLocalizationsDelegate

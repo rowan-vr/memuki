@@ -2730,4 +2730,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAllWarning => 'This action cannot be undone.';
+
+  @override
+  String settingsVersion(String version) {
+    return 'Memuki $version';
+  }
 }

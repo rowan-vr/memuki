@@ -77,7 +77,7 @@ func run() error {
 	srv := &http.Server{Addr: addr, Handler: server.New(pool, keys, opts), ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- srv.ListenAndServe() }()
-	slog.Info("listening", "addr", addr)
+	slog.Info("listening", "addr", addr, "version", server.Version)
 
 	select {
 	case err := <-served:
