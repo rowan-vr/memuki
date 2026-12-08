@@ -20,7 +20,7 @@ packages:
   - SPDXID: "SPDXRef-Package-memuki-assets"
     name: "memuki-assets"
     versionInfo: "0.1.0"
-    description: "Assets bundled into the Memuki client."
+    description: "Assets bundled into the Memuki client, and the fonts and logos the sync server's web pages serve (Latin-only subsets of the fonts)."
     downloadLocation: "NOASSERTION"
     filesAnalyzed: false
     licenseConcluded: "AGPL-3.0-or-later"
@@ -62,6 +62,39 @@ packages:
     licenseConcluded: "Apache-2.0"
     copyrightText: "Copyright Google LLC"
 
+  # apps/client/assets/brands: sign-in provider logos, shown on that provider's
+  # sign-in button as its branding guidelines allow. Trademarks, not licensed code.
+  - SPDXID: "SPDXRef-Package-google-logo"
+    name: "google-logo"
+    versionInfo: "g-2023"
+    originator: "Organization: Google LLC"
+    downloadLocation: "https://developers.google.com/identity/branding-guidelines"
+    filesAnalyzed: false
+    licenseDeclared: "LicenseRef-Trademark"
+    licenseConcluded: "LicenseRef-Trademark"
+    copyrightText: "Google LLC"
+
+  - SPDXID: "SPDXRef-Package-microsoft-logo"
+    name: "microsoft-logo"
+    versionInfo: "2012"
+    originator: "Organization: Microsoft Corporation"
+    downloadLocation: "https://learn.microsoft.com/entra/identity-platform/howto-add-branding-in-apps"
+    filesAnalyzed: false
+    licenseDeclared: "LicenseRef-Trademark"
+    licenseConcluded: "LicenseRef-Trademark"
+    copyrightText: "Microsoft Corporation"
+
+  # Outline from Simple Icons (CC0-1.0); the mark itself is Apple's trademark.
+  - SPDXID: "SPDXRef-Package-apple-logo"
+    name: "apple-logo"
+    versionInfo: "simple-icons"
+    originator: "Organization: Apple Inc."
+    downloadLocation: "https://simpleicons.org/?q=apple"
+    filesAnalyzed: false
+    licenseDeclared: "LicenseRef-Trademark AND CC0-1.0"
+    licenseConcluded: "LicenseRef-Trademark AND CC0-1.0"
+    copyrightText: "Apple Inc."
+
 relationships:
   - spdxElementId: "SPDXRef-Package-memuki-assets"
     relationshipType: "CONTAINS"
@@ -72,3 +105,17 @@ relationships:
   - spdxElementId: "SPDXRef-Package-memuki-assets"
     relationshipType: "CONTAINS"
     relatedSpdxElement: "SPDXRef-Package-material-icons"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-google-logo"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-microsoft-logo"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-apple-logo"
+
+hasExtractedLicensingInfos:
+  - licenseId: "LicenseRef-Trademark"
+    name: "Trademark"
+    extractedText: "A trademark or logo of its owner, not under Memuki's licence, shown only to identify the owner's service as its branding guidelines allow. See LICENSES/LicenseRef-Trademark.txt."

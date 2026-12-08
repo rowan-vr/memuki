@@ -62,11 +62,11 @@ Register Memuki with each provider as a web application whose redirect URI is `h
 - **Apple:** a Services ID (its identifier is the `client_id`) with *Sign in with Apple* enabled, and a key for Sign in with Apple. Put the downloaded `.p8` key in `config/` and set `team_id` and `key_id`. Apple accepts only HTTPS redirect URIs on a real domain.
 - **Generic OIDC** (Authentik, Keycloak, and others): any provider that publishes `/.well-known/openid-configuration` at its issuer URL. You can add several, each with its own name.
 
-The desktop app signs in with Google, Microsoft, and generic OIDC providers itself, through a second client: add `desktop_client_id` (and `desktop_client_secret` for Google) to the provider. The server sends these to the app, so they must not be confidential. Register them as public clients that allow PKCE and a loopback redirect URI, `http://127.0.0.1` on any port:
+The desktop app signs in with Google, Microsoft, and generic OIDC providers itself, through a second client: add `desktop_client_id` (and `desktop_client_secret` for Google) to the provider. The server sends these to the app, so they must not be confidential. Register them as public clients that allow PKCE and the loopback redirect URI `http://127.0.0.1/callback` on any port:
 
 - **Google:** an OAuth client of type *Desktop app*. Google gives it a secret, which is not confidential for this type.
-- **Microsoft:** in the same app registration, the platform *Mobile and desktop applications* with redirect URI `http://localhost`, and *Allow public client flows* turned on. Set `desktop_client_id` to the same client ID.
-- **Generic OIDC:** a public client with PKCE whose redirect URIs allow `http://127.0.0.1` on any port.
+- **Microsoft:** in the same app registration, the platform *Mobile and desktop applications* with redirect URI `http://127.0.0.1/callback`, and *Allow public client flows* turned on. The portal does not accept an `http://127.0.0.1` URI, so add it in the app registration's *Manifest*, under `publicClient.redirectUris`. Microsoft ignores the port but matches the host and path, so `http://localhost` does not work. Set `desktop_client_id` to the same client ID.
+- **Generic OIDC:** a public client with PKCE whose redirect URIs allow `http://127.0.0.1/callback` on any port.
 
 A provider without `desktop_client_id`, and Apple always, signs the desktop app in through the server's own page in the browser instead, which passes the result back to the app.
 

@@ -27,13 +27,34 @@ SPDX-FileCopyrightText = ["2014 The Flutter Authors", "Memuki contributors <http
 SPDX-License-Identifier = "BSD-3-Clause AND AGPL-3.0-or-later"
 
 [[annotations]]
-path = "apps/client/assets/fonts/NotoSansJP/**"
+path = ["apps/client/assets/fonts/NotoSansJP/**", "services/sync-server/internal/server/web/fonts/NotoSansJP-*"]
 precedence = "override"
 SPDX-FileCopyrightText = "2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'"
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
-path = "apps/client/assets/fonts/ZenMaruGothic/**"
+path = ["apps/client/assets/fonts/ZenMaruGothic/**", "services/sync-server/internal/server/web/fonts/ZenMaruGothic-*"]
 precedence = "override"
 SPDX-FileCopyrightText = "2021 The Zen Maru Gothic Project Authors (https://github.com/googlefonts/zen-marugothic)"
 SPDX-License-Identifier = "OFL-1.1"
+
+# Sign-in provider logos, shown on their sign-in buttons as each provider's
+# branding guidelines ask. Trademarks of their owners, not under Memuki's licence.
+[[annotations]]
+path = ["apps/client/assets/brands/google.svg", "services/sync-server/internal/server/web/brands/google.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "LicenseRef-Trademark"
+
+[[annotations]]
+path = ["apps/client/assets/brands/microsoft.svg", "services/sync-server/internal/server/web/brands/microsoft.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "LicenseRef-Trademark"
+
+# Path data from Simple Icons (https://simpleicons.org), CC0-1.0.
+[[annotations]]
+path = ["apps/client/assets/brands/apple.svg", "services/sync-server/internal/server/web/brands/apple.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = "Apple Inc."
+SPDX-License-Identifier = "LicenseRef-Trademark AND CC0-1.0"

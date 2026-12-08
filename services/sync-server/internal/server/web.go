@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/http"
 	"time"
 
@@ -32,6 +33,9 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 	if s.opts.DevSignIn {
 		web.HandleFunc("POST /account/dev-signin", s.webDevSignIn)
 	}
+	static, _ := fs.Sub(webFiles, "web")
+	web.Handle("GET /account/fonts/", http.StripPrefix("/account", http.FileServerFS(static)))
+	web.Handle("GET /account/brands/", http.StripPrefix("/account", http.FileServerFS(static)))
 	web.HandleFunc("GET /account/passkey.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, webFiles, "web/passkey.js")
 	})
@@ -62,7 +66,7 @@ func (s *server) routeWeb(mux *http.ServeMux) {
 func webHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")

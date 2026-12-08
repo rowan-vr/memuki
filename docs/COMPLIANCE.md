@@ -59,7 +59,7 @@ Some components never appear in `pubspec.lock`. Plugins download them in CMake o
 
 | File | Contents |
 |---|---|
-| [`compliance/bundled/native.spdx.yml`](../compliance/bundled/native.spdx.yml) | Native libraries and codecs: Flutter engine, SQLite, mimalloc, libmpv, GStreamer, GTK |
+| [`compliance/bundled/native.spdx.yml`](../compliance/bundled/native.spdx.yml) | Native libraries and codecs: Flutter engine, SQLite, mimalloc, libmpv, GStreamer, GTK, libsecret |
 | [`compliance/bundled/assets.spdx.yml`](../compliance/bundled/assets.spdx.yml) | Fonts and icon fonts |
 
 Each entry records its exact version and source, how it reaches users (`DYNAMIC_LINK` or `STATIC_LINK` when bundled, `PROVIDED_DEPENDENCY_OF` when loaded from the system, `BUILD_DEPENDENCY_OF` when used only while building), and a `licenseConcluded` from reviewing that exact artifact. Concluded entries are not scanned.

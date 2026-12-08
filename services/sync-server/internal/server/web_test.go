@@ -94,6 +94,11 @@ func TestStylesheetAndSignedOutPage(t *testing.T) {
 	if rec := b.do("GET", "/account/style.css"); rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "css") {
 		t.Errorf("stylesheet: status %d, type %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
+	for _, path := range []string{"/account/fonts/ZenMaruGothic-Bold.woff2", "/account/brands/google.svg"} {
+		if rec := b.do("GET", path); rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d", path, rec.Code)
+		}
+	}
 	if body := b.do("GET", "/account").Body.String(); !strings.Contains(body, "no sign-in methods") {
 		t.Errorf("page without sign-in methods: %s", body)
 	}

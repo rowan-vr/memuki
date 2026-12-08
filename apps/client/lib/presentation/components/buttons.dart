@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
@@ -136,6 +137,99 @@ class QuietButton extends StatelessWidget {
   }
 }
 
+/// A "Continue with" button for a sign-in provider, in the colours its
+/// branding guidelines give for Google, Microsoft, and Apple, with its logo
+/// from assets/brands. Other providers get a secondary [Button].
+class ProviderButton extends StatelessWidget {
+  const ProviderButton({
+    super.key,
+    required this.provider,
+    required this.label,
+    required this.onPressed,
+  });
+
+  /// The provider's id, such as "google".
+  final String provider;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.colors.brightness == Brightness.dark;
+    const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
+    // (background, text, border)
+    final brand = switch ((provider, dark)) {
+      ('google', false) => (
+        white,
+        const Color(0xFF1F1F1F),
+        const Color(0xFF747775),
+      ),
+      ('google', true) => (
+        const Color(0xFF131314),
+        const Color(0xFFE3E3E3),
+        const Color(0xFF8E918F),
+      ),
+      ('microsoft', false) => (
+        white,
+        const Color(0xFF5E5E5E),
+        const Color(0xFF8C8C8C),
+      ),
+      ('microsoft', true) => (
+        const Color(0xFF2F2F2F),
+        white,
+        const Color(0xFF2F2F2F),
+      ),
+      ('apple', false) => (black, white, black),
+      ('apple', true) => (white, black, white),
+      _ => null,
+    };
+    if (brand == null) {
+      return Button(
+        label: label,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: onPressed,
+      );
+    }
+    final (bg, fg, border) = brand;
+    final radius = BorderRadius.circular(Radii.sm);
+    return Pressable(
+      onPressed: onPressed,
+      borderRadius: radius,
+      builder: (context, state) => _Press(
+        state: state,
+        child: AnimatedContainer(
+          duration: Motion.quick,
+          padding: EdgeInsets.symmetric(
+            horizontal: Spacing.md,
+            vertical: context.layout.dense(Spacing.sm + 4),
+          ),
+          decoration: BoxDecoration(
+            color: _hover(bg, fg, state),
+            borderRadius: radius,
+            border: Border.all(color: border),
+          ),
+          child: _Label(
+            label: label,
+            icon: null,
+            leading: SvgPicture.asset(
+              'assets/brands/$provider.svg',
+              width: 18,
+              height: 18,
+              // Apple's mark is one colour, matching the text.
+              colorFilter: provider == 'apple'
+                  ? ColorFilter.mode(fg, BlendMode.srcIn)
+                  : null,
+            ),
+            color: fg,
+            expand: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One of the four grade buttons shown while studying: the grade and the
 /// interval it leads to, on a soft tint of the grade's colour.
 class GradeButton extends StatelessWidget {
@@ -236,10 +330,14 @@ class _Label extends StatelessWidget {
     required this.icon,
     required this.color,
     this.expand = false,
+    this.leading,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Shown in place of [icon], such as a logo.
+  final Widget? leading;
   final Color color;
   final bool expand;
 
@@ -249,8 +347,10 @@ class _Label extends StatelessWidget {
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[
-          Icon(icon, size: 18, color: color),
+        if (leading ??
+                (icon == null ? null : Icon(icon, size: 18, color: color))
+            case final lead?) ...[
+          lead,
           const SizedBox(width: Spacing.sm),
         ],
         Flexible(

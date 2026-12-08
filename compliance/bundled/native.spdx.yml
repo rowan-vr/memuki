@@ -107,6 +107,18 @@ packages:
     licenseConcluded: "LGPL-2.1-or-later"
     copyrightText: "NOASSERTION"
 
+  # Linux. flutter_secure_storage_linux links the system libsecret to keep the
+  # sync sign-in in the keyring.
+  - SPDXID: "SPDXRef-Package-libsecret"
+    name: "libsecret"
+    versionInfo: "0.x"
+    originator: "Organization: The GNOME Project"
+    downloadLocation: "https://gitlab.gnome.org/GNOME/libsecret"
+    filesAnalyzed: false
+    licenseDeclared: "LGPL-2.1-or-later"
+    licenseConcluded: "LGPL-2.1-or-later"
+    copyrightText: "NOASSERTION"
+
 relationships:
   - spdxElementId: "SPDXRef-Package-memuki-native"
     relationshipType: "DYNAMIC_LINK"
@@ -124,5 +136,8 @@ relationships:
     relationshipType: "PROVIDED_DEPENDENCY_OF"
     relatedSpdxElement: "SPDXRef-Package-memuki-native"
   - spdxElementId: "SPDXRef-Package-gtk3"
+    relationshipType: "PROVIDED_DEPENDENCY_OF"
+    relatedSpdxElement: "SPDXRef-Package-memuki-native"
+  - spdxElementId: "SPDXRef-Package-libsecret"
     relationshipType: "PROVIDED_DEPENDENCY_OF"
     relatedSpdxElement: "SPDXRef-Package-memuki-native"

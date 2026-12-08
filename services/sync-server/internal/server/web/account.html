@@ -30,16 +30,17 @@
   </ul>
 </div>
 {{if .Recent}}
+{{$hasPasskey := false}}{{range .Methods}}{{if eq .Kind "passkey"}}{{$hasPasskey = true}}{{end}}{{end}}
 <div class="card stack note">
   <p>Add another way to sign in:</p>
-  {{if .Passkeys}}<button type="button" data-passkey="add" hidden>Add a passkey</button>{{end}}
-  {{range .Providers}}<a class="button" href="/account/oidc/{{.ID}}?intent=link">Add {{.Name}}</a>{{end}}
+  {{if .Passkeys}}<button class="block" type="button" data-passkey="add" hidden>{{if $hasPasskey}}Add another passkey{{else}}Add a passkey{{end}}</button>{{end}}
+  {{range .Providers}}<a class="button brand-{{.ID}}" href="/account/oidc/{{.ID}}?intent=link">{{template "logo" .}}Add {{.Name}}</a>{{end}}
 </div>
 {{else}}
 <div class="card stack note">
   <p>To change your sign-in methods or delete your account, first confirm it's you.</p>
-  {{if .Passkeys}}<button type="button" data-passkey="confirm" hidden>Confirm with a passkey</button>{{end}}
-  {{range .Providers}}<a class="button" href="/account/oidc/{{.ID}}?intent=confirm">Confirm with {{.Name}}</a>{{end}}
+  {{if .Passkeys}}<button class="block" type="button" data-passkey="confirm" hidden>Confirm with a passkey</button>{{end}}
+  {{range .Providers}}<a class="button brand-{{.ID}}" href="/account/oidc/{{.ID}}?intent=confirm">{{template "logo" .}}Confirm with {{.Name}}</a>{{end}}
 </div>
 {{end}}
 <h2>Devices</h2>
@@ -86,6 +87,6 @@
 <p class="muted note">Account ID: {{.Account}}</p>
 <h2>Delete account</h2>
 <p class="muted">Deletes your account and everything synced to this server. The data on your devices stays there.</p>
-{{if .Recent}}<a class="button" href="/account/delete">Delete account…</a>{{else}}<p class="muted">Confirm it's you above to delete your account.</p>{{end}}
+{{if .Recent}}<a class="button danger inline" href="/account/delete">Delete account…</a>{{else}}<p class="muted">Confirm it's you above to delete your account.</p>{{end}}
 {{if .Passkeys}}<script src="/account/passkey.js" defer></script>{{end}}
 {{template "bottom" .}}

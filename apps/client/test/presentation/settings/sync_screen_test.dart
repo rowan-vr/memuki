@@ -69,10 +69,8 @@ class FakeSync extends SyncAccountNotifier {
       _do('signIn ${provider.id}', () => state = _account(provider.name));
 
   @override
-  Future<void> signInWithPasskey(Uri server, {required bool create}) => _do(
-    'passkey ${create ? 'create' : 'signin'}',
-    () => state = _account(passkeyMethod),
-  );
+  Future<void> signInWithPasskey(Uri server) =>
+      _do('passkey signin', () => state = _account(passkeyMethod));
 
   @override
   Future<AccountInfo> account() => _do('account', () => info);
@@ -162,7 +160,7 @@ void main() {
     final fake = await _openSync(tester);
     expect(find.text('Sign in to your memuki.app account'), findsOneWidget);
     expect(find.text('Continue with Apple'), findsOneWidget);
-    expect(find.text('Create an account with a passkey'), findsOneWidget);
+    expect(find.text('Continue with a passkey'), findsOneWidget);
 
     await _tap(tester, find.text('Continue with Dex'));
     expect(fake.calls, contains('signIn dex'));
@@ -179,8 +177,8 @@ void main() {
 
   syncTest('signs in with a passkey', (tester) async {
     final fake = await _openSync(tester);
-    await _tap(tester, find.text('Create an account with a passkey'));
-    expect(fake.calls, contains('passkey create'));
+    await _tap(tester, find.text('Continue with a passkey'));
+    expect(fake.calls, contains('passkey signin'));
     expect(find.textContaining('Signed in with Passkey'), findsOneWidget);
   });
 
