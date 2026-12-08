@@ -2,9 +2,9 @@ name: Release client
 
 # Builds the client for a client-v* release and attaches the builds to its
 # GitHub release. Called by release.yml when it creates the release, or run by
-# hand for an existing tag. The version comes from pubspec.yaml, which the
-# release pull request bumped; the build number is the count of client-v* tags,
-# so it goes up with every release. See docs/VERSIONING.md.
+# hand for an existing tag, and by release-promote.yml. The version comes from
+# the tag; the build number is the count of client-v* tags, so it goes up with
+# every release. See docs/VERSIONING.md.
 #
 # Linux only for now; other platforms join the matrix when the app supports them.
 
@@ -58,14 +58,13 @@ jobs:
           ref: ${{ env.TAG }}
           persist-credentials: false
 
-      - name: Check the version matches the tag, and count the build number
+      # The version comes from the tag: a promoted release (release-promote.yml)
+      # tags code whose pubspec.yaml still has the version it was promoted from.
+      - name: Read the version and count the build number
         id: version
         run: |
-          version=$(sed -n 's/^version: \([^ +#]*\).*/\1/p' pubspec.yaml)
-          [ "client-v$version" = "$TAG" ] || {
-            echo "::error::pubspec.yaml has $version, tag is $TAG"; exit 1; }
           build=$(git ls-remote --tags origin 'refs/tags/client-v*' | grep -vc '\^{}$')
-          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "name=${TAG#client-v}" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: Read pinned Flutter version

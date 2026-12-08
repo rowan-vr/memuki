@@ -21,9 +21,41 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Before 1.0, versions are `0.MINOR.PATCH`, and a minor release may also contain breaking changes.
 
-Pre-releases add `-alpha.N`, `-beta.N`, or `-rc.N`. They are marked as pre-releases on GitHub, and server pre-releases are published only under their version, never as `latest`.
+Pre-releases add `-alpha.N`, `-beta.N`, or `-rc.N`, and are marked as pre-releases on GitHub.
 
 The client's build number, which app stores require to go up with each release, is the number of `client-v` tags. `release-client.yml` passes it to the build, so `pubspec.yaml` holds only the version.
+
+## Channels
+
+Each component is released on three channels:
+
+| Channel | Released from | Versions | Server image tag |
+|---|---|---|---|
+| Alpha | `main` | `0.2.0-alpha.1`, `0.2.0-alpha.2`, … | `alpha` |
+| Beta | `release/<component>-X.Y` | `0.1.0-beta.1`, …, `0.1.0-rc.1`, … | `beta` |
+| Stable | `release/<component>-X.Y` | `0.1.0`, `0.1.1`, … | `latest` |
+
+Every server image is also tagged with its version. A channel tag moves only to the highest version in that channel, so a patch to an older stable release does not take `latest` from a newer one. Self-hosters choose a channel or a version with `MEMUKI_VERSION` (see [Self-hosting](SELF_HOSTING.md#updates)).
+
+On `main`, `release-please-config.json` sets `"versioning": "prerelease"`, so each release only increases the alpha number, whatever its commits. A release branch has its own config for its one component: betas and release candidates increase their number, and stable releases bump from commits as usual.
+
+### Promoting
+
+The **Release promote** workflow, run from the Actions tab with a component and a stage, moves a component to the next channel:
+
+| Stage | What it does |
+|---|---|
+| `beta` | Creates `release/<component>-X.Y` from the component's latest `X.Y.0-alpha.N` tag and releases that code as `X.Y.0-beta.1`. Opens a pull request on `main` so its next alpha is `X.(Y+1).0-alpha.1`, and creates the label `backport release/<component>-X.Y`. |
+| `rc` | Releases the head of the component's newest release branch as `X.Y.0-rc.1`. |
+| `stable` | Releases it as `X.Y.0`. |
+
+The promoted version is released right away, with its builds, image, and SBOMs. The workflow then opens a pull request on the release branch that sets its manifest and config, so release-please continues from that version (`beta.2`, `rc.2`, `X.Y.1`). Merge it before anything else on that branch.
+
+The pull request on `main` sets `release-as` for the component. Once that version is released, `release.yml` opens a pull request that removes the setting again; until it is merged, release-please keeps proposing the same version.
+
+### Fixes on a release branch
+
+Fixes are merged to `main` first. Adding the label `backport release/<component>-X.Y` to the pull request, before or after merging, makes the [backport workflow](../.github/workflows/backport.yml) open the same change as a pull request on that branch. When the change does not apply cleanly, it says so on the original pull request, and the backport is done by hand.
 
 ## Protocol and format versions
 
@@ -41,14 +73,14 @@ The server lists the sync protocol versions it accepts at `GET /v1/info`, and th
 
 ## Releasing
 
-Releases are prepared by [release-please](https://github.com/googleapis/release-please) in [`release.yml`](../.github/workflows/release.yml), from the [Conventional Commits](../CONTRIBUTING.md#commit-messages) on `main`:
+Releases are prepared by [release-please](https://github.com/googleapis/release-please) in [`release.yml`](../.github/workflows/release.yml), from the [Conventional Commits](../CONTRIBUTING.md#commit-messages) on `main` and on each release branch:
 
-1. On every push to `main`, it updates one release pull request covering every component with changes since its last release. Each component's version is bumped from its commits (`feat` → minor, `fix` → patch, `!` → major; before 1.0, `!` → minor), its `CHANGELOG.md` gets the release notes, and the client's `pubspec.yaml` gets the new version.
+1. On every push to a branch, it updates that branch's release pull request covering every component with changes since its last release. Each component's version is bumped from its commits (`feat` → minor, `fix` → patch, `!` → major; before 1.0, `!` → minor), its `CHANGELOG.md` gets the release notes, and the client's `pubspec.yaml` gets the new version.
 2. A commit belongs to a component when it changes files in its directory. A commit that changes both appears in both release notes. Protocol changes always do, since the generated code is committed in both.
 3. Merging the release pull request tags each component, creates its GitHub release with the same notes, and runs its release workflow. The SBOMs and third-party notices from [`compliance-full.yml`](../.github/workflows/compliance-full.yml) are attached to each new release.
 
-Pull requests made with the workflow's own `GITHUB_TOKEN` start no workflows, so after updating the release pull request, `release.yml` runs Client, Server, Compliance, and CodeQL on its branch itself. These runs show on the release pull request's latest commit.
+A component is released only when it has a `feat`, `fix`, `perf`, or `revert` commit since its last release; other types do not appear in release notes.
 
-To choose a version instead, such as a pre-release, add a `Release-As: 1.2.0-rc.1` footer to a commit that changes the component.
+Pull requests made with the workflow's own `GITHUB_TOKEN` start no workflows, so the workflows that open them (release, promote, backport) start Client, Server, Compliance, and CodeQL on their branches themselves, with [`run-checks.sh`](../.github/scripts/run-checks.sh). These runs show on the pull request's latest commit.
 
 To rerun a release workflow for an existing tag, run `release-client.yml` or `release-sync.yml` from the Actions tab with the tag.
