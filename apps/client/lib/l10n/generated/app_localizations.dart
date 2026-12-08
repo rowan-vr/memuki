@@ -4150,12 +4150,6 @@ abstract class AppLocalizations {
   /// **'Signed out. Your data stays on this device.'**
   String get syncSignedOut;
 
-  /// Sync page: heading over the end-to-end encryption settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Encryption'**
-  String get syncEncryption;
-
   /// Sync page: heading when this device doesn't have the account's encryption key yet.
   ///
   /// In en, this message translates to:
@@ -4246,16 +4240,10 @@ abstract class AppLocalizations {
   /// **'Unlocks sync on a new device if you lose your passkeys. Keep a copy somewhere safe.'**
   String get syncRecoveryKeyBackupDetail;
 
-  /// Sync page: row that lets one of the account's passkeys unlock sync on new devices.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock with a passkey'**
-  String get syncPasskeyUnlock;
-
   /// Sync page: under the passkey unlock row, while no passkey can unlock.
   ///
   /// In en, this message translates to:
-  /// **'Unlock sync on a new device with a passkey instead of the recovery key.'**
+  /// **'Pick one of your passkeys in the browser to unlock new devices with it.'**
   String get syncPasskeyUnlockDetail;
 
   /// Sync page: notice after a passkey was given a key slot.
@@ -4270,11 +4258,95 @@ abstract class AppLocalizations {
   /// **'This passkey or browser can\'t unlock sync. Your recovery key still works.'**
   String get syncPasskeyCantUnlock;
 
-  /// Sync page: under the passkey unlock row, how many passkeys can unlock.
+  /// Sync page: above the ways to unlock a new device.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 passkey unlocks sync on new devices. Tap to add another.} other{{count} passkeys unlock sync on new devices. Tap to add another.}}'**
-  String syncPasskeyUnlockCount(int count);
+  /// **'Your data is end-to-end encrypted. Unlock it with one of these:'**
+  String get syncLockedChoose;
+
+  /// Sync page: unlocks this device with a passkey that has a key slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your passkey'**
+  String get syncUseYourPasskey;
+
+  /// Sync page: shows the field for the 24-word recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter recovery key'**
+  String get syncEnterRecoveryKey;
+
+  /// Sync page: goes back from the recovery key field to the ways to unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get syncBack;
+
+  /// Sync page: saves the recovery key's words to a text file.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to file'**
+  String get syncSaveToFile;
+
+  /// Sync page: notice after the recovery key was saved to a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key saved'**
+  String get syncRecoverySaved;
+
+  /// First line of the saved recovery key file.
+  ///
+  /// In en, this message translates to:
+  /// **'Memuki recovery key for {server}'**
+  String syncRecoveryFileTitle(String server);
+
+  /// Sync page: heading over the ways a new device can unlock synced data.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery methods'**
+  String get syncRecoveryMethods;
+
+  /// Sync page: marks a recovery method that is set up.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get syncIsSetUp;
+
+  /// Sync page: marks a recovery method that is not set up and can't be yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get syncNotSetUp;
+
+  /// Sync page: button that sets a recovery method up.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get syncSetUp;
+
+  /// Sync page: why the passkey recovery method can't be set up.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a passkey under Sign-in methods first.'**
+  String get syncPasskeyNeedsSignIn;
+
+  /// Sync page: row that lets one more passkey unlock new devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another passkey'**
+  String get syncPasskeyUnlockAnother;
+
+  /// Sync page: under the recovery key on a device unlocked another way.
+  ///
+  /// In en, this message translates to:
+  /// **'Its words are on the device that made it. Tap to make a new one here.'**
+  String get syncRecoveryKeyNotHere;
+
+  /// Sync page: opens the recovery key, to see, save, or replace it.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get syncManage;
 
   /// Sync page: heading over storage used.
   ///

@@ -1,9 +1,13 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../sync/oauth.dart';
 import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
 import '../../sync/proto/memuki/sync/v1/keys.pb.dart';
 import '../../sync/sync_account.dart';
@@ -11,6 +15,7 @@ import '../../sync/sync_api.dart';
 import '../components/animations.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
+import '../components/icon_badge.dart';
 import '../components/icons.dart';
 import '../components/notice.dart';
 import '../components/panel.dart';
@@ -19,6 +24,7 @@ import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
 import '../theme/app_theme.dart';
+import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
 final _log = Logger('sync.account.screen');
@@ -48,6 +54,10 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   KeySlotList? _slots;
   bool _hasWords = false;
   bool _passkeyCantUnlock = false;
+
+  /// Whether the locked panel shows the recovery key field rather than the
+  /// ways to unlock.
+  bool _enteringWords = false;
 
   SyncAccountNotifier get _sync => ref.read(syncAccountProvider.notifier);
 
@@ -110,6 +120,12 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     }
   }
 
+  void _enterWords(bool entering) => setState(() {
+    _enteringWords = entering;
+    _wrongRecovery = false;
+    _passkeyCantUnlock = false;
+  });
+
   Future<void> _unlockWithPasskey() async {
     setState(() {
       _unlocking = true;
@@ -141,15 +157,53 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     }
   });
 
+  /// Shows the recovery key's words, with a way to replace them unless they
+  /// were just made ([words] given).
   Future<void> _showRecoveryWords([List<String>? words]) => _attempt(() async {
+    final replace = words == null;
     words ??= await _sync.recoveryWords();
     if (words == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
     await showDetails(
       context,
       title: l10n.syncRecoveryWordsTitle,
       body: _RecoveryWords(words: words!, intro: l10n.syncRecoveryWordsBody),
+      action: l10n.syncSaveToFile,
+      onAction: () => _saveRecoveryWords(words!, navigator),
+      // Replacing shows new words, so this dialog makes way for it.
+      alternative: replace ? l10n.syncReplaceRecoveryKey : null,
+      onAlternative: () {
+        navigator.pop();
+        _replaceRecovery();
+      },
     );
+  });
+
+  /// Saves the recovery key's words to a text file the user picks, then
+  /// closes the dialog [navigator] shows them in.
+  Future<void> _saveRecoveryWords(
+    List<String> words,
+    NavigatorState navigator,
+  ) => _attempt(() async {
+    final l10n = AppLocalizations.of(context);
+    final text = [
+      l10n.syncRecoveryFileTitle(widget.account.server.host),
+      '',
+      for (final (i, w) in words.indexed) '${i + 1}. $w',
+      '',
+      l10n.syncRecoveryWordsBody,
+      '',
+    ].join('\n');
+    final saved = await FilePicker.saveFile(
+      dialogTitle: l10n.syncSaveToFile,
+      fileName: 'memuki-recovery-key.txt',
+      bytes: utf8.encode(text),
+      mimeType: 'text/plain',
+    );
+    if (saved == null || !mounted) return;
+    navigator.pop();
+    showNotice(context, l10n.syncRecoverySaved);
   });
 
   Future<void> _replaceRecovery() => _attempt(() async {
@@ -182,6 +236,8 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
         _ when e.conflict => l10n.syncMethodLast,
         _ => l10n.syncActionFailed,
       });
+    } on SignInCancelled catch (e) {
+      _log.info('browser step cancelled: ${e.reason}');
     } on Exception catch (e) {
       _log.warning('account action failed', e);
       if (mounted) showNotice(context, l10n.syncActionFailed);
@@ -279,8 +335,13 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final info = provider == null
         ? await _sync.addPasskey()
         : await _sync.link(provider);
+    // A new passkey may have become a recovery method too.
+    final slots = await _sync.keySlots();
     if (!mounted) return;
-    setState(() => _info = info);
+    setState(() {
+      _info = info;
+      _slots = slots;
+    });
     showNotice(
       context,
       l10n.syncMethodAdded(provider?.name ?? l10n.syncPasskey),
@@ -345,8 +406,11 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final devices = _devices;
     if (info == null || devices == null) return const SizedBox.shrink();
     if (_keys == SyncKeyState.locked) return _locked(l10n);
-    final passkeySlots =
-        _slots?.slots.where((k) => k.kind == 'passkey').length ?? 0;
+    final passkeySlots = [
+      for (final k in _slots?.slots ?? <KeySlot>[])
+        if (k.kind == 'passkey') k,
+    ];
+    final hasPasskey = info.methods.any((m) => m.passkey);
     final date = DateFormat.yMMMd(l10n.localeName);
     final muted = context.colors.textMuted;
     return Entrance(
@@ -355,33 +419,76 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: Spacing.xl),
-          SectionHeader(title: l10n.syncEncryption),
+          SectionHeader(title: l10n.syncRecoveryMethods),
           RowGroup(
             children: [
-              if (_hasWords)
-                ListRow(
-                  leading: Icon(MemukiIcons.recoveryKey, color: muted),
-                  title: l10n.syncRecoveryKey,
-                  subtitle: passkeySlots == 0
-                      ? l10n.syncRecoveryKeyDetail
-                      : l10n.syncRecoveryKeyBackupDetail,
-                  onTap: _showRecoveryWords,
+              // Every kind of method, with whether it is set up.
+              ListRow(
+                leading: IconBadge(
+                  icon: MemukiIcons.recoveryKey,
+                  tone: context.colors.good,
                 ),
-              if (info.methods.any((m) => m.passkey))
+                title: l10n.syncRecoveryKey,
+                subtitle: !_hasWords
+                    ? l10n.syncRecoveryKeyNotHere
+                    : passkeySlots.isEmpty
+                    ? l10n.syncRecoveryKeyDetail
+                    : l10n.syncRecoveryKeyBackupDetail,
+                trailing: Button(
+                  label: l10n.syncManage,
+                  kind: ButtonKind.secondary,
+                  // A device unlocked by passkey doesn't have the words.
+                  onPressed: _hasWords ? _showRecoveryWords : _replaceRecovery,
+                ),
+              ),
+              for (final slot in passkeySlots)
                 ListRow(
-                  leading: Icon(MemukiIcons.passkey, color: muted),
-                  title: l10n.syncPasskeyUnlock,
-                  subtitle: passkeySlots == 0
+                  leading: IconBadge(
+                    icon: MemukiIcons.passkey,
+                    tone: context.colors.good,
+                  ),
+                  title: l10n.syncPasskey,
+                  subtitle: l10n.syncMethodSince(
+                    date.format(slot.createdAt.toDateTime().toLocal()),
+                  ),
+                  trailing: const _SetUp(),
+                ),
+              if (passkeySlots.isEmpty)
+                ListRow(
+                  // Unbadged, the size of a badge, so the titles line up.
+                  leading: Padding(
+                    padding: const EdgeInsets.all(Spacing.sm),
+                    child: Icon(
+                      MemukiIcons.passkey,
+                      color: context.colors.textFaint,
+                    ),
+                  ),
+                  title: l10n.syncPasskey,
+                  subtitle: hasPasskey
                       ? l10n.syncPasskeyUnlockDetail
-                      : l10n.syncPasskeyUnlockCount(passkeySlots),
+                      : l10n.syncPasskeyNeedsSignIn,
+                  trailing: hasPasskey
+                      ? Button(
+                          label: l10n.syncSetUp,
+                          kind: ButtonKind.secondary,
+                          onPressed: _addPasskeySlot,
+                        )
+                      : Text(
+                          l10n.syncNotSetUp,
+                          style: context.type.caption.copyWith(
+                            color: context.colors.textFaint,
+                          ),
+                        ),
+                )
+              else if (hasPasskey)
+                ListRow(
+                  leading: Padding(
+                    padding: const EdgeInsets.all(Spacing.sm),
+                    child: Icon(MemukiIcons.add, color: muted),
+                  ),
+                  title: l10n.syncPasskeyUnlockAnother,
                   onTap: _addPasskeySlot,
                 ),
-              ListRow(
-                leading: Icon(MemukiIcons.replaceKey, color: muted),
-                title: l10n.syncReplaceRecoveryKey,
-                subtitle: l10n.syncReplaceRecoveryKeyDetail,
-                onTap: _replaceRecovery,
-              ),
             ],
           ),
           const SizedBox(height: Spacing.xl),
@@ -466,65 +573,114 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
 extension on _SyncAccountSectionsState {
   /// Asks for the recovery key, in place of the account's settings, while
   /// this device can't read the account's data.
-  Widget _locked(AppLocalizations l10n) => Entrance(
-    index: 1,
-    child: Padding(
-      padding: const EdgeInsets.only(top: Spacing.xl),
-      child: Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(l10n.syncLockedTitle, style: context.type.title),
-            const SizedBox(height: Spacing.sm),
-            Text(
-              l10n.syncLockedBody,
-              style: context.type.body.copyWith(
-                color: context.colors.textMuted,
-              ),
-            ),
-            const SizedBox(height: Spacing.lg),
-            TextInput(
-              controller: _recovery,
-              label: l10n.syncRecoveryKeyField,
-              error: _wrongRecovery ? l10n.syncWrongRecoveryKey : null,
-              onSubmitted: (_) => _unlock(),
-            ),
-            const SizedBox(height: Spacing.md),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: Spacing.sm,
-              runSpacing: Spacing.sm,
-              children: [
-                if (_slots?.slots.any((k) => k.kind == 'passkey') ?? false)
-                  QuietButton(
-                    label: l10n.syncUsePasskey,
-                    icon: MemukiIcons.passkey,
-                    onPressed: _unlocking ? null : _unlockWithPasskey,
-                  ),
-                Button(
-                  label: l10n.syncUnlock,
-                  icon: MemukiIcons.recoveryKey,
-                  onPressed: _unlocking ? null : _unlock,
-                ),
-              ],
-            ),
-            if (_passkeyCantUnlock) ...[
+  Widget _locked(AppLocalizations l10n) {
+    final passkeySlot = _slots?.slots.any((k) => k.kind == 'passkey') ?? false;
+    // With only the recovery key, there is nothing to choose between.
+    final words = _enteringWords || !passkeySlot;
+    return Entrance(
+      index: 1,
+      child: Padding(
+        padding: const EdgeInsets.only(top: Spacing.xl),
+        child: Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.syncLockedTitle, style: context.type.title),
               const SizedBox(height: Spacing.sm),
               Text(
-                l10n.syncPasskeyCantUnlock,
-                style: context.type.caption.copyWith(
-                  color: context.colors.danger,
+                words ? l10n.syncLockedBody : l10n.syncLockedChoose,
+                style: context.type.body.copyWith(
+                  color: context.colors.textMuted,
                 ),
               ),
+              const SizedBox(height: Spacing.lg),
+              if (!words) ...[
+                // One button per way this account can unlock, best first.
+                Button(
+                  label: l10n.syncUseYourPasskey,
+                  icon: MemukiIcons.passkey,
+                  expand: true,
+                  onPressed: _unlocking ? null : _unlockWithPasskey,
+                ),
+                const SizedBox(height: Spacing.sm),
+                Button(
+                  label: l10n.syncEnterRecoveryKey,
+                  icon: MemukiIcons.recoveryKey,
+                  kind: ButtonKind.secondary,
+                  expand: true,
+                  onPressed: _unlocking ? null : () => _enterWords(true),
+                ),
+              ] else ...[
+                TextInput(
+                  controller: _recovery,
+                  label: l10n.syncRecoveryKeyField,
+                  error: _wrongRecovery ? l10n.syncWrongRecoveryKey : null,
+                  onSubmitted: (_) => _unlock(),
+                ),
+                const SizedBox(height: Spacing.md),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
+                  children: [
+                    if (passkeySlot)
+                      QuietButton(
+                        label: l10n.syncBack,
+                        onPressed: () => _enterWords(false),
+                      ),
+                    Button(
+                      label: l10n.syncUnlock,
+                      onPressed: _unlocking ? null : _unlock,
+                    ),
+                  ],
+                ),
+              ],
+              if (_passkeyCantUnlock) ...[
+                const SizedBox(height: Spacing.sm),
+                Text(
+                  l10n.syncPasskeyCantUnlock,
+                  style: context.type.caption.copyWith(
+                    color: context.colors.danger,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// A recovery key's words, numbered, in columns, selectable for copying.
+/// Marks a recovery method that is set up: a soft pill, so it doesn't
+/// read as a button.
+class _SetUp extends StatelessWidget {
+  const _SetUp();
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.colors.good;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tone.soft,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.sm,
+          vertical: Spacing.xs / 2,
+        ),
+        child: Text(
+          AppLocalizations.of(context).syncIsSetUp,
+          style: context.type.caption.copyWith(color: tone.onSoft),
+        ),
+      ),
+    );
+  }
+}
+
+/// A recovery key's words, numbered, in three columns read across,
+/// selectable for copying.
 class _RecoveryWords extends StatelessWidget {
   const _RecoveryWords({required this.words, required this.intro});
 
@@ -532,43 +688,49 @@ class _RecoveryWords extends StatelessWidget {
   final String intro;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        intro,
-        style: context.type.body.copyWith(color: context.colors.textMuted),
-      ),
-      const SizedBox(height: Spacing.lg),
-      SelectionArea(
-        child: Wrap(
-          spacing: Spacing.lg,
-          runSpacing: Spacing.sm,
-          children: [
-            for (final (i, w) in words.indexed)
-              SizedBox(
-                width: 120,
-                child: Text.rich(
-                  TextSpan(
+  Widget build(BuildContext context) {
+    final style = context.type.body.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final number = TextStyle(color: context.colors.textMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          intro,
+          style: context.type.body.copyWith(color: context.colors.textMuted),
+        ),
+        const SizedBox(height: Spacing.lg),
+        SelectionArea(
+          child: Column(
+            children: [
+              for (var row = 0; row < words.length; row += 3)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Spacing.sm),
+                  child: Row(
                     children: [
-                      TextSpan(
-                        text: '${i + 1}. ',
-                        style: TextStyle(color: context.colors.textMuted),
-                      ),
-                      TextSpan(text: '$w '),
+                      for (var i = row; i < row + 3 && i < words.length; i++)
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: '${i + 1}. ', style: number),
+                                TextSpan(text: '${words[i]} '),
+                              ],
+                            ),
+                            style: style,
+                          ),
+                        ),
                     ],
                   ),
-                  style: context.type.body.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// [bytes] in MB under a gigabyte, otherwise in GB.

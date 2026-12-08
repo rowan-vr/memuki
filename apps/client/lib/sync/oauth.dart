@@ -36,6 +36,7 @@ Future<Map<String, String>> _loopback(
   Future<void> Function(Uri) open,
 ) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  _waiting = server;
   try {
     final redirect = Uri.parse('http://127.0.0.1:${server.port}/callback');
     final state = _random();
@@ -53,11 +54,19 @@ Future<Map<String, String>> _loopback(
       await _raiseWindow();
       return query;
     }
-    throw StateError('loopback server closed');
+    // Closed by cancelBrowserSignIn.
+    throw const SignInCancelled('cancelled');
   } finally {
+    if (identical(_waiting, server)) _waiting = null;
     await server.close(force: true);
   }
 }
+
+HttpServer? _waiting;
+
+/// Stops waiting for the browser, such as after the user closed its window:
+/// the sign-in in progress throws [SignInCancelled].
+void cancelBrowserSignIn() => _waiting?.close(force: true);
 
 /// Signs in with [provider] in the browser using the app's own client, and
 /// returns the ID token. [nonce] comes from the sync server, which checks it.

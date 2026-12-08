@@ -2812,9 +2812,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncSignedOut => 'Signed out. Your data stays on this device.';
 
   @override
-  String get syncEncryption => 'Encryption';
-
-  @override
   String get syncLockedTitle => 'Unlock sync on this device';
 
   @override
@@ -2866,11 +2863,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unlocks sync on a new device if you lose your passkeys. Keep a copy somewhere safe.';
 
   @override
-  String get syncPasskeyUnlock => 'Unlock with a passkey';
-
-  @override
   String get syncPasskeyUnlockDetail =>
-      'Unlock sync on a new device with a passkey instead of the recovery key.';
+      'Pick one of your passkeys in the browser to unlock new devices with it.';
 
   @override
   String get syncPasskeySlotAdded =>
@@ -2881,15 +2875,54 @@ class AppLocalizationsEn extends AppLocalizations {
       'This passkey or browser can\'t unlock sync. Your recovery key still works.';
 
   @override
-  String syncPasskeyUnlockCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count passkeys unlock sync on new devices. Tap to add another.',
-      one: '1 passkey unlocks sync on new devices. Tap to add another.',
-    );
-    return '$_temp0';
+  String get syncLockedChoose =>
+      'Your data is end-to-end encrypted. Unlock it with one of these:';
+
+  @override
+  String get syncUseYourPasskey => 'Use your passkey';
+
+  @override
+  String get syncEnterRecoveryKey => 'Enter recovery key';
+
+  @override
+  String get syncBack => 'Back';
+
+  @override
+  String get syncSaveToFile => 'Save to file';
+
+  @override
+  String get syncRecoverySaved => 'Recovery key saved';
+
+  @override
+  String syncRecoveryFileTitle(String server) {
+    return 'Memuki recovery key for $server';
   }
+
+  @override
+  String get syncRecoveryMethods => 'Recovery methods';
+
+  @override
+  String get syncIsSetUp => 'Available';
+
+  @override
+  String get syncNotSetUp => 'Not set up';
+
+  @override
+  String get syncSetUp => 'Set up';
+
+  @override
+  String get syncPasskeyNeedsSignIn =>
+      'Add a passkey under Sign-in methods first.';
+
+  @override
+  String get syncPasskeyUnlockAnother => 'Add another passkey';
+
+  @override
+  String get syncRecoveryKeyNotHere =>
+      'Its words are on the device that made it. Tap to make a new one here.';
+
+  @override
+  String get syncManage => 'Manage';
 
   @override
   String get syncStorage => 'Storage';

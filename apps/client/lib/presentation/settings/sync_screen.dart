@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../sync/oauth.dart';
 import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
 import '../../sync/sync_account.dart';
 import '../components/animations.dart';
@@ -66,6 +67,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     });
     try {
       await action();
+    } on SignInCancelled catch (e) {
+      // Cancelled here, or the browser came back without signing in.
+      _log.info('sign-in cancelled: ${e.reason}');
     } on Exception catch (e) {
       _log.warning('sync action failed', e);
       if (mounted) setState(() => _error = failure);
@@ -188,7 +192,18 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   ),
               ],
             if (_busy && _methods != null)
-              Text(l10n.syncWaitingForBrowser, style: muted),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.syncWaitingForBrowser, style: muted),
+                  ),
+                  QuietButton(
+                    label: l10n.commonCancel,
+                    tone: QuietTone.neutral,
+                    onPressed: cancelBrowserSignIn,
+                  ),
+                ],
+              ),
             if (_error case final error?)
               Text(
                 error,

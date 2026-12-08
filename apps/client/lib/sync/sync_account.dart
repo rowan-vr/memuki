@@ -180,9 +180,18 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
       ),
       ref.read(openBrowserProvider),
     );
+    final opened = handoff == null
+        ? null
+        : await openPrfHandoff(handoff, code.query);
+    if (handoff != null && opened == null) {
+      _log.info(
+        'no passkey PRF output: ${code.query['prf_error'] ?? 'unreadable'} '
+        '(sent back: ${code.query.keys.join(', ')})',
+      );
+    }
     return (
       ProviderProof(code: code.code, codeVerifier: code.verifier),
-      handoff == null ? null : await openPrfHandoff(handoff, code.query),
+      opened,
     );
   }
 
@@ -308,7 +317,16 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// Adds a new passkey to the account. Needs a recent confirmation.
   Future<AccountInfo> addPasskey() => _authed((api, access) async {
     final ticket = await api.passkeyTicket(access, 'add');
-    await _passkeyProof(api, 'add', ticket: ticket);
+    final (_, prf) = await _passkeyProof(api, 'add', ticket: ticket, prf: true);
+    // When the new passkey gave its PRF secret, it unlocks sync right away.
+    final dataKey = await _storedDataKey();
+    if (prf != null && dataKey != null) {
+      await api.setPasskeySlot(
+        access,
+        prf.passkey,
+        await wrapForPasskey(dataKey, prf.output),
+      );
+    }
     return api.account(access);
   });
 
@@ -341,27 +359,52 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// without encryption is set up on the spot, with a new data key and
   /// recovery key, so the first device never has to do anything.
   Future<SyncKeyState> keyState() async {
-    if (await _storedDataKey() != null) return SyncKeyState.unlocked;
-    final slots = await _authed((api, access) => api.keySlots(access));
-    if (slots.slots.isNotEmpty) {
-      final prf = _signInPrf;
-      _signInPrf = null;
-      if (prf != null && await _unlockWithPrf(slots, prf)) {
-        return SyncKeyState.unlocked;
-      }
-      return SyncKeyState.locked;
+    if (await _storedDataKey() == null) {
+      final slots = await keySlots();
+      final unlocked = slots.slots.isEmpty
+          ? await _setUp()
+          : _signInPrf != null && await _unlockWithPrf(slots, _signInPrf!);
+      if (!unlocked) return SyncKeyState.locked;
     }
+    await _slotSignInPasskey();
+    return SyncKeyState.unlocked;
+  }
+
+  /// Sets the account's encryption up with a new data key and recovery key;
+  /// false when another device was first.
+  Future<bool> _setUp() async {
     final dataKey = newKey();
     final words = newRecoveryWords();
     final slot = await wrapForRecovery(dataKey, words);
     try {
       await _authed((api, access) => api.setUpKeys(access, slot));
     } on SyncApiException catch (e) {
-      if (e.conflict) return SyncKeyState.locked; // another device was first
+      if (e.conflict) return false;
       rethrow;
     }
     await _keep(dataKey, words);
-    return SyncKeyState.unlocked;
+    return true;
+  }
+
+  /// Gives the passkey this device signed in with a slot, when it has none,
+  /// now that this device has the data key: its PRF output came with the
+  /// sign-in, so this needs no prompt.
+  Future<void> _slotSignInPasskey() async {
+    final prf = _signInPrf;
+    final dataKey = await _storedDataKey();
+    if (prf == null || dataKey == null) return;
+    _signInPrf = null;
+    try {
+      final slots = await keySlots();
+      if (slots.slots.any((k) => listEquals(k.passkeyId, prf.passkey))) return;
+      final wrapped = await wrapForPasskey(dataKey, prf.output);
+      await _authed(
+        (api, access) => api.setPasskeySlot(access, prf.passkey, wrapped),
+      );
+    } on SyncApiException catch (e) {
+      // Only a convenience: the passkey can still be added in Settings.
+      _log.info('passkey slot not added: $e');
+    }
   }
 
   /// Unlocks this device with the account's recovery key. Throws
@@ -379,6 +422,7 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
       throw const WrongRecoveryKey();
     }
     await _keep(dataKey, recoveryWordsOf(entropy));
+    await _slotSignInPasskey();
   }
 
   /// The account's key slots.
