@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -9,6 +12,7 @@ import '../storage/providers.dart';
 import 'oauth.dart';
 import 'proto/memuki/sync/v1/accounts.pb.dart';
 import 'sync_api.dart';
+import 'sync_keys.dart';
 
 final _log = Logger('sync.account');
 
@@ -21,6 +25,23 @@ const _deviceKey = 'sync.device';
 const _refreshKey = 'sync.refreshToken';
 const _methodKey = 'sync.method';
 const _signedInKey = 'sync.signedInAt';
+const _dataKeyKey = 'sync.dataKey';
+const _recoveryKey = 'sync.recoveryWords';
+
+/// Where this device stands with the account's encryption.
+enum SyncKeyState {
+  /// This device has the data key.
+  unlocked,
+
+  /// The account's encryption is set up, but this device has no data key
+  /// yet: it unlocks with the recovery key.
+  locked,
+}
+
+/// Recovery words that don't open the account's recovery slot.
+class WrongRecoveryKey implements Exception {
+  const WrongRecoveryKey();
+}
 
 /// [SyncAccount.method] after signing in with a passkey.
 const passkeyMethod = 'passkey';
@@ -280,9 +301,132 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await _forget();
   }
 
+  Uint8List? _dataKey;
+  final _collectionKeys = <String, Uint8List>{};
+
+  Future<Uint8List?> _storedDataKey() async {
+    if (_dataKey case final key?) return key;
+    final stored = await ref.read(secureStorageProvider).read(key: _dataKeyKey);
+    return _dataKey = stored == null ? null : base64.decode(stored);
+  }
+
+  /// Where this device stands with the account's encryption. An account
+  /// without encryption is set up on the spot, with a new data key and
+  /// recovery key, so the first device never has to do anything.
+  Future<SyncKeyState> keyState() async {
+    if (await _storedDataKey() != null) return SyncKeyState.unlocked;
+    final slots = await _authed((api, access) => api.keySlots(access));
+    if (slots.slots.isNotEmpty) return SyncKeyState.locked;
+    final dataKey = newKey();
+    final words = newRecoveryWords();
+    final slot = await wrapForRecovery(dataKey, words);
+    try {
+      await _authed((api, access) => api.setUpKeys(access, slot));
+    } on SyncApiException catch (e) {
+      if (e.conflict) return SyncKeyState.locked; // another device was first
+      rethrow;
+    }
+    await _keep(dataKey, words);
+    return SyncKeyState.unlocked;
+  }
+
+  /// Unlocks this device with the account's recovery key. Throws
+  /// [WrongRecoveryKey] when [text] is not its words.
+  Future<void> unlock(String text) async {
+    final entropy = recoveryEntropy(text);
+    if (entropy == null) throw const WrongRecoveryKey();
+    final slots = await _authed((api, access) => api.keySlots(access));
+    final slot = slots.slots.where((s) => s.kind == 'recovery').firstOrNull;
+    if (slot == null) throw const WrongRecoveryKey();
+    final Uint8List dataKey;
+    try {
+      dataKey = await unwrapWithRecovery(slot.wrapped, entropy);
+    } on SealException {
+      throw const WrongRecoveryKey();
+    }
+    await _keep(dataKey, recoveryWordsOf(entropy));
+  }
+
+  /// Keeps the data key and recovery words in the keychain, and names this
+  /// device now that its name can be encrypted.
+  Future<void> _keep(Uint8List dataKey, List<String> words) async {
+    final storage = ref.read(secureStorageProvider);
+    await storage.write(key: _dataKeyKey, value: base64.encode(dataKey));
+    await storage.write(key: _recoveryKey, value: words.join(' '));
+    _dataKey = dataKey;
+    final deviceId = state!.deviceId;
+    final name = await seal(
+      dataKey,
+      utf8.encode(Platform.localHostname),
+      deviceNameContext(deviceId),
+    );
+    try {
+      await _authed((api, access) => api.nameDevice(access, name));
+    } on SyncApiException catch (e) {
+      // The name only helps tell devices apart; it is set again next unlock.
+      _log.info('device name not sent: $e');
+    }
+  }
+
+  /// The recovery key's words, as kept on this device.
+  // shortcut: shown without the system unlock, which Linux has no API for;
+  // ask for it (local_auth) on platforms that have one when their runners
+  // are added (#116).
+  Future<List<String>?> recoveryWords() async =>
+      (await ref.read(secureStorageProvider).read(key: _recoveryKey))
+          ?.split(' ');
+
+  /// Replaces the recovery key with a new one and answers its words. Needs
+  /// a recent confirmation (403 otherwise); the old words stop working.
+  Future<List<String>> replaceRecoveryKey() async {
+    final dataKey = (await _storedDataKey())!;
+    final words = newRecoveryWords();
+    final slot = await wrapForRecovery(dataKey, words);
+    await _authed((api, access) => api.replaceRecovery(access, slot));
+    await ref
+        .read(secureStorageProvider)
+        .write(key: _recoveryKey, value: words.join(' '));
+    return words;
+  }
+
+  /// [collection]'s key, made and stored on the server (wrapped) by the
+  /// first device to ask for it. Needs this device unlocked.
+  Future<Uint8List> collectionKey(String collection) async {
+    if (_collectionKeys[collection] case final key?) return key;
+    final dataKey = await _storedDataKey();
+    if (dataKey == null) throw StateError('sync is locked on this device');
+    final context = collectionKeyContext(collection);
+    final wrapped = await _authed(
+      (api, access) async => api.setCollectionKey(
+        access,
+        collection,
+        await seal(dataKey, newKey(), context),
+      ),
+    );
+    return _collectionKeys[collection] = await open(dataKey, wrapped, context);
+  }
+
+  /// [device]'s name, or null when it has none or this device can't read it.
+  Future<String?> deviceName(Device device) async {
+    final dataKey = await _storedDataKey();
+    if (dataKey == null || device.name.isEmpty) return null;
+    try {
+      return utf8.decode(
+        await open(dataKey, device.name, deviceNameContext(device.id)),
+      );
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<void> _forget() async {
     _access = null;
-    await ref.read(secureStorageProvider).delete(key: _refreshKey);
+    _dataKey = null;
+    _collectionKeys.clear();
+    final storage = ref.read(secureStorageProvider);
+    await storage.delete(key: _refreshKey);
+    await storage.delete(key: _dataKeyKey);
+    await storage.delete(key: _recoveryKey);
     final prefs = ref.read(devicePreferencesProvider);
     await prefs.setString(_accountKey, '');
     await prefs.setString(_deviceKey, '');

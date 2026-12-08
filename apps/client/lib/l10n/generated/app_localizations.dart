@@ -4150,6 +4150,96 @@ abstract class AppLocalizations {
   /// **'Signed out. Your data stays on this device.'**
   String get syncSignedOut;
 
+  /// Sync page: heading over the end-to-end encryption settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption'**
+  String get syncEncryption;
+
+  /// Sync page: heading when this device doesn't have the account's encryption key yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock sync on this device'**
+  String get syncLockedTitle;
+
+  /// Sync page: explains how to unlock a new device.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data is end-to-end encrypted. Enter the 24-word recovery key from one of your other devices (Settings → Sync → Recovery key).'**
+  String get syncLockedBody;
+
+  /// Sync page: label of the field for entering the recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key'**
+  String get syncRecoveryKeyField;
+
+  /// Sync page: button that unlocks this device with the recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get syncUnlock;
+
+  /// Sync page: error when the entered recovery key is wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t this account\'s recovery key. Check the words and their order.'**
+  String get syncWrongRecoveryKey;
+
+  /// Sync page: row that shows the recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key'**
+  String get syncRecoveryKey;
+
+  /// Sync page: under the recovery key row, while it is the account's only way to unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The only way to unlock sync on a new device for now. Keep a copy somewhere safe.'**
+  String get syncRecoveryKeyDetail;
+
+  /// Sync page: row that makes a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace recovery key'**
+  String get syncReplaceRecoveryKey;
+
+  /// Sync page: under the replace recovery key row.
+  ///
+  /// In en, this message translates to:
+  /// **'The old words stop working.'**
+  String get syncReplaceRecoveryKeyDetail;
+
+  /// Sync page: title of the dialog confirming a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the recovery key?'**
+  String get syncReplaceRecoveryTitle;
+
+  /// Sync page: body of the dialog confirming a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'You get 24 new words. The old ones stop working, so update any copy you kept. Devices already unlocked stay unlocked.'**
+  String get syncReplaceRecoveryBody;
+
+  /// Sync page: confirm button for replacing the recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get syncReplace;
+
+  /// Sync page: title of the dialog showing the recovery key's words.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recovery key'**
+  String get syncRecoveryWordsTitle;
+
+  /// Sync page: text above the recovery key's words.
+  ///
+  /// In en, this message translates to:
+  /// **'Write these words down, in order, and keep them somewhere safe. Anyone with them and access to your account can read your synced data.'**
+  String get syncRecoveryWordsBody;
+
   /// Sync page: heading over storage used.
   ///
   /// In en, this message translates to:

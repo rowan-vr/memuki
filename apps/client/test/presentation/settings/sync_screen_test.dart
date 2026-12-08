@@ -75,6 +75,14 @@ class FakeSync extends SyncAccountNotifier {
   @override
   Future<AccountInfo> account() => _do('account', () => info);
 
+  var keys = SyncKeyState.unlocked;
+
+  @override
+  Future<SyncKeyState> keyState() async => keys;
+
+  @override
+  Future<String?> deviceName(Device device) async => null;
+
   @override
   Future<DeviceList> devices() => _do(
     'devices',

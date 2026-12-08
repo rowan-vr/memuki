@@ -2812,6 +2812,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncSignedOut => 'Signed out. Your data stays on this device.';
 
   @override
+  String get syncEncryption => 'Encryption';
+
+  @override
+  String get syncLockedTitle => 'Unlock sync on this device';
+
+  @override
+  String get syncLockedBody =>
+      'Your data is end-to-end encrypted. Enter the 24-word recovery key from one of your other devices (Settings → Sync → Recovery key).';
+
+  @override
+  String get syncRecoveryKeyField => 'Recovery key';
+
+  @override
+  String get syncUnlock => 'Unlock';
+
+  @override
+  String get syncWrongRecoveryKey =>
+      'That isn\'t this account\'s recovery key. Check the words and their order.';
+
+  @override
+  String get syncRecoveryKey => 'Recovery key';
+
+  @override
+  String get syncRecoveryKeyDetail =>
+      'The only way to unlock sync on a new device for now. Keep a copy somewhere safe.';
+
+  @override
+  String get syncReplaceRecoveryKey => 'Replace recovery key';
+
+  @override
+  String get syncReplaceRecoveryKeyDetail => 'The old words stop working.';
+
+  @override
+  String get syncReplaceRecoveryTitle => 'Replace the recovery key?';
+
+  @override
+  String get syncReplaceRecoveryBody =>
+      'You get 24 new words. The old ones stop working, so update any copy you kept. Devices already unlocked stay unlocked.';
+
+  @override
+  String get syncReplace => 'Replace';
+
+  @override
+  String get syncRecoveryWordsTitle => 'Your recovery key';
+
+  @override
+  String get syncRecoveryWordsBody =>
+      'Write these words down, in order, and keep them somewhere safe. Anyone with them and access to your account can read your synced data.';
+
+  @override
   String get syncStorage => 'Storage';
 
   @override

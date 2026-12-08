@@ -8,6 +8,7 @@ import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
 import '../../sync/sync_account.dart';
 import '../../sync/sync_api.dart';
 import '../components/animations.dart';
+import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icons.dart';
 import '../components/notice.dart';
@@ -15,6 +16,7 @@ import '../components/panel.dart';
 import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
+import '../components/text_input.dart';
 import '../theme/app_theme.dart';
 import '../theme/spacing.dart';
 
@@ -37,6 +39,11 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   AccountInfo? _info;
   DeviceList? _devices;
   AuthMethods? _providers;
+  SyncKeyState? _keys;
+  Map<String, String> _names = const {};
+  final _recovery = TextEditingController();
+  bool _wrongRecovery = false;
+  bool _unlocking = false;
 
   SyncAccountNotifier get _sync => ref.read(syncAccountProvider.notifier);
 
@@ -46,19 +53,80 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
   }
 
+  @override
+  void dispose() {
+    _recovery.dispose();
+    super.dispose();
+  }
+
   Future<void> _reload() => _attempt(() async {
+    // Before the devices, so this device's name is set when it was just
+    // unlocked or set up.
+    final keys = await _sync.keyState();
     final (info, devices, providers) = await (
       _sync.account(),
       _sync.devices(),
       _sync.methods(widget.account.server),
     ).wait;
+    final names = {
+      for (final d in devices.devices)
+        d.id: ?await _sync.deviceName(d),
+    };
     if (mounted) {
       setState(() {
+        _keys = keys;
         _info = info;
         _devices = devices;
         _providers = providers;
+        _names = names;
       });
     }
+  });
+
+  Future<void> _unlock() async {
+    setState(() {
+      _unlocking = true;
+      _wrongRecovery = false;
+    });
+    try {
+      await _attempt(() async {
+        try {
+          await _sync.unlock(_recovery.text);
+          _recovery.clear();
+          await _reload();
+        } on WrongRecoveryKey {
+          if (mounted) setState(() => _wrongRecovery = true);
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _unlocking = false);
+    }
+  }
+
+  Future<void> _showRecoveryWords([List<String>? words]) => _attempt(() async {
+    words ??= await _sync.recoveryWords();
+    if (words == null || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    await showDetails(
+      context,
+      title: l10n.syncRecoveryWordsTitle,
+      body: _RecoveryWords(words: words!, intro: l10n.syncRecoveryWordsBody),
+    );
+  });
+
+  Future<void> _replaceRecovery() => _attempt(() async {
+    final l10n = AppLocalizations.of(context);
+    if (!await confirm(
+          context,
+          title: l10n.syncReplaceRecoveryTitle,
+          message: l10n.syncReplaceRecoveryBody,
+          confirm: l10n.syncReplace,
+        ) ||
+        !mounted ||
+        !await _confirmed()) {
+      return;
+    }
+    await _showRecoveryWords(await _sync.replaceRecoveryKey());
   });
 
   /// Runs [action], showing what went wrong as a notice.
@@ -237,6 +305,7 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final info = _info;
     final devices = _devices;
     if (info == null || devices == null) return const SizedBox.shrink();
+    if (_keys == SyncKeyState.locked) return _locked(l10n);
     final date = DateFormat.yMMMd(l10n.localeName);
     final muted = context.colors.textMuted;
     return Entrance(
@@ -244,6 +313,24 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: Spacing.xl),
+          SectionHeader(title: l10n.syncEncryption),
+          RowGroup(
+            children: [
+              ListRow(
+                leading: Icon(MemukiIcons.recoveryKey, color: muted),
+                title: l10n.syncRecoveryKey,
+                subtitle: l10n.syncRecoveryKeyDetail,
+                onTap: _showRecoveryWords,
+              ),
+              ListRow(
+                leading: Icon(MemukiIcons.replaceKey, color: muted),
+                title: l10n.syncReplaceRecoveryKey,
+                subtitle: l10n.syncReplaceRecoveryKeyDetail,
+                onTap: _replaceRecovery,
+              ),
+            ],
+          ),
           const SizedBox(height: Spacing.xl),
           SectionHeader(title: l10n.syncStorage),
           Panel(
@@ -288,9 +375,10 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
                 ListRow(
                   title: d.current
                       ? l10n.syncThisDevice
-                      : d.kind == DeviceKind.DEVICE_KIND_WEB
-                      ? l10n.syncDeviceWeb
-                      : l10n.syncDeviceApp,
+                      : _names[d.id] ??
+                            (d.kind == DeviceKind.DEVICE_KIND_WEB
+                                ? l10n.syncDeviceWeb
+                                : l10n.syncDeviceApp),
                   subtitle: l10n.syncDeviceLastSeen(
                     date.format(d.lastSeenAt.toDateTime().toLocal()),
                   ),
@@ -320,6 +408,95 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
       ),
     );
   }
+}
+
+extension on _SyncAccountSectionsState {
+  /// Asks for the recovery key, in place of the account's settings, while
+  /// this device can't read the account's data.
+  Widget _locked(AppLocalizations l10n) => Entrance(
+    index: 1,
+    child: Padding(
+      padding: const EdgeInsets.only(top: Spacing.xl),
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.syncLockedTitle, style: context.type.title),
+            const SizedBox(height: Spacing.sm),
+            Text(
+              l10n.syncLockedBody,
+              style: context.type.body.copyWith(
+                color: context.colors.textMuted,
+              ),
+            ),
+            const SizedBox(height: Spacing.lg),
+            TextInput(
+              controller: _recovery,
+              label: l10n.syncRecoveryKeyField,
+              error: _wrongRecovery ? l10n.syncWrongRecoveryKey : null,
+              onSubmitted: (_) => _unlock(),
+            ),
+            const SizedBox(height: Spacing.md),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Button(
+                label: l10n.syncUnlock,
+                icon: MemukiIcons.recoveryKey,
+                onPressed: _unlocking ? null : _unlock,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A recovery key's words, numbered, in columns, selectable for copying.
+class _RecoveryWords extends StatelessWidget {
+  const _RecoveryWords({required this.words, required this.intro});
+
+  final List<String> words;
+  final String intro;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        intro,
+        style: context.type.body.copyWith(color: context.colors.textMuted),
+      ),
+      const SizedBox(height: Spacing.lg),
+      SelectionArea(
+        child: Wrap(
+          spacing: Spacing.lg,
+          runSpacing: Spacing.sm,
+          children: [
+            for (final (i, w) in words.indexed)
+              SizedBox(
+                width: 120,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${i + 1}. ',
+                        style: TextStyle(color: context.colors.textMuted),
+                      ),
+                      TextSpan(text: '$w '),
+                    ],
+                  ),
+                  style: context.type.body.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 /// [bytes] in MB under a gigabyte, otherwise in GB.

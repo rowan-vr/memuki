@@ -102,7 +102,7 @@ func (s *server) collections(w http.ResponseWriter, r *http.Request, c *auth.Cla
 	}
 	res := &syncpb.CollectionList{}
 	for _, col := range list {
-		res.Collections = append(res.Collections, &syncpb.Collection{Id: col.ID, Seq: uint64(col.Seq), Bytes: uint64(col.Bytes)})
+		res.Collections = append(res.Collections, &syncpb.Collection{Id: col.ID, Seq: uint64(col.Seq), Bytes: uint64(col.Bytes), WrappedKey: col.WrappedKey})
 	}
 	writeProto(w, res)
 }

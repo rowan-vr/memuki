@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package memuki.sync.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/syncpb";
+
+// The account's data key, wrapped by the client for one way to unlock it. The
+// server never sees the data key unwrapped.
+message KeySlot {
+  string id = 1;
+  // "recovery": wrapped with a key derived from the recovery key's words.
+  string kind = 2;
+  // The wrapped data key, in the client's format.
+  bytes wrapped = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// GET /v1/keys: the account's key slots. An account has none until a device
+// sets up its encryption.
+//
+// POST /v1/keys sets the encryption up with the account's first slot, a
+// KeySlot of kind "recovery", and answers the list. When the account already
+// has slots (another device was first) it answers 409, and the device unlocks
+// with those instead.
+//
+// PUT /v1/keys/recovery replaces the recovery slot with a KeySlot (403 until
+// this device confirmed it's the owner) and answers the list.
+message KeySlotList {
+  repeated KeySlot slots = 1;
+}
+
+// PUT /v1/collections/{collection_id}/key: sets the collection's key, wrapped
+// by the data key, unless it has one already. Like a push, the first request
+// claims the collection ID for the account (404 for another account's).
+// Answers the key the collection has, which is another device's when that
+// device was first.
+message CollectionKey {
+  bytes wrapped_key = 1;
+}
+
+// PUT /v1/devices/current/name: names the device making the request, with
+// its name encrypted by the client. Answers 204.
+message DeviceName {
+  bytes name = 1;
+}
