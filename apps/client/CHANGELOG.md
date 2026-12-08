@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-alpha.2](https://github.com/rowan-vr/memuki/compare/client-v0.1.0-alpha.1...client-v0.1.0-alpha.2) (2026-12-08)
+
+
+### Features
+
+* show the release version in the client's settings and the server's startup log ([#289](https://github.com/rowan-vr/memuki/issues/289)) ([f912fca](https://github.com/rowan-vr/memuki/commit/f912fca79db9fa9266e1b1da9d82e9aad2b9da55))
+
 ## 0.1.0-alpha.1 (2026-12-08)
 
 
