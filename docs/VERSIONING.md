@@ -6,7 +6,7 @@ Each component Memuki ships has its own version and release. Components never ch
 
 | Component | Directory | Tag | Release workflow | Published as |
 |---|---|---|---|---|
-| Client | `apps/client` | `client-v1.2.3` | [`release-client.yml`](../.github/workflows/release-client.yml) | Linux builds (x64, arm64) attached to the GitHub release |
+| Client | `apps/client` | `client-v1.2.3` | [`release-client.yml`](../.github/workflows/release-client.yml) | Linux x64 build attached to the GitHub release |
 | Sync server | `services/sync-server` | `sync-v1.2.3` | [`release-sync.yml`](../.github/workflows/release-sync.yml) | Image `ghcr.io/rowan-vr/memuki-sync:1.2.3` |
 
 A new component, such as the catalog service planned for sharing, gets its own tag prefix (`catalog-v`), an entry in [`release-please-config.json`](../release-please-config.json), and a `release-<name>.yml` workflow.
