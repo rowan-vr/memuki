@@ -1,0 +1,100 @@
+name: Deploy sync server
+
+# Deploys a released sync server version to development, staging, or
+# production over SSH, where memuki-deploy (services/sync-server/deploy) does
+# the work. release.yml and release-promote.yml call it after every release;
+# run it by hand from the Actions tab to deploy another version, such as an
+# older one to roll back. Each run shows up as a deployment of its GitHub
+# environment. See "Deploying from GitHub" in docs/SELF_HOSTING.md.
+#
+# Needs the repository secret DEPLOY_SSH_KEY and the variables DEPLOY_HOST
+# (user@host) and DEPLOY_SSH_KNOWN_HOSTS.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to
+        type: choice
+        options: [development, staging, production]
+      version:
+        description: Sync server version, for example 0.1.0 or 0.2.0-dev.12
+        required: true
+
+# Named explicitly: in a called workflow, github.workflow is the caller's name.
+concurrency:
+  group: deploy-sync-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: ${{ inputs.version }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the inputs
+        run: |
+          [[ "$ENVIRONMENT" =~ ^(development|staging|production)$ ]] || {
+            echo "::error::Unknown environment: $ENVIRONMENT"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Not a version: $VERSION"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The files come from the deployed version's tag, so a rollback also
+      # rolls back the compose setup. Files older tags lack come from here.
+      - name: Collect the deploy files
+        run: |
+          git rev-parse --quiet --verify "refs/tags/sync-v$VERSION" > /dev/null || {
+            echo "::error::sync-v$VERSION is not a release"; exit 1; }
+          files=(compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge)
+          mkdir files
+          (cd services/sync-server/deploy && cp "${files[@]}" ../../../files/)
+          git archive "sync-v$VERSION" services/sync-server/deploy | tar -x --strip-components=3 -C files
+          tar -cf files.tar -C files "${files[@]}"
+
+      - name: Deploy over SSH
+        id: deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes "$HOST" "deploy $ENVIRONMENT $VERSION" < files.tar | tee output
+          domain=$(sed -n 's/^deployed .* on //p' output)
+          echo "url=https://$domain" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the new version answers
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          for _ in $(seq 30); do
+            curl -fsS "$URL/v1/info" 2> /dev/null | grep -aqF "$VERSION" && exit 0
+            sleep 5
+          done
+          echo "::error::$URL/v1/info does not report $VERSION after 150 seconds"
+          exit 1

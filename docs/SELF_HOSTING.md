@@ -78,11 +78,71 @@ sudo cp memuki-sync-update.service memuki-sync-update.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now memuki-sync-update.timer
 ```
 
-To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. `MEMUKI_VERSION` in `.env` chooses what to follow: `latest` (the default) for stable releases, `beta` or `alpha` for pre-releases, or a version such as `0.1.0` (the release tagged `sync-v0.1.0`) to stay on one release. Minor and patch releases keep accepting every sync protocol version the previous one did.
+To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. `MEMUKI_VERSION` in `.env` chooses what to follow: `latest` (the default) for releases, `rc`, `beta`, or `dev` for pre-releases, or a version such as `0.1.0` (the release tagged `sync-v0.1.0`) to stay on one release. Minor and patch releases keep accepting every sync protocol version the previous one did.
 
 Database migrations run when the server starts and only go forward, so going back to an older release after a migration needs the database from a backup.
 
 To build the image from source instead: `docker build -t ghcr.io/rowan-vr/memuki-sync:latest services/sync-server` in a checkout of this repository.
+
+## Deploying from GitHub
+
+The memuki.app servers are deployed from GitHub Actions instead of by the update timer: [`deploy-sync.yml`](../.github/workflows/deploy-sync.yml) connects over SSH and runs [`memuki-deploy`](../services/sync-server/deploy/memuki-deploy) on the machine. One machine runs three environments, each with its own database:
+
+| Environment | Domain | Gets |
+|---|---|---|
+| production | `sync.<domain>` | every release, when it is promoted |
+| staging | `sync.staging.<domain>` | every beta and release candidate |
+| development | `sync.dev.<domain>` | every dev release, so every push to `main` |
+
+Production is the stack in `/srv/memuki-sync`. Its Caddy also serves the other two, which run in `/srv/memuki-sync-staging` and `/srv/memuki-sync-development` and are created with an empty database and no sign-in providers on their first deploy. See [Channels](VERSIONING.md#channels) for which versions are released when.
+
+To deploy another version, such as an older one to roll back, run **Deploy sync server** from the Actions tab with the environment and the version. Each deploy shows up under the repository's environments and deployments. Migrations only go forward, so rolling back past a migration fails; see [Updates](#updates).
+
+### Setting up the machine
+
+1. Install production as described in [Install](#install), without the update timer, and add this line to `/srv/memuki-sync/.env`:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.edge.yaml
+   ```
+
+2. Point the A (and AAAA) records of `sync.staging.<domain>` and `sync.dev.<domain>` at the machine.
+
+3. Create the deploy user, which may run Docker, and give it the environments' directories. Docker access is equal to root access; the SSH key below can only run `memuki-deploy`.
+
+   ```sh
+   sudo useradd --system --create-home --shell /bin/sh --groups docker deploy
+   sudo chown -R deploy: /srv/memuki-sync
+   sudo install -d -o deploy -g deploy /srv/memuki-sync-staging /srv/memuki-sync-development
+   sudo curl -fsSL -o /usr/local/bin/memuki-deploy \
+     https://raw.githubusercontent.com/rowan-vr/memuki/main/services/sync-server/deploy/memuki-deploy
+   sudo chmod 755 /usr/local/bin/memuki-deploy
+   ```
+
+   Install `memuki-deploy` again the same way when it changes.
+
+4. Create a key pair on your own computer, and allow its public key to run only `memuki-deploy`:
+
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C github-deploy -f memuki-deploy-key
+   ```
+
+   On the machine, put this line in `/home/deploy/.ssh/authorized_keys` (directory mode 700, file mode 600, both owned by `deploy`), with the contents of `memuki-deploy-key.pub` at the end:
+
+   ```
+   command="/usr/local/bin/memuki-deploy",restrict ssh-ed25519 AAAA... github-deploy
+   ```
+
+5. Give the repository the private key and the machine's address, then delete the private key from your computer:
+
+   ```sh
+   gh secret set DEPLOY_SSH_KEY < memuki-deploy-key
+   gh variable set DEPLOY_HOST --body deploy@<machine>
+   ssh-keyscan <machine> | gh variable set DEPLOY_SSH_KNOWN_HOSTS
+   rm memuki-deploy-key
+   ```
+
+6. Deploy production once by hand (Actions → **Deploy sync server** → production, with the newest release). Staging and development are created by their first deploys.
 
 ## Firewall
 

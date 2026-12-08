@@ -1,0 +1,19 @@
+# The staging or development environment on a machine whose main stack
+# runs with compose.edge.yaml; that stack's Caddy serves it. memuki-deploy
+# creates its .env with COMPOSE_FILE=compose.yaml:compose.environment.yaml and
+# MEMUKI_ENVIRONMENT; see "Deploying from GitHub" in docs/SELF_HOSTING.md.
+name: memuki-sync-${MEMUKI_ENVIRONMENT:?set MEMUKI_ENVIRONMENT in .env}
+
+services:
+  server:
+    networks:
+      default:
+      edge:
+        aliases: ["${MEMUKI_ENVIRONMENT}-server"]
+  caddy:
+    profiles: [disabled]
+
+networks:
+  edge:
+    name: memuki-edge
+    external: true

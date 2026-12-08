@@ -1,0 +1,84 @@
+#!/bin/sh
+# Deploys a sync server version to one of this machine's environments. It is
+# the forced command of the deploy user's SSH key, so the key can do nothing
+# else; see "Deploying from GitHub" in docs/SELF_HOSTING.md. deploy-sync.yml
+# runs, with the deploy files of that version as a tar archive on stdin:
+#
+#   ssh deploy@host "deploy <production|staging|development> <version>"
+#
+# production is the stack in /srv/memuki-sync, set up by hand, whose Caddy
+# (compose.edge.yaml) also serves the other two. staging and development live
+# in /srv/memuki-sync-<name> on sync.staging.<domain> and sync.dev.<domain>
+# (production being sync.<domain>), and are created with an empty database on
+# their first deploy.
+set -euf
+
+main=/srv/memuki-sync
+files="compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge"
+
+fail() {
+  echo "memuki-deploy: $1" >&2
+  exit 2
+}
+
+# shellcheck disable=SC2086 # split into its words; globbing is off
+set -- ${SSH_ORIGINAL_COMMAND:-}
+if [ "$#" != 3 ] || [ "$1" != deploy ]; then
+  fail "usage: deploy <production|staging|development> <version>"
+fi
+name=$2
+version=$3
+case $name in
+  production) dir=$main label= ;;
+  staging) dir=$main-staging label=staging ;;
+  development) dir=$main-development label=dev ;;
+  *) fail "unknown environment: '$name'" ;;
+esac
+echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || fail "invalid version: '$version'"
+[ -f "$main/.env" ] || fail "$main/.env is missing; set up production first"
+
+# Creates staging or development: production's domain with the label after its
+# first part (sync.memuki.app gives sync.dev.memuki.app), a generated database
+# password, and a site in production's Caddy.
+create() {
+  main_domain=$(sed -n 's/^DOMAIN=//p' "$main/.env")
+  domain=${main_domain%%.*}.$label.${main_domain#*.}
+  mkdir -p "$dir"
+  (
+    umask 077
+    cat > "$dir/.env" << EOF
+DOMAIN=$domain
+POSTGRES_PASSWORD=$(tr -dc a-f0-9 < /dev/urandom | head -c 64)
+PASSKEY_RP_ID=
+STORAGE_QUOTA_MB=0
+MEMUKI_ENVIRONMENT=$name
+COMPOSE_FILE=compose.yaml:compose.environment.yaml
+MEMUKI_VERSION=$version
+EOF
+  )
+  cat > "$main/environments/$name.caddy" << EOF
+$domain {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy $name-server:8080
+}
+EOF
+  echo "created $name on $domain"
+}
+
+mkdir -p "$main/environments"
+[ -f "$dir/.env" ] || create
+cd "$dir"
+# Only the known deploy files are taken from the archive; .env stays as it is.
+# shellcheck disable=SC2086 # one argument per file
+tar -x --no-same-owner --no-same-permissions -f - $files
+if grep -q '^MEMUKI_VERSION=' .env; then
+  sed -i "s/^MEMUKI_VERSION=.*/MEMUKI_VERSION=$version/" .env
+else
+  echo "MEMUKI_VERSION=$version" >> .env
+fi
+docker compose pull --quiet
+docker compose up -d --remove-orphans
+(cd "$main" && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile.edge --adapter caddyfile)
+docker image prune -f > /dev/null
+echo "deployed $version to $name on $(sed -n 's/^DOMAIN=//p' .env)"

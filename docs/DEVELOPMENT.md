@@ -232,7 +232,7 @@ To run the server in production, see [Self-hosting](SELF_HOSTING.md).
 
 ## Releases
 
-The client and the sync server are versioned and released separately, through a release pull request kept up to date by release-please. See [Versioning and releases](VERSIONING.md).
+The client and the sync server are versioned and released separately: every push to `main` makes a dev release, and the Release promote workflow moves a component to beta, rc, and release. See [Versioning and releases](VERSIONING.md).
 
 ## IDE setup
 

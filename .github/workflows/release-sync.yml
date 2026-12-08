@@ -2,10 +2,9 @@ name: Release sync server
 
 # Publishes the sync server image to ghcr.io/rowan-vr/memuki-sync for a
 # sync-v* release, tagged with its version (sync-v1.2.3 → 1.2.3) and its
-# channel (alpha, beta, or latest). Called by release.yml and
+# channel (dev, beta, rc, or latest). Called by release.yml and
 # release-promote.yml when they create the release, or run by hand for an
-# existing tag. Servers pick it up through the update timer in
-# services/sync-server/deploy. See docs/VERSIONING.md and docs/SELF_HOSTING.md.
+# existing tag. See docs/VERSIONING.md and docs/SELF_HOSTING.md.
 
 on:
   workflow_call:
@@ -53,16 +52,16 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
-      # Besides its version, the image gets its channel's tag (alpha; beta for
-      # betas and release candidates; latest for stable releases) when it is
-      # the highest version in that channel, so a patch to an older stable
-      # release does not move `latest` back.
+      # Besides its version, the image gets its channel's tag (dev, beta, rc;
+      # latest for releases) when it is the highest version in that channel,
+      # so a patch to an older release does not move `latest` back.
       - name: Build and push for amd64 and arm64
         run: |
           version=${TAG#sync-v}
           case $version in
-            *-alpha.*) channel=alpha pattern='-alpha\.' ;;
-            *-beta.* | *-rc.*) channel=beta pattern='-(beta|rc)\.' ;;
+            *-dev.*) channel=dev pattern='-dev\.' ;;
+            *-beta.*) channel=beta pattern='-beta\.' ;;
+            *-rc.*) channel=rc pattern='-rc\.' ;;
             *-*) channel='' ;;
             *) channel=latest pattern='^[^-]*$' ;;
           esac

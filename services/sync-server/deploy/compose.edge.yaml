@@ -1,0 +1,15 @@
+# Lets this stack's Caddy also serve the environments deployed next to it on
+# the same machine (compose.environment.yaml), through the shared memuki-edge
+# network. Enabled with COMPOSE_FILE=compose.yaml:compose.edge.yaml in .env;
+# see "Deploying from GitHub" in docs/SELF_HOSTING.md.
+services:
+  caddy:
+    command: caddy run --config /etc/caddy/Caddyfile.edge --adapter caddyfile
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile.edge:ro
+      - ./environments:/etc/caddy/environments:ro
+    networks: [default, edge]
+
+networks:
+  edge:
+    name: memuki-edge
