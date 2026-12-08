@@ -78,7 +78,7 @@ sudo cp memuki-sync-update.service memuki-sync-update.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now memuki-sync-update.timer
 ```
 
-To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. To stay on one release, set `MEMUKI_VERSION` in `.env` to its version, such as `0.1.0` for the release tagged `sync-v0.1.0`. Minor and patch releases keep accepting every sync protocol version the previous one did. Pre-releases are published only under their version.
+To update by hand instead, run `sudo docker compose pull && sudo docker compose up -d`. `MEMUKI_VERSION` in `.env` chooses what to follow: `latest` (the default) for stable releases, `beta` or `alpha` for pre-releases, or a version such as `0.1.0` (the release tagged `sync-v0.1.0`) to stay on one release. Minor and patch releases keep accepting every sync protocol version the previous one did.
 
 Database migrations run when the server starts and only go forward, so going back to an older release after a migration needs the database from a backup.
 

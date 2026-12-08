@@ -1,0 +1,45 @@
+name: Backport
+
+# Copies a merged pull request to a release branch when it has the label
+# `backport release/<component>-X.Y` (created by release-promote.yml), as a new
+# pull request on that branch. Conflicts are reported on the original pull
+# request, to be backported by hand. See docs/VERSIONING.md.
+
+on:
+  pull_request_target:
+    types: [closed, labeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  backport:
+    name: Backport
+    if: >-
+      github.event.pull_request.merged &&
+      (github.event.action == 'closed' || startsWith(github.event.label.name, 'backport '))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      # Only the base branch's workflow files are checked out; the pull
+      # request's code is only cherry-picked, never run.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5.0.0
+        id: backport
+
+      - name: Run checks on the backport pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBERS: ${{ steps.backport.outputs.created_pull_numbers }}
+        run: |
+          for number in $NUMBERS; do
+            branch=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefName --jq .headRefName)
+            .github/scripts/run-checks.sh "$branch" client.yml server.yml compliance.yml codeql.yml
+          done
