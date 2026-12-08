@@ -41,3 +41,6 @@ jobs:
           allowlist: rowan-vr,dependabot[bot],github-actions[bot]
           create-file-commit-message: "chore: create CLA signatures file"
           signed-commit-message: "chore: $contributorName signed the CLA in #$pullRequestNo"
+          # release-please comments on its release pull request after merging
+          # it, which fails on a locked conversation.
+          lock-pullrequest-aftermerge: ${{ !startsWith(github.head_ref, 'release-please--') }}
