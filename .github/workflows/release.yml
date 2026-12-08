@@ -45,10 +45,9 @@ jobs:
         id: release
         env:
           BRANCH: ${{ github.ref_name }}
-          RUN: ${{ github.run_number }}
         run: |
           for component in client sync; do
-            read -r version from <<< "$(.github/scripts/versions.sh push "$component" "$BRANCH" "$RUN")"
+            read -r version from <<< "$(.github/scripts/versions.sh push "$component" "$BRANCH")"
             [[ -n "$version" ]] || continue
             .github/scripts/create-release.sh "$component" "$version" "$GITHUB_SHA" "$from"
             echo "$component=$component-v$version" >> "$GITHUB_OUTPUT"

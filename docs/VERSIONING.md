@@ -31,12 +31,12 @@ Each component is released on four channels:
 
 | Channel | Released from | Versions | Server image tag | Deployed to |
 |---|---|---|---|---|
-| Dev | every push to `main` | `0.2.0-dev.183`, `0.2.0-dev.184`, … | `dev` | development |
+| Dev | every push to `main` | `0.2.0-dev.1`, `0.2.0-dev.4`, … | `dev` | development |
 | Beta | `release/<component>-X.Y` | `0.1.0-beta.1`, `0.1.0-beta.2`, … | `beta` | staging |
 | RC | `release/<component>-X.Y` | `0.1.0-rc.1`, `0.1.0-rc.2`, … | `rc` | staging |
 | Release | `release/<component>-X.Y` | `0.1.0`, `0.1.1`, … | `latest` | production |
 
-The number of a dev release is the run number of the release workflow, so it goes up with every push. Only the newest 10 dev releases of each component are kept on GitHub; their images stay in the registry.
+The number of a dev release is the number of commits on `main` since the newest release branch was cut, so it restarts with each new version and skips the commits that did not change the component. Before the first release branch, it counts from the first commit. Only the newest 10 dev releases of each component are kept on GitHub; their images stay in the registry.
 
 Every server image is also tagged with its version. A channel tag moves only to the highest version in that channel, so a patch to an older release does not take `latest` from a newer one. Self-hosters choose a channel or a version with `MEMUKI_VERSION` (see [Self-hosting](SELF_HOSTING.md#updates)). The environments are described in [Deploying from GitHub](SELF_HOSTING.md#deploying-from-github).
 
