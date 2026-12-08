@@ -37,14 +37,14 @@ sync_remote() {
 commit apps/client/a "feat(client): first"
 commit services/sync-server/a "feat(sync): first"
 sync_remote
-check "0.1.0-dev.1 " push sync main 1
+check "0.1.0-dev.2 " push sync main
 git tag sync-v0.1.0-dev.1
 git tag client-v0.1.0-dev.1
 
 # Only a component with changes releases.
 commit services/sync-server/a "fix(sync): something"
-check "0.1.0-dev.2 sync-v0.1.0-dev.1" push sync main 2
-check "" push client main 2
+check "0.1.0-dev.3 sync-v0.1.0-dev.1" push sync main
+check "" push client main
 git tag sync-v0.1.0-dev.2
 sync_remote
 check "$(printf '### Fixes\n\n- something (%s)' "$(git rev-parse --short HEAD)")" notes sync sync-v0.1.0-dev.1 HEAD
@@ -56,20 +56,22 @@ git tag sync-v0.1.0-beta.1
 sync_remote
 check "0.2.0" next sync
 commit services/sync-server/a "feat(sync): next"
-check "0.2.0-dev.3 sync-v0.1.0-beta.1" push sync main 3
+check "0.2.0-dev.1 sync-v0.1.0-beta.1" push sync main
 
 # Fixes on the branch release beta.2; promoting gives rc.1, then the release.
+commit services/sync-server/a "fix(sync): more"
+check "0.2.0-dev.2 sync-v0.1.0-beta.1" push sync main
 git switch -q -c release/sync-0.1 sync-v0.1.0-beta.1
-check "" push sync release/sync-0.1 4
+check "" push sync release/sync-0.1
 commit services/sync-server/a "fix(sync): on the branch"
-check "0.1.0-beta.2 sync-v0.1.0-beta.1" push sync release/sync-0.1 4
+check "0.1.0-beta.2 sync-v0.1.0-beta.1" push sync release/sync-0.1
 git tag sync-v0.1.0-beta.2
 sync_remote
 check "$(printf 'branch=release/sync-0.1\nversion=0.1.0-rc.1\nsha=%s\nfrom=sync-v0.1.0-beta.2' "$(git rev-parse HEAD)")" promote sync rc
 git switch -q release/sync-0.1
 git tag sync-v0.1.0-rc.1
 commit services/sync-server/a "fix(sync): in rc"
-check "0.1.0-rc.2 sync-v0.1.0-rc.1" push sync release/sync-0.1 5
+check "0.1.0-rc.2 sync-v0.1.0-rc.1" push sync release/sync-0.1
 git tag sync-v0.1.0-rc.2
 sync_remote
 check "versions.sh: release/sync-0.1 is at 0.1.0-rc.2, not a beta" promote sync rc
@@ -84,7 +86,7 @@ git switch -q release/sync-0.1
 check "versions.sh: release/sync-0.1 has no changes since 0.1.0" promote sync release
 git switch -q release/sync-0.1
 commit services/sync-server/a "fix(sync): patch"
-check "" push sync release/sync-0.1 6
+check "" push sync release/sync-0.1
 sync_remote
 check "$(printf 'branch=release/sync-0.1\nversion=0.1.1\nsha=%s\nfrom=sync-v0.1.0' "$(git rev-parse HEAD)")" promote sync release
 

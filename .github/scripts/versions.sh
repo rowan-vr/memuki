@@ -3,7 +3,7 @@
 # release-promote.yml. See docs/VERSIONING.md. Needs a full clone (fetch-depth
 # 0) with the remote's release branches as refs/remotes/origin/release/*.
 #
-#   versions.sh push <component> <branch> <run-number>
+#   versions.sh push <component> <branch>
 #       The version a push to main or a release branch releases, and the tag
 #       its notes start from, as "version from-tag"; nothing when the push
 #       releases nothing.
@@ -15,6 +15,10 @@
 #       the component's files since the tag (or since the start).
 #   versions.sh next <component>
 #       The X.Y.0 that main's dev releases build towards.
+#
+# A dev release's number is the number of commits on main since the newest
+# release branch was cut (since the first commit before there is one), so it
+# restarts with each new version.
 set -euo pipefail
 
 fail() {
@@ -86,11 +90,13 @@ bump_pre() {
 }
 
 push() {
-  local component=$1 branch=$2 run=$3 from current
+  local component=$1 branch=$2 from current line range=HEAD
   if [[ "$branch" == main ]]; then
     from=$(newest_tag "$component" HEAD)
     changed_since "$component" "$from" || return 0
-    echo "$(next "$component")-dev.$run ${from:-}"
+    line=$(newest_line "$component")
+    [[ -z "$line" ]] || range=$(git merge-base HEAD "origin/release/$component-$line")..HEAD
+    echo "$(next "$component")-dev.$(git rev-list --count "$range") ${from:-}"
     return
   fi
   [[ "$branch" == "release/$component-"* ]] || return 0
