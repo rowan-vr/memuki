@@ -28,6 +28,10 @@ on:
         type: string
         required: true
   workflow_dispatch:
+    inputs:
+      tags:
+        description: Space-separated release tags to attach the SBOMs and notices to (optional)
+        required: false
 
 concurrency:
   # Named explicitly: in a called workflow, github.workflow is the caller's name.
