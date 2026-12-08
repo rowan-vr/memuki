@@ -134,8 +134,8 @@ jobs:
           jq --arg p "$CONFIG_PATH" --arg s "$STAGE" '
             del(.["bootstrap-sha"])
             | .packages |= {($p): (.[$p] | del(.["release-as"]))}
-            | if $s == "stable" then del(.versioning, .["prerelease-type"])
-              else .versioning = "prerelease" | .["prerelease-type"] = $s end
+            | if $s == "stable" then del(.versioning, .["prerelease-type"], .prerelease)
+              else .versioning = "prerelease" | .["prerelease-type"] = $s | .prerelease = true end
           ' release-please-config.json > config.json
           mv config.json release-please-config.json
           .github/scripts/open-pr.sh "$BRANCH" "release-setup/$TAG" \
