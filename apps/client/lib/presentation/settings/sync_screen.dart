@@ -90,10 +90,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     AppLocalizations.of(context).syncSignInFailed,
   );
 
-  Future<void> _signInWithPasskey({required bool create}) => _run(
-    () => ref
-        .read(syncAccountProvider.notifier)
-        .signInWithPasskey(_serverUri!, create: create),
+  Future<void> _signInWithPasskey() => _run(
+    () => ref.read(syncAccountProvider.notifier).signInWithPasskey(_serverUri!),
     AppLocalizations.of(context).syncSignInFailed,
   );
 
@@ -171,35 +169,23 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 for (final provider in methods.providers)
                   Padding(
                     padding: const EdgeInsets.only(bottom: Spacing.sm),
-                    child: Button(
+                    child: ProviderButton(
+                      provider: provider.id,
                       label: l10n.syncContinueWith(provider.name),
-                      kind: ButtonKind.secondary,
-                      expand: true,
                       onPressed: _busy ? null : () => _signIn(provider),
                     ),
                   ),
-                if (methods.passkeys) ...[
+                // The browser page also offers a new passkey account.
+                if (methods.passkeys)
                   Padding(
                     padding: const EdgeInsets.only(bottom: Spacing.sm),
                     child: Button(
                       label: l10n.syncContinueWithPasskey,
                       kind: ButtonKind.secondary,
                       expand: true,
-                      onPressed: _busy
-                          ? null
-                          : () => _signInWithPasskey(create: false),
+                      onPressed: _busy ? null : _signInWithPasskey,
                     ),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: QuietButton(
-                      label: l10n.syncCreateWithPasskey,
-                      onPressed: _busy
-                          ? null
-                          : () => _signInWithPasskey(create: true),
-                    ),
-                  ),
-                ],
               ],
             if (_busy && _methods != null)
               Text(l10n.syncWaitingForBrowser, style: muted),

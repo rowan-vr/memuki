@@ -209,14 +209,11 @@ void main() {
     expect(account(), isNull);
   });
 
-  test('passkeys sign in and create accounts on the server page', () async {
-    await sync().signInWithPasskey(server, create: true);
+  test('passkeys sign in on the server page', () async {
+    await sync().signInWithPasskey(server);
     expect(fake.opened.last.path, '/account/app/passkey');
-    expect(fake.opened.last.queryParameters['mode'], 'create');
-    expect(account()!.method, passkeyMethod);
-
-    await sync().signInWithPasskey(server, create: false);
     expect(fake.opened.last.queryParameters['mode'], 'signin');
+    expect(account()!.method, passkeyMethod);
   });
 
   test('refreshes an expired access token once for parallel calls', () async {

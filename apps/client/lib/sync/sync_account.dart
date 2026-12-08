@@ -151,13 +151,13 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await _signedIn(server, session, provider.name);
   }
 
-  /// Signs in to [server] with a passkey, or creates an account with a new
-  /// one, in the browser.
+  /// Signs in to [server] with a passkey in the browser, where the page also
+  /// offers creating an account with a new one.
   // shortcut: always the browser page; use the system passkey API on
   // Windows, macOS, Android, and iOS when their runners are added (#116).
-  Future<void> signInWithPasskey(Uri server, {required bool create}) async {
+  Future<void> signInWithPasskey(Uri server) async {
     final api = SyncApi(server, client: _client);
-    final proof = await _passkeyProof(api, create ? 'create' : 'signin');
+    final proof = await _passkeyProof(api, 'signin');
     await _signedIn(
       server,
       await api.codeSignIn(proof.code, proof.codeVerifier),

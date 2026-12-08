@@ -66,6 +66,10 @@ categorizations:
   # MPL-2.0 section 3.3 permits combination with the AGPL; modified MPL files stay MPL.
   - id: "MPL-2.0"
     categories: ["allow", "include-in-notice-file"]
+  # Sign-in provider logos (compliance/bundled/assets.spdx.yml): a trademark, not a licence. Used only on that
+  # provider's sign-in button, as its branding guidelines allow; listed in the notices for attribution.
+  - id: "LicenseRef-Trademark"
+    categories: ["allow", "include-in-notice-file"]
   # --- allow: fonts ---
   # OFL-1.1 permits bundling with software; the font may not be sold on its own.
   - id: "OFL-1.1"

@@ -2618,8 +2618,6 @@
   "@syncPasskey": {"description": "Sync page: the passkey sign-in method."},
   "syncContinueWithPasskey": "Continue with a passkey",
   "@syncContinueWithPasskey": {"description": "Sync page: sign-in button for an existing account's passkey."},
-  "syncCreateWithPasskey": "Create an account with a passkey",
-  "@syncCreateWithPasskey": {"description": "Sync page: quiet button creating a new account that signs in with a passkey."},
   "syncUsePasskey": "Use a passkey",
   "@syncUsePasskey": {"description": "Sync page: confirm-it's-you option using one of the account's passkeys."},
   "syncAddPasskeyDetail": "Create a new passkey in your browser",
