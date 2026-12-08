@@ -35,12 +35,15 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }}
     strategy:
+      # One platform failing does not cancel the others' builds.
+      fail-fast: false
       matrix:
+        # shortcut: no arm64, because Flutter publishes no Linux arm64 SDK for
+        # flutter-action to install; add it with an SDK cloned from git when
+        # someone asks for arm64 builds.
         include:
           - arch: x64
             runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: write
