@@ -8,7 +8,7 @@ set -euo pipefail
 branch=$1
 shift
 workflows=("$@")
-[ ${#workflows[@]} -gt 0 ] || workflows=(codeql.yml compliance.yml)
+[[ ${#workflows[@]} -gt 0 ]] || workflows=(codeql.yml compliance.yml)
 for workflow in "${workflows[@]}"; do
   gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$branch"
 done

@@ -19,7 +19,7 @@ git switch -qC "$branch"
 git commit -qam "$title"
 git push -qf origin "$branch"
 
-if [ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[].number')" ]; then
+if [[ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[].number')" ]]; then
   gh pr create --repo "$GITHUB_REPOSITORY" --base "$base" --head "$branch" --title "$title" --body "$body"
 fi
 "$(dirname "$0")/run-checks.sh" "$branch"
