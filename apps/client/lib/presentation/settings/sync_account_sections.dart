@@ -164,7 +164,8 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     words ??= await _sync.recoveryWords();
     if (words == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
+    // The dialog is on the root navigator, as showDialog puts it.
+    final navigator = Navigator.of(context, rootNavigator: true);
     await showDetails(
       context,
       title: l10n.syncRecoveryWordsTitle,
