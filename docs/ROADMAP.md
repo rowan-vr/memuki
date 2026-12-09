@@ -576,6 +576,10 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Decision | Direction | Status |
 |---|---|---|
 | Release channels | Dev, beta, and later stable builds of one app identity per platform; installing one channel replaces another. The channel is set at build time. Dev builds every merge to main, enables the Developer destination in release builds, and keeps its data in a separate folder, so it never migrates or changes the data of beta and stable. Beta builds tagged releases. On iOS, dev and beta are TestFlight groups (dev internal, beta internal or external); on Android, dev uses the internal testing track and beta the closed or open testing track | Proposed |
+| App identity | `net.memuki.memuki` on Android, iOS, and Linux, after memuki.net, the distribution domain. Store IDs cannot change after the first upload | Agreed |
+| Mobile sign-in redirect | A custom scheme, `net.memuki.memuki://callback`, opened in the system authentication session (ASWebAuthenticationSession, Custom Tabs) with PKCE, as RFC 8252 describes. A loopback server does not survive the app being suspended, and App Links or Universal Links would need files on every self-hosted server's domain. Desktop keeps the loopback redirect | Agreed |
+| Minimum OS versions | Flutter's defaults: Android 7.0 (API 24) and iOS 15 | Agreed |
+| Order | Runners; then adaptive navigation, touch review, and media in any order; then mobile sync and lifecycle; Android CI; release channels and store pipelines (Play Console, TestFlight); physical devices and the in-app Performance page | Agreed |
 
 ### Acceptance Criteria
 
