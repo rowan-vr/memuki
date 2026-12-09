@@ -29,6 +29,9 @@ func testServerPool(t *testing.T, opts Options) (http.Handler, *pgxpool.Pool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if opts.MediaDir == "" {
+		opts.MediaDir = t.TempDir()
+	}
 	return New(pool, keys, opts), pool
 }
 
