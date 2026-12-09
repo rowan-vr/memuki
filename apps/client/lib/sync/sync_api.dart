@@ -512,7 +512,9 @@ class SyncApi {
       final server = parseHttpDate(date).add(const Duration(milliseconds: 500));
       final received = DateTime.now();
       clockOffset = server.difference(
-        sent.add(Duration(microseconds: received.difference(sent).inMicroseconds ~/ 2)),
+        sent.add(
+          Duration(microseconds: received.difference(sent).inMicroseconds ~/ 2),
+        ),
       );
     } on FormatException {
       // Some proxies rewrite the header; sync works without it.
