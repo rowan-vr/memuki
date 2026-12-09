@@ -16,6 +16,7 @@ import (
 
 	"github.com/descope/virtualwebauthn"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
@@ -191,7 +192,8 @@ func methodCount(t *testing.T, h http.Handler, token string) int {
 
 func TestAppAccount(t *testing.T) {
 	fake, p := appProvider(t)
-	h, pool := testServerPool(t, Options{Providers: []*oidc.Provider{p}})
+	media := t.TempDir()
+	h, pool := testServerPool(t, Options{Providers: []*oidc.Provider{p}, MediaDir: media})
 	first, second := rand.Text(), rand.Text()
 	session := decode(t, nativeSignIn(t, h, nativeProof(t, h, fake, first)), &syncpb.Session{})
 	token := session.GetAccessToken()
@@ -240,8 +242,17 @@ func TestAppAccount(t *testing.T) {
 		t.Errorf("remove the only method: status %d", code)
 	}
 
+	// Deleting the account removes its media files too.
+	col := uuid.NewString()
+	decode(t, pushBatch(t, h, token, col, []byte("x")), &syncpb.PushResponse{})
+	if code := rawCall(h, "PUT", "/v1/collections/"+col+"/media/"+strings.Repeat("a", 64)+"/0", token, []byte("m")).Code; code != http.StatusNoContent {
+		t.Fatalf("media chunk: status %d", code)
+	}
 	if code := call(t, h, "DELETE", "/v1/account", token, nil).Code; code != http.StatusNoContent {
 		t.Fatalf("delete: status %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(media, col)); !os.IsNotExist(err) {
+		t.Errorf("media left after deleting the account: %v", err)
 	}
 	if code := call(t, h, "GET", "/v1/account", token, nil).Code; code != http.StatusUnauthorized {
 		t.Errorf("account after deleting: status %d", code)

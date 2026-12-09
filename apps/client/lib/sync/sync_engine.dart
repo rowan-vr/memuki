@@ -8,7 +8,10 @@ import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/ids.dart';
+import '../presentation/content/media.dart' show mediaFileProvider;
 import '../services/providers.dart';
+import '../storage/database.dart' show MediaAssetRow;
+import '../storage/media/media_store.dart';
 import '../storage/providers.dart';
 import '../storage/sync/sync_store.dart';
 import 'proto/memuki/sync/v1/batches.pb.dart';
@@ -75,8 +78,73 @@ class SyncStatus {
   );
 }
 
-/// What the running sync is doing.
-enum SyncPhase { checking, downloading, uploading, scheduling }
+/// What the running sync is doing. In the media phases, after the data is
+/// synced, the counts are files.
+enum SyncPhase {
+  checking,
+  downloading,
+  uploading,
+  scheduling,
+  mediaChecking,
+  mediaRemoving,
+  mediaUploading,
+  mediaDownloading;
+
+  bool get media => index >= mediaChecking.index;
+}
+
+/// The collections this device doesn't sync: their copy on the server was
+/// deleted, here or on another device. They stay on the device as they are.
+final unsyncedCollectionsProvider =
+    NotifierProvider<UnsyncedCollections, Set<CollectionId>>(
+      UnsyncedCollections.new,
+    );
+
+class UnsyncedCollections extends Notifier<Set<CollectionId>> {
+  static const _key = 'sync.unsynced';
+
+  @override
+  Set<CollectionId> build() => {
+    for (final id
+        in (ref.watch(devicePreferencesProvider).getString(_key) ?? '').split(
+          ' ',
+        ))
+      if (id.isNotEmpty) CollectionId.parse(id),
+  };
+
+  Future<void> _save(Set<CollectionId> ids) async {
+    state = ids;
+    await ref
+        .read(devicePreferencesProvider)
+        .setString(_key, ids.map((id) => '$id').join(' '));
+  }
+
+  /// Stops syncing [collection] on this device.
+  Future<void> stop(CollectionId collection) => _save({...state, collection});
+
+  /// Syncs [collection] again: it is uploaded in full, or merged with the
+  /// server's copy if another device synced it again.
+  Future<void> resume(CollectionId collection) async {
+    ref.read(syncAccountProvider.notifier).forgetCollectionKey('$collection');
+    await SyncStore(ref.read(databaseProvider)).reset(collection);
+    await _save({...state}..remove(collection));
+    unawaited(ref.read(syncEngineProvider.notifier).syncNow());
+  }
+
+  /// Deletes [collection]'s copy on the server, and stops syncing it on this
+  /// device; other devices stop when they find it gone.
+  Future<void> deleteFromServer(CollectionId collection) async {
+    // First, so a sync running now doesn't upload it again.
+    await stop(collection);
+    try {
+      await ref
+          .read(syncAccountProvider.notifier)
+          .authed((api, access) => api.deleteCollection(access, '$collection'));
+    } on SyncApiException catch (e) {
+      if (!e.notFound) rethrow;
+    }
+  }
+}
 
 /// Sync is waiting for this device to be unlocked.
 class SyncLocked implements Exception {
@@ -101,6 +169,9 @@ class SyncEngine extends Notifier<SyncStatus> {
 
   /// The server's chunk size for snapshots.
   static const _chunk = 1 << 20;
+
+  /// Plaintext per media chunk: sealed, it fits the server's 1 MiB.
+  static const _mediaChunk = _chunk - 64;
 
   /// A collection gets a new snapshot once its batches since the last one
   /// pass this, or twice the last snapshot's size if that is more.
@@ -145,7 +216,9 @@ class SyncEngine extends Notifier<SyncStatus> {
           .read(syncAccountProvider.notifier)
           .authed((api, access) => api.collections(access));
       var incoming = false;
+      final unsynced = ref.read(unsyncedCollectionsProvider);
       for (final c in list.collections) {
+        if (unsynced.contains(CollectionId.parse(c.id))) continue;
         final state = await store.state(CollectionId.parse(c.id));
         if (c.seq.toInt() > (state?.lastSeq ?? 0)) {
           incoming = true;
@@ -241,10 +314,15 @@ class SyncEngine extends Notifier<SyncStatus> {
     }
     final store = SyncStore(ref.read(databaseProvider));
     final list = await account.authed((api, access) => api.collections(access));
-    final remote = {for (final c in list.collections) c.id};
     await _resetLost(account, store, list.collections);
+    final unsynced = ref.read(unsyncedCollectionsProvider);
+    final remote = {
+      for (final c in list.collections)
+        if (!unsynced.contains(CollectionId.parse(c.id))) c.id,
+    };
     var incoming = 0;
     for (final c in list.collections) {
+      if (!remote.contains(c.id)) continue;
       final pulled = (await store.state(CollectionId.parse(c.id)))?.lastSeq;
       incoming += max(0, c.seq.toInt() - (pulled ?? 0));
     }
@@ -252,8 +330,8 @@ class SyncEngine extends Notifier<SyncStatus> {
     // data: it was never synced and holds no notes.
     final drop = <CollectionId>[];
     for (final id in await store.collections()) {
-      if (remote.isNotEmpty &&
-          !remote.contains('$id') &&
+      if (list.collections.isNotEmpty &&
+          !list.collections.any((c) => c.id == '$id') &&
           await store.state(id) == null &&
           !await store.hasNotes(id)) {
         drop.add(id);
@@ -276,6 +354,7 @@ class SyncEngine extends Notifier<SyncStatus> {
     }
     _phase(SyncPhase.uploading);
     for (final collection in await store.collections()) {
+      if (unsynced.contains(collection)) continue;
       await _push(
         account,
         store,
@@ -294,24 +373,32 @@ class SyncEngine extends Notifier<SyncStatus> {
       }
     }
     await _rebuild(store);
+    final synced = [
+      for (final c in pushed.collections)
+        if (!unsynced.contains(CollectionId.parse(c.id))) c,
+    ];
     try {
-      await _snapshots(account, store, pushed.collections);
+      await _snapshots(account, store, synced);
     } on Exception catch (e, s) {
       // The data is synced; the snapshot is tried again next sync.
       _log.warning('snapshot upload failed', e, s);
     }
+    await _media(account, store, synced);
   }
 
-  /// Starts over the collections the server lost or started again (deleted
-  /// from the account page, or a server restored from a backup), so this
-  /// device uploads all of them again, and records each collection's epoch.
+  /// Stops syncing the collections deleted from the server, and starts over
+  /// those the server started again (deleted and pushed again by another
+  /// device, or a server restored from a backup), so this device uploads all
+  /// of them again. Records each collection's epoch.
   Future<void> _resetLost(
     SyncAccountNotifier account,
     SyncStore store,
     List<Collection> collections,
   ) async {
     final epochs = {for (final c in collections) c.id: c};
+    final unsynced = ref.read(unsyncedCollectionsProvider.notifier);
     for (final id in await store.collections()) {
+      if (unsynced.state.contains(id)) continue;
       final local = await store.state(id);
       if (local == null) continue; // never synced: pushed as new
       final c = epochs['$id'];
@@ -324,6 +411,11 @@ class SyncEngine extends Notifier<SyncStatus> {
       };
       if (!lost) {
         if (local.epoch == null) await store.setEpoch(id, c!.epoch.toInt());
+        continue;
+      }
+      if (c == null && local.epoch != null) {
+        _log.info('$id was deleted from the server; no longer syncing it');
+        await unsynced.stop(id);
         continue;
       }
       _log.info('server lost $id; uploading it again');
@@ -379,6 +471,168 @@ class SyncEngine extends Notifier<SyncStatus> {
         // Another device's snapshot got there first.
         if (!e.conflict) rethrow;
       }
+    }
+  }
+
+  /// Moves media files between this device and the server: uploads the ones
+  /// the server lacks, downloads the ones this device lacks, and deletes the
+  /// server's copy of deleted ones and of ones no note uses any more (such
+  /// as a deleted deck's), which this device keeps until it cleans them up.
+  /// Every device works out the same from the synced data; one that has a
+  /// file uploads it again once a note uses it again. A file that fails is
+  /// logged and tried again next sync; the rest still move.
+  Future<void> _media(
+    SyncAccountNotifier account,
+    SyncStore store,
+    List<Collection> collections,
+  ) async {
+    final files = ref.read(mediaStoreProvider);
+    final removes = <(String, Future<void> Function())>[];
+    final uploads = <(String, Future<void> Function())>[];
+    final downloads = <(String, Future<void> Function())>[];
+    if (collections.isNotEmpty) _phase(SyncPhase.mediaChecking);
+    for (final c in collections) {
+      final collection = CollectionId.parse(c.id);
+      final key = await account.collectionKey(c.id);
+      final MediaList list;
+      try {
+        list = await account.authed(
+          (api, access) => api.mediaList(access, c.id),
+        );
+      } on SyncApiException catch (e) {
+        if (e.notFound) continue; // deleted since the list
+        rethrow;
+      }
+      final remote = {for (final o in list.objects) o.id: o};
+      final unused = await ref
+          .read(storageUsageServiceProvider)
+          .unusedMedia(collection);
+      for (final asset in await store.media(collection)) {
+        final object = mediaObjectId(key, asset.hash.value);
+        final there = remote[object];
+        if (asset.deleted || unused.contains(asset.hash)) {
+          if (there != null) {
+            removes.add((
+              'delete $object',
+              () => account.authed(
+                (api, access) => api.deleteMedia(access, c.id, object),
+              ),
+            ));
+          }
+        } else if (!await files.contains(collection, asset.hash)) {
+          if (there != null) {
+            downloads.add((
+              'download $object',
+              () => _download(account, files, collection, key, asset, there),
+            ));
+          }
+          // Neither has it: a device that does uploads it.
+        } else if (there == null) {
+          uploads.add((
+            'upload $object',
+            () => _upload(account, files, collection, key, asset, object),
+          ));
+        }
+      }
+    }
+    for (final (phase, jobs) in [
+      (SyncPhase.mediaRemoving, removes),
+      (SyncPhase.mediaUploading, uploads),
+      (SyncPhase.mediaDownloading, downloads),
+    ]) {
+      if (jobs.isEmpty) continue;
+      _phase(phase, jobs.length);
+      for (final (what, job) in jobs) {
+        try {
+          await job();
+        } on Exception catch (e, s) {
+          _log.warning('media $what failed', e, s);
+        }
+        _step();
+      }
+    }
+    if (downloads.isNotEmpty && ref.mounted) ref.invalidate(mediaFileProvider);
+  }
+
+  /// Uploads [asset]'s file as [object], skipping the chunks an interrupted
+  /// upload already stored.
+  Future<void> _upload(
+    SyncAccountNotifier account,
+    MediaStore files,
+    CollectionId collection,
+    Uint8List key,
+    MediaAssetRow asset,
+    String object,
+  ) async {
+    final chunks = max(1, (asset.sizeBytes + _mediaChunk - 1) ~/ _mediaChunk);
+    var staged = <int>{};
+    try {
+      final o = await account.authed(
+        (api, access) => api.media(access, '$collection', object),
+      );
+      if (o.committed) return;
+      staged = o.staged.toSet();
+    } on SyncApiException catch (e) {
+      if (!e.notFound) rethrow;
+    }
+    var index = 0;
+    await for (final piece in _pieces(
+      files.read(collection, asset.hash),
+      _mediaChunk,
+    )) {
+      if (index >= chunks) break; // longer than recorded: caught below
+      if (!staged.contains(index)) {
+        final i = index;
+        final data = await seal(
+          key,
+          piece,
+          mediaContext('$collection', object, i, i == chunks - 1),
+        );
+        await account.authed(
+          (api, access) =>
+              api.putMediaChunk(access, '$collection', object, i, data),
+        );
+      }
+      index++;
+    }
+    if (index != chunks) {
+      throw StateError(
+        'media file ${asset.hash} is not ${asset.sizeBytes} bytes',
+      );
+    }
+    await account.authed(
+      (api, access) => api.commitMedia(access, '$collection', object, chunks),
+    );
+  }
+
+  /// Downloads media file [object] into the media store, checking it is the
+  /// file [asset] names.
+  Future<void> _download(
+    SyncAccountNotifier account,
+    MediaStore files,
+    CollectionId collection,
+    Uint8List key,
+    MediaAssetRow asset,
+    MediaObject object,
+  ) async {
+    Stream<List<int>> plain() async* {
+      for (var i = 0; i < object.chunks; i++) {
+        final data = await account.authed(
+          (api, access) => api.mediaChunk(access, '$collection', object.id, i),
+        );
+        yield await open(
+          key,
+          data,
+          mediaContext('$collection', object.id, i, i == object.chunks - 1),
+        );
+      }
+    }
+
+    final stored = await files.put(collection, plain());
+    if (stored.hash != asset.hash) {
+      // shortcut: the wrong file stays in the store under its own hash,
+      // unused; only a device with the key could have made it.
+      throw StateError('media file ${object.id} is not ${asset.hash}');
     }
   }
 
@@ -536,4 +790,24 @@ class SyncEngine extends Notifier<SyncStatus> {
     await store.setPending(collection, null, null);
     _step();
   }
+}
+
+/// [bytes] cut into pieces of [size], the last one shorter; one empty piece
+/// for no bytes, so an empty file still has a chunk.
+Stream<Uint8List> _pieces(Stream<List<int>> bytes, int size) async* {
+  final buffer = BytesBuilder(copy: false);
+  var any = false;
+  await for (final chunk in bytes) {
+    var offset = 0;
+    while (offset < chunk.length) {
+      final take = min(size - buffer.length, chunk.length - offset);
+      buffer.add(chunk.sublist(offset, offset + take));
+      offset += take;
+      if (buffer.length == size) {
+        any = true;
+        yield buffer.takeBytes();
+      }
+    }
+  }
+  if (buffer.isNotEmpty || !any) yield buffer.takeBytes();
 }

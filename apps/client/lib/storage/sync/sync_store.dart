@@ -397,6 +397,20 @@ class SyncStore {
     return true;
   }
 
+  /// [collection]'s media files, deleted ones included, for syncing their
+  /// bytes.
+  Future<List<MediaAssetRow>> media(CollectionId collection) => (_db.select(
+    _db.mediaAssets,
+  )..where((m) => m.collectionId.equalsValue(collection))).get();
+
+  /// The names of local collections that aren't deleted.
+  Future<Map<CollectionId, String>> collectionNames() async => {
+    for (final c in await (_db.select(
+      _db.collections,
+    )..where((c) => c.deleted.not())).get())
+      c.id: c.name,
+  };
+
   /// Whether [collection] has any notes, deleted or not.
   Future<bool> hasNotes(CollectionId collection) async =>
       await (_db.select(_db.notes)

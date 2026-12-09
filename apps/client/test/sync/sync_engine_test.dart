@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +7,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:memuki/domain/ids.dart';
 import 'package:memuki/storage/device_preferences.dart';
+import 'package:memuki/storage/media/io_media_store.dart';
 import 'package:memuki/storage/providers.dart';
+import 'package:memuki/storage/repositories/media_repository.dart';
 import 'package:memuki/storage/sync/sync_store.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/batches.pb.dart';
@@ -48,11 +52,76 @@ class BatchServer {
   final epochs = <String, int>{};
   var _nextEpoch = 1;
 
+  /// Media chunks per collection and object, and the chunk count of the
+  /// committed ones.
+  final media = <String, Map<String, Map<int, List<int>>>>{};
+  final committed = <String, Map<String, int>>{};
+  final mediaPuts = <String>[];
+
+  /// Fails the next upload of this chunk index, as if the connection dropped.
+  int? failMediaChunk;
+
   /// Deletes [collection] from the server, like the account page does.
   void delete(String collection) {
-    for (final m in [batches, keys, snapshots, compacted, epochs]) {
+    for (final m in [batches, keys, snapshots, compacted, epochs, media]) {
       m.remove(collection);
     }
+    committed.remove(collection);
+  }
+
+  http.Response? _media(http.Request request, String collection) {
+    final match = RegExp(r'/media(?:/([0-9a-f]+))?(?:/(\d+))?$')
+        .firstMatch(request.url.path);
+    if (match == null) return null;
+    final object = match.group(1);
+    final index = int.tryParse(match.group(2) ?? '');
+    final objects = media.putIfAbsent(collection, () => {});
+    final done = committed.putIfAbsent(collection, () => {});
+    http.Response proto(GeneratedMessage m) =>
+        http.Response.bytes(m.writeToBuffer(), 200);
+    MediaObject describe(String id) => MediaObject(
+      id: id,
+      chunks: done[id] ?? 0,
+      committed: done.containsKey(id),
+      staged: objects[id]?.keys,
+    );
+    return switch ((request.method, object, index)) {
+      ('GET', null, _) => proto(
+        MediaList(objects: [for (final id in done.keys) describe(id)]),
+      ),
+      ('GET', final o?, null) =>
+        objects.containsKey(o)
+            ? proto(describe(o))
+            : http.Response('no such media file', 404),
+      ('PUT', final o?, final i?) => () {
+        if (failMediaChunk == i) {
+          failMediaChunk = null;
+          return http.Response('connection reset', 502);
+        }
+        mediaPuts.add('$o/$i');
+        if (!done.containsKey(o)) {
+          (objects[o] ??= {})[i] = request.bodyBytes;
+        }
+        return http.Response('', 204);
+      }(),
+      ('POST', final o?, null) => () {
+        final chunks = MediaCommit.fromBuffer(request.bodyBytes).chunks;
+        if (objects[o]?.length != chunks) {
+          return http.Response('incomplete', 409);
+        }
+        done[o] = chunks;
+        return http.Response('', 204);
+      }(),
+      ('GET', final o?, final i?) => switch (objects[o]?[i]) {
+        final data? when done.containsKey(o) => http.Response.bytes(data, 200),
+        _ => http.Response('no such chunk', 404),
+      },
+      ('DELETE', final o?, null) =>
+        objects.remove(o) != null && done.remove(o) != null
+            ? http.Response('', 204)
+            : http.Response('no such media file', 404),
+      _ => http.Response('not found', 404),
+    };
   }
 
   Future<http.Response> handle(http.Request request) async {
@@ -61,6 +130,15 @@ class BatchServer {
     final path = request.url.path;
     final collection = RegExp(r'^/v1/collections/([^/]+)/').firstMatch(path);
     final id = collection?.group(1);
+    if (id != null && path.contains('/media')) {
+      if (_media(request, id) case final response?) return response;
+    }
+    final deleted = RegExp(r'^/v1/collections/([^/]+)$').firstMatch(path);
+    if (request.method == 'DELETE' && deleted != null) {
+      final gone = !batches.containsKey(deleted.group(1));
+      delete(deleted.group(1)!);
+      return http.Response('', gone ? 404 : 204);
+    }
     return switch ((request.method, path)) {
       ('POST', '/v1/auth/refresh') => proto(
         Session(
@@ -90,6 +168,12 @@ class BatchServer {
                 snapshotSeq: snapshots[key]?.seq,
                 snapshotBytes: snapshots[key]?.bytes,
                 epoch: Int64(epochs.putIfAbsent(key, () => _nextEpoch++)),
+                mediaBytes: Int64(
+                  [
+                    for (final o in (media[key] ?? {}).values)
+                      for (final c in o.values) c.length,
+                  ].fold(0, (a, b) => a + b),
+                ),
               ),
           ],
         ),
@@ -193,12 +277,24 @@ void main() {
     });
   });
 
-  /// A signed-in device with its own database.
-  ({ProviderContainer container, Repositories repos}) device(String id) {
+  /// A signed-in device with its own database and media folder.
+  Future<
+    ({
+      ProviderContainer container,
+      Repositories repos,
+      IoMediaStore files,
+      MediaRepository media,
+    })
+  >
+  device(String id) async {
     final repos = Repositories(openTestDatabase());
+    final temp = await Directory.systemTemp.createTemp('memuki-sync-$id');
+    addTearDown(() => temp.delete(recursive: true));
+    final files = await IoMediaStore.open(temp);
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(repos.db),
+        mediaStoreProvider.overrideWithValue(files),
         devicePreferencesProvider.overrideWithValue(
           MemoryDevicePreferences({
             'sync.server': 'https://sync.test',
@@ -210,7 +306,12 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    return (container: container, repos: repos);
+    return (
+      container: container,
+      repos: repos,
+      files: files,
+      media: MediaRepository(repos.db, files),
+    );
   }
 
   Future<void> sync(ProviderContainer container) =>
@@ -218,7 +319,7 @@ void main() {
 
   test('a device pushes; another pulls it all and replaces its own empty '
       'starting collection', () async {
-    final a = device('a');
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
     final notes = [for (var i = 0; i < 5; i++) await seeded.addNote('n$i')];
     await sync(a.container);
@@ -226,7 +327,7 @@ void main() {
     expect(server.batches[seeded.id], isNotEmpty);
     expect(await SyncStore(a.repos.db).outboxRows(seeded.id), isEmpty);
 
-    final b = device('b');
+    final b = await device('b');
     final starting = await b.repos.seedCollection(name: 'Mine');
     final phases = <SyncPhase>[];
     b.container.listen(syncEngineProvider, (_, s) => phases.add(s.phase));
@@ -254,11 +355,11 @@ void main() {
   });
 
   test('changes on each device reach the other', () async {
-    final a = device('a');
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
     final (note, _) = await seeded.addNote('from a');
     await sync(a.container);
-    final b = device('b');
+    final b = await device('b');
     await sync(b.container);
 
     final field = seeded.noteType.fields.first.id;
@@ -273,7 +374,7 @@ void main() {
   test(
     'a push whose answer was lost is sent again as the same batch',
     () async {
-      final a = device('a');
+      final a = await device('a');
       final seeded = await a.repos.seedCollection();
       await seeded.addNote('hello');
       server.loseNextPushResponse = true;
@@ -296,7 +397,7 @@ void main() {
 
   test('a locked device waits without syncing', () async {
     FlutterSecureStorage.setMockInitialValues({'sync.refreshToken': 'r'});
-    final a = device('a');
+    final a = await device('a');
     await a.repos.seedCollection();
 
     await sync(a.container);
@@ -306,7 +407,7 @@ void main() {
   });
 
   test('shows local changes waiting to be pushed', () async {
-    final a = device('a');
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
     await sync(a.container);
     await pumpEventQueue();
@@ -323,7 +424,7 @@ void main() {
   test('a device uploads a snapshot once its batches grow large, and a new '
       'device starts from it', () async {
     server.bigBatches = true;
-    final a = device('a');
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
     final notes = [for (var i = 0; i < 3; i++) await seeded.addNote('n$i')];
     await sync(a.container);
@@ -333,7 +434,7 @@ void main() {
     await sync(a.container);
     expect(server.compacted['${seeded.id}'], 2);
 
-    final b = device('b');
+    final b = await device('b');
     await sync(b.container);
     expect(b.container.read(syncEngineProvider).error, isNull);
     for (final (note, card) in [...notes, later]) {
@@ -348,7 +449,7 @@ void main() {
     server
       ..bigBatches = true
       ..staleCommits = true;
-    final a = device('a');
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
     await seeded.addNote('hello');
     await sync(a.container);
@@ -356,41 +457,194 @@ void main() {
     expect(server.snapshots, isEmpty);
   });
 
-  test('a collection deleted from the server is uploaded again, and other '
-      'devices pull it all again', () async {
-    final a = device('a');
+  test('a collection deleted from the server stops syncing on every device, '
+      'and syncs again when asked', () async {
+    final a = await device('a');
     final seeded = await a.repos.seedCollection();
-    final notes = [for (var i = 0; i < 3; i++) await seeded.addNote('n$i')];
+    final (first, _) = await seeded.addNote('first');
     await sync(a.container);
-    final b = device('b');
+    final b = await device('b');
     await sync(b.container);
-    final before = server.batches['${seeded.id}']!.length;
 
-    server.delete('${seeded.id}');
+    await a.container
+        .read(unsyncedCollectionsProvider.notifier)
+        .deleteFromServer(seeded.id);
+    expect(server.batches['${seeded.id}'], isNull);
+    await seeded.addNote('only on a');
     await sync(a.container);
     expect(a.container.read(syncEngineProvider).error, isNull);
-    expect(server.batches['${seeded.id}'], isNotEmpty);
-    // More pushes take the new copy past B's old sequence number.
-    for (var i = 0; i < 4; i++) {
-      await seeded.addNote('more $i');
-      await sync(a.container);
-    }
-    expect(server.batches['${seeded.id}']!.length, greaterThan(before));
-    // Nothing starts over a second time.
-    final pushed = server.batches['${seeded.id}']!.length;
-    await sync(a.container);
-    expect(server.batches['${seeded.id}'], hasLength(pushed));
+    expect(server.batches['${seeded.id}'], isNull);
 
-    final late = await seeded.addNote('late');
+    // B finds it gone and stops too, keeping its copy.
+    await sync(b.container);
+    expect(b.container.read(unsyncedCollectionsProvider), {seeded.id});
+    expect(server.batches['${seeded.id}'], isNull);
+    expect((await b.repos.notes.note(first.id))?.fields, first.fields);
+    // Kept across restarts, in the device's preferences.
+    final prefs = b.container.read(devicePreferencesProvider);
+    expect(prefs.getString('sync.unsynced'), '${seeded.id}');
+
+    // A syncs it again: all of it goes up; B can sync it again too.
+    await a.container
+        .read(unsyncedCollectionsProvider.notifier)
+        .resume(seeded.id);
     await sync(a.container);
+    expect(a.container.read(unsyncedCollectionsProvider), isEmpty);
+    final (late, _) = await seeded.addNote('late');
+    await sync(a.container);
+    await b.container
+        .read(unsyncedCollectionsProvider.notifier)
+        .resume(seeded.id);
     await sync(b.container);
     expect(b.container.read(syncEngineProvider).error, isNull);
-    for (final (note, _) in [...notes, late]) {
-      expect((await b.repos.notes.note(note.id))?.fields, note.fields);
-    }
-    final settled = server.batches['${seeded.id}']!.length;
-    await sync(b.container);
-    await sync(a.container);
-    expect(server.batches['${seeded.id}'], hasLength(settled));
+    expect((await b.repos.notes.note(late.id))?.fields, late.fields);
+  });
+
+  test(
+    'deleting a collection the server no longer has is not an error',
+    () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      await a.container
+          .read(unsyncedCollectionsProvider.notifier)
+          .deleteFromServer(seeded.id);
+      expect(a.container.read(unsyncedCollectionsProvider), {seeded.id});
+    },
+  );
+
+  group('media', () {
+    Stream<List<int>> bytes(int length, [int seed = 0]) =>
+        Stream.value(List.generate(length, (i) => (i * 7 + seed) % 256));
+
+    Future<List<int>> read(IoMediaStore files, CollectionId c, ContentHash h) =>
+        files.read(c, h).expand((b) => b).toList();
+
+    test(
+      'files go up encrypted, in chunks, and come down on another device',
+      () async {
+        final a = await device('a');
+        final seeded = await a.repos.seedCollection();
+        // Over one chunk, so it is split; and an empty one.
+        final big = await a.media.addMedia(
+          seeded.id,
+          bytes(1536 * 1024),
+          name: 'big.mp3',
+        );
+        final empty = await a.media.addMedia(
+          seeded.id,
+          bytes(0),
+          name: 'empty.png',
+        );
+        await seeded.addNote('{audio big.mp3} {image empty.png}');
+        await sync(a.container);
+        expect(a.container.read(syncEngineProvider).error, isNull);
+        final objects = server.committed['${seeded.id}']!;
+        expect(objects.values.toSet(), {2, 1});
+        // The server sees neither the bytes nor the hash.
+        for (final MapEntry(:key, :value)
+            in server.media['${seeded.id}']!.entries) {
+          expect(key, isNot(big.hash.value));
+          expect(value[0]!.take(4), isNot([0, 7, 14, 21]));
+        }
+
+        final b = await device('b');
+        await sync(b.container);
+        expect(b.container.read(syncEngineProvider).error, isNull);
+        expect(
+          await read(b.files, seeded.id, big.hash),
+          await read(a.files, seeded.id, big.hash),
+        );
+        expect(await b.files.contains(seeded.id, empty.hash), isTrue);
+
+        // Nothing moves once both have everything.
+        final puts = server.mediaPuts.length;
+        await sync(a.container);
+        await sync(b.container);
+        expect(server.mediaPuts, hasLength(puts));
+      },
+    );
+
+    test(
+      'an interrupted upload resumes with the chunks the server lacks',
+      () async {
+        final a = await device('a');
+        final seeded = await a.repos.seedCollection();
+        await a.media.addMedia(seeded.id, bytes(2100 * 1024), name: 'a.mp3');
+        await seeded.addNote('{audio a.mp3}');
+        server.failMediaChunk = 2;
+        await sync(a.container);
+        // The data is synced; the file waits for the next sync.
+        expect(a.container.read(syncEngineProvider).error, isNull);
+        expect(server.committed['${seeded.id}'], isEmpty);
+        final sent = server.mediaPuts.map((p) => p.split('/').last).toList();
+        expect(sent, ['0', '1']);
+
+        await sync(a.container);
+        final resent = server.mediaPuts.skip(2).map((p) => p.split('/').last);
+        expect(resent, ['2']);
+        expect(server.committed['${seeded.id}']!.values, [3]);
+      },
+    );
+
+    test('media no note uses any more leaves the server, stays on the device, '
+        'and comes back when a note uses it again', () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final gone = await seeded.addDeck('Gone');
+      final asset = await a.media.addMedia(
+        seeded.id,
+        bytes(100),
+        name: 'x.mp3',
+      );
+      await seeded.addNote('{audio x.mp3}', deckId: gone.id);
+      await sync(a.container);
+      expect(server.committed['${seeded.id}'], hasLength(1));
+      final b = await device('b');
+      await sync(b.container);
+
+      await a.repos.collections.deleteDeck(gone.id);
+      await sync(a.container);
+      expect(server.committed['${seeded.id}'], isEmpty);
+      expect(await a.files.contains(seeded.id, asset.hash), isTrue);
+      // B agrees: it neither uploads it again nor fails.
+      await sync(b.container);
+      expect(server.committed['${seeded.id}'], isEmpty);
+      expect(b.container.read(syncEngineProvider).error, isNull);
+
+      await seeded.addNote('{audio x.mp3}');
+      await sync(a.container);
+      expect(server.committed['${seeded.id}'], hasLength(1));
+    });
+
+    test("a deleted file's server copy is deleted", () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final asset = await a.media.addMedia(seeded.id, bytes(10), name: 'x.png');
+      await seeded.addNote('{image x.png}');
+      await sync(a.container);
+      expect(server.committed['${seeded.id}'], hasLength(1));
+      await a.media.deleteMedia(seeded.id, asset.hash);
+      await sync(a.container);
+      expect(server.committed['${seeded.id}'], isEmpty);
+    });
+
+    test('a file that fails to download is tried again next sync', () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final asset = await a.media.addMedia(seeded.id, bytes(10), name: 'x.png');
+      await seeded.addNote('{image x.png}');
+      await sync(a.container);
+      final b = await device('b');
+      // Damaged on the server: it can't be opened.
+      final chunks = server.media['${seeded.id}']!.values.single;
+      final good = chunks[0]!;
+      chunks[0] = [...good]..last ^= 1;
+      await sync(b.container);
+      expect(b.container.read(syncEngineProvider).error, isNull);
+      expect(await b.files.contains(seeded.id, asset.hash), isFalse);
+      chunks[0] = good;
+      await sync(b.container);
+      expect(await b.files.contains(seeded.id, asset.hash), isTrue);
+    });
   });
 }

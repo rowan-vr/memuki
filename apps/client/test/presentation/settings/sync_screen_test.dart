@@ -1,17 +1,27 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:memuki/presentation/components/buttons.dart';
 import 'package:memuki/presentation/settings/sync_screen.dart';
+import 'package:memuki/storage/database.dart';
+import 'package:memuki/storage/device_preferences.dart';
+import 'package:memuki/storage/repositories/repositories.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/batches.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../helpers/pump_app.dart';
+import '../../helpers/test_database.dart' show SeedCollection;
 
 final dex = AuthProvider(id: 'dex', name: 'Dex', native: true);
 final apple = AuthProvider(id: 'apple', name: 'Apple');
@@ -53,10 +63,20 @@ class FakeSync extends SyncAccountNotifier {
   @override
   SyncAccount? build() => signedIn ? _account('Dex') : null;
 
-  /// Sync's own requests, as when the server can't be reached.
+  /// Answers sync's own requests; null when the server can't be reached.
+  MockClientHandler? handler;
+
   @override
-  Future<T> authed<T>(Future<T> Function(SyncApi api, String access) call) =>
-      _do('authed', () => throw const SyncApiException(null, 'offline'));
+  Future<T> authed<T>(Future<T> Function(SyncApi api, String access) call) {
+    if (handler case final handler?) {
+      calls.add('authed');
+      return call(
+        SyncApi(defaultSyncServer, client: MockClient(handler)),
+        'access',
+      );
+    }
+    return _do('authed', () => throw const SyncApiException(null, 'offline'));
+  }
 
   Future<T> _do<T>(String call, T Function() result) async {
     calls.add(call);
@@ -197,6 +217,8 @@ Future<FakeSync> _openSync(
   bool signedIn = false,
   bool verified = false,
   void Function(FakeSync)? setUp,
+  MemukiDatabase? database,
+  DevicePreferences? preferences,
 }) async {
   final fake = FakeSync(signedIn: signedIn);
   setUp?.call(fake);
@@ -204,6 +226,8 @@ Future<FakeSync> _openSync(
   await tester.pumpApp(
     size: const Size(1280, 1800),
     overrides: [syncAccountProvider.overrideWith(() => fake)],
+    database: database,
+    preferences: preferences,
   );
   await tester.tap(find.text('Settings').first);
   await tester.pumpAndSettle();
@@ -537,5 +561,69 @@ void main() {
     await _tap(tester, find.text('Unlock'));
     expect(fake.calls, contains('unlock code ABCD-EFGH-JKMN'));
     expect(find.text('Recovery methods'), findsOne);
+  });
+
+  syncTest('lists collections on the server with their size, deletes one '
+      'there, and syncs a collection that stopped again', (tester) async {
+    final db = MemukiDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    addTearDown(db.close);
+    final repos = Repositories(db);
+    final japanese = await repos.seedCollection(name: 'Japanese');
+    final old = await repos.seedCollection(name: 'Old notes');
+    final requests = <String>[];
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      database: db,
+      preferences: MemoryDevicePreferences({'sync.unsynced': '${old.id}'}),
+      setUp: (fake) => fake.handler = (request) async {
+        requests.add('${request.method} ${request.url.path}');
+        return switch (request.method) {
+          'DELETE' => http.Response('', 204),
+          _ => http.Response.bytes(
+            CollectionList(
+              collections: [
+                Collection(
+                  id: '${japanese.id}',
+                  bytes: Int64(1 << 20),
+                  mediaBytes: Int64(2 << 20),
+                ),
+              ],
+            ).writeToBuffer(),
+            200,
+          ),
+        };
+      },
+    );
+    expect(find.text('Japanese'), findsOneWidget);
+    expect(find.text('3.0 MB'), findsOneWidget);
+    expect(find.text('Collections not synced'), findsOneWidget);
+    expect(find.text('Old notes'), findsOneWidget);
+    expect(
+      find.text('Only on this device. Not synced to the server.'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, find.bySemanticsLabel('Delete from server'));
+    expect(find.text('Delete Japanese from the server?'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(Button, 'Delete from server'));
+    expect(requests, contains('DELETE /v1/collections/${japanese.id}'));
+    expect(fake.calls, contains('authed'));
+    // It stops syncing here, so it moves to the collections not synced.
+    expect(
+      find.text('Only on this device. Not synced to the server.'),
+      findsNWidgets(2),
+    );
+
+    await _tap(tester, find.widgetWithText(Button, 'Sync').first);
+    expect(
+      find.text('Only on this device. Not synced to the server.'),
+      findsOneWidget,
+    );
   });
 }

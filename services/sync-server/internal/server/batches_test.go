@@ -266,3 +266,78 @@ func TestSnapshotOverAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaOverAPI(t *testing.T) {
+	h := testServer(t, Options{DevSignIn: true})
+	me := devSignIn(t, h).GetAccessToken()
+	col := uuid.NewString()
+	decode(t, pushBatch(t, h, me, col, []byte("x")), &syncpb.PushResponse{})
+	obj := strings.Repeat("c", 64)
+	base := "/v1/collections/" + col + "/media"
+
+	if code := call(t, h, "GET", base+"/"+obj, me, nil).Code; code != http.StatusNotFound {
+		t.Errorf("before upload: status %d", code)
+	}
+	if code := rawCall(h, "PUT", base+"/"+obj+"/1", me, []byte("dia")).Code; code != http.StatusNoContent {
+		t.Fatalf("chunk 1: status %d", code)
+	}
+	o := decode(t, call(t, h, "GET", base+"/"+obj, me, nil), &syncpb.MediaObject{})
+	if o.GetCommitted() || len(o.GetStaged()) != 1 || o.GetStaged()[0] != 1 {
+		t.Errorf("staged: %v", o)
+	}
+	if code := call(t, h, "POST", base+"/"+obj, me, &syncpb.MediaCommit{Chunks: 2}).Code; code != http.StatusConflict {
+		t.Errorf("commit with a chunk missing: status %d", code)
+	}
+	if code := rawCall(h, "PUT", base+"/"+obj+"/0", me, []byte("me")).Code; code != http.StatusNoContent {
+		t.Fatalf("chunk 0: status %d", code)
+	}
+	if code := call(t, h, "POST", base+"/"+obj, me, &syncpb.MediaCommit{Chunks: 2}).Code; code != http.StatusNoContent {
+		t.Fatalf("commit: status %d", code)
+	}
+	if o := decode(t, call(t, h, "GET", base+"/"+obj, me, nil), &syncpb.MediaObject{}); !o.GetCommitted() || o.GetChunks() != 2 || o.GetBytes() != 5 {
+		t.Errorf("committed: %v", o)
+	}
+	list := decode(t, call(t, h, "GET", base, me, nil), &syncpb.MediaList{})
+	if len(list.GetObjects()) != 1 || list.GetObjects()[0].GetId() != obj || !list.GetObjects()[0].GetCommitted() {
+		t.Errorf("list: %v", list)
+	}
+	if rec := call(t, h, "GET", base+"/"+obj+"/1", me, nil); rec.Code != http.StatusOK || rec.Body.String() != "dia" {
+		t.Errorf("chunk: status %d, %q", rec.Code, rec.Body.String())
+	}
+	cols := decode(t, call(t, h, "GET", "/v1/collections", me, nil), &syncpb.CollectionList{})
+	if c := cols.GetCollections()[0]; c.GetMediaBytes() != 5 {
+		t.Errorf("collection: %v", c)
+	}
+	if code := call(t, h, "DELETE", base+"/"+obj, me, nil).Code; code != http.StatusNoContent {
+		t.Errorf("delete: status %d", code)
+	}
+	if code := call(t, h, "DELETE", base+"/"+obj, me, nil).Code; code != http.StatusNotFound {
+		t.Errorf("delete again: status %d", code)
+	}
+
+	cases := []struct {
+		name, method, path string
+		body               []byte
+		want               int
+	}{
+		{"chunk with a bad object ID", "PUT", base + "/nope/0", []byte("x"), http.StatusNotFound},
+		{"chunk with a negative index", "PUT", base + "/" + obj + "/-1", []byte("x"), http.StatusNotFound},
+		{"chunk past the last index", "PUT", base + "/" + obj + "/4096", []byte("x"), http.StatusNotFound},
+		{"empty chunk", "PUT", base + "/" + obj + "/0", nil, http.StatusBadRequest},
+		{"chunk over 1 MiB", "PUT", base + "/" + obj + "/0", make([]byte, batches.MaxBatch+1), http.StatusRequestEntityTooLarge},
+		{"chunk that isn't there", "GET", base + "/" + obj + "/0", nil, http.StatusNotFound},
+		{"chunk with a bad index", "GET", base + "/" + obj + "/x", nil, http.StatusNotFound},
+		{"list of a bad collection ID", "GET", "/v1/collections/nope/media", nil, http.StatusNotFound},
+		{"malformed commit", "POST", base + "/" + obj, []byte("\xff\xff"), http.StatusBadRequest},
+	}
+	for _, c := range cases {
+		if code := rawCall(h, c.method, c.path, me, c.body).Code; code != c.want {
+			t.Errorf("%s: status %d, want %d", c.name, code, c.want)
+		}
+	}
+	for name, bad := range map[string]*syncpb.MediaCommit{"no chunks": {}, "too many": {Chunks: 5000}} {
+		if code := call(t, h, "POST", base+"/"+obj, me, bad).Code; code != http.StatusBadRequest {
+			t.Errorf("commit with %s: status %d", name, code)
+		}
+	}
+}

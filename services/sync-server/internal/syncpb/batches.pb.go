@@ -305,7 +305,9 @@ type Collection struct {
 	// When the server created the collection, in microseconds since the Unix
 	// epoch. It changes when the collection is deleted from the server and
 	// pushed again, which tells a device to upload all of it again.
-	Epoch         int64 `protobuf:"varint,7,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	Epoch int64 `protobuf:"varint,7,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// The size of the collection's media files, uploaded or being uploaded.
+	MediaBytes    uint64 `protobuf:"varint,8,opt,name=media_bytes,json=mediaBytes,proto3" json:"media_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -385,6 +387,13 @@ func (x *Collection) GetSnapshotBytes() uint64 {
 func (x *Collection) GetEpoch() int64 {
 	if x != nil {
 		return x.Epoch
+	}
+	return 0
+}
+
+func (x *Collection) GetMediaBytes() uint64 {
+	if x != nil {
+		return x.MediaBytes
 	}
 	return 0
 }
@@ -530,6 +539,176 @@ func (x *Snapshot) GetBytes() uint64 {
 	return 0
 }
 
+// GET /v1/collections/{id}/media: the collection's uploaded media files.
+type MediaList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Objects       []*MediaObject         `protobuf:"bytes,1,rep,name=objects,proto3" json:"objects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaList) Reset() {
+	*x = MediaList{}
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaList) ProtoMessage() {}
+
+func (x *MediaList) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaList.ProtoReflect.Descriptor instead.
+func (*MediaList) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_batches_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *MediaList) GetObjects() []*MediaObject {
+	if x != nil {
+		return x.Objects
+	}
+	return nil
+}
+
+// A media file, encrypted by the client in chunks of at most 1 MiB. Its ID is
+// a keyed hash of its contents that only the account's devices can compute.
+type MediaObject struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Chunks uint32                 `protobuf:"varint,2,opt,name=chunks,proto3" json:"chunks,omitempty"`
+	Bytes  uint64                 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// False while it is being uploaded.
+	Committed bool `protobuf:"varint,4,opt,name=committed,proto3" json:"committed,omitempty"`
+	// The chunks stored so far, for resuming an upload (GET …/media/{object}).
+	Staged        []uint32 `protobuf:"varint,5,rep,packed,name=staged,proto3" json:"staged,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaObject) Reset() {
+	*x = MediaObject{}
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaObject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaObject) ProtoMessage() {}
+
+func (x *MediaObject) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaObject.ProtoReflect.Descriptor instead.
+func (*MediaObject) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_batches_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *MediaObject) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MediaObject) GetChunks() uint32 {
+	if x != nil {
+		return x.Chunks
+	}
+	return 0
+}
+
+func (x *MediaObject) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *MediaObject) GetCommitted() bool {
+	if x != nil {
+		return x.Committed
+	}
+	return false
+}
+
+func (x *MediaObject) GetStaged() []uint32 {
+	if x != nil {
+		return x.Staged
+	}
+	return nil
+}
+
+// POST /v1/collections/{id}/media/{object}: the upload is complete.
+type MediaCommit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Chunks        uint32                 `protobuf:"varint,1,opt,name=chunks,proto3" json:"chunks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaCommit) Reset() {
+	*x = MediaCommit{}
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaCommit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaCommit) ProtoMessage() {}
+
+func (x *MediaCommit) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaCommit.ProtoReflect.Descriptor instead.
+func (*MediaCommit) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_batches_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *MediaCommit) GetChunks() uint32 {
+	if x != nil {
+		return x.Chunks
+	}
+	return 0
+}
+
 var File_memuki_sync_v1_batches_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_batches_proto_rawDesc = "" +
@@ -548,7 +727,7 @@ const file_memuki_sync_v1_batches_proto_rawDesc = "" +
 	"\bbatch_id\x18\x02 \x01(\tR\abatchId\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\"N\n" +
 	"\x0eCollectionList\x12<\n" +
-	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"\xc5\x01\n" +
+	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"\xe6\x01\n" +
 	"\n" +
 	"Collection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
@@ -558,7 +737,9 @@ const file_memuki_sync_v1_batches_proto_rawDesc = "" +
 	"wrappedKey\x12!\n" +
 	"\fsnapshot_seq\x18\x05 \x01(\x04R\vsnapshotSeq\x12%\n" +
 	"\x0esnapshot_bytes\x18\x06 \x01(\x04R\rsnapshotBytes\x12\x14\n" +
-	"\x05epoch\x18\a \x01(\x03R\x05epoch\"W\n" +
+	"\x05epoch\x18\a \x01(\x03R\x05epoch\x12\x1f\n" +
+	"\vmedia_bytes\x18\b \x01(\x04R\n" +
+	"mediaBytes\"W\n" +
 	"\x0eSnapshotCommit\x12\x1b\n" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x16\n" +
@@ -567,7 +748,17 @@ const file_memuki_sync_v1_batches_proto_rawDesc = "" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x16\n" +
 	"\x06chunks\x18\x03 \x01(\rR\x06chunks\x12\x14\n" +
-	"\x05bytes\x18\x04 \x01(\x04R\x05bytesBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
+	"\x05bytes\x18\x04 \x01(\x04R\x05bytes\"B\n" +
+	"\tMediaList\x125\n" +
+	"\aobjects\x18\x01 \x03(\v2\x1b.memuki.sync.v1.MediaObjectR\aobjects\"\x81\x01\n" +
+	"\vMediaObject\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06chunks\x18\x02 \x01(\rR\x06chunks\x12\x14\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x1c\n" +
+	"\tcommitted\x18\x04 \x01(\bR\tcommitted\x12\x16\n" +
+	"\x06staged\x18\x05 \x03(\rR\x06staged\"%\n" +
+	"\vMediaCommit\x12\x16\n" +
+	"\x06chunks\x18\x01 \x01(\rR\x06chunksBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
 
 var (
 	file_memuki_sync_v1_batches_proto_rawDescOnce sync.Once
@@ -581,7 +772,7 @@ func file_memuki_sync_v1_batches_proto_rawDescGZIP() []byte {
 	return file_memuki_sync_v1_batches_proto_rawDescData
 }
 
-var file_memuki_sync_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_memuki_sync_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_memuki_sync_v1_batches_proto_goTypes = []any{
 	(*PushRequest)(nil),    // 0: memuki.sync.v1.PushRequest
 	(*PushResponse)(nil),   // 1: memuki.sync.v1.PushResponse
@@ -591,15 +782,19 @@ var file_memuki_sync_v1_batches_proto_goTypes = []any{
 	(*Collection)(nil),     // 5: memuki.sync.v1.Collection
 	(*SnapshotCommit)(nil), // 6: memuki.sync.v1.SnapshotCommit
 	(*Snapshot)(nil),       // 7: memuki.sync.v1.Snapshot
+	(*MediaList)(nil),      // 8: memuki.sync.v1.MediaList
+	(*MediaObject)(nil),    // 9: memuki.sync.v1.MediaObject
+	(*MediaCommit)(nil),    // 10: memuki.sync.v1.MediaCommit
 }
 var file_memuki_sync_v1_batches_proto_depIdxs = []int32{
 	3, // 0: memuki.sync.v1.BatchPage.batches:type_name -> memuki.sync.v1.Batch
 	5, // 1: memuki.sync.v1.CollectionList.collections:type_name -> memuki.sync.v1.Collection
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	9, // 2: memuki.sync.v1.MediaList.objects:type_name -> memuki.sync.v1.MediaObject
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_memuki_sync_v1_batches_proto_init() }
@@ -613,7 +808,7 @@ func file_memuki_sync_v1_batches_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_memuki_sync_v1_batches_proto_rawDesc), len(file_memuki_sync_v1_batches_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

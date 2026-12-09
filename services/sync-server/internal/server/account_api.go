@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -168,5 +169,18 @@ func (s *server) deleteAccountApp(w http.ResponseWriter, r *http.Request, c *aut
 		internalError(w, r, err)
 		return
 	}
+	s.sweepMedia(r)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// sweepMedia removes the media files of a deleted account's collections. The
+// account is gone either way; files left by a failure here go at the next
+// start.
+//
+// shortcut: reads every collection directory; collect the account's
+// collections before deleting it if the media directory grows large.
+func (s *server) sweepMedia(r *http.Request) {
+	if err := s.batches.SweepMedia(r.Context()); err != nil {
+		slog.ErrorContext(r.Context(), "removing media of a deleted account", "err", err)
+	}
 }

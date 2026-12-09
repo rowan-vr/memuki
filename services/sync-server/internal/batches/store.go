@@ -41,11 +41,16 @@ type Store struct {
 	db *pgxpool.Pool
 	// quotaMB is the default storage quota in MiB; 0 means no limit.
 	quotaMB int64
+	// mediaDir holds the chunks of media files.
+	mediaDir string
 }
 
 // NewStore returns a Store on db. quotaMB is the storage quota, in MiB, of
-// accounts without their own (0 for no limit).
-func NewStore(db *pgxpool.Pool, quotaMB int64) *Store { return &Store{db: db, quotaMB: quotaMB} }
+// accounts without their own (0 for no limit). Media files are kept in
+// mediaDir.
+func NewStore(db *pgxpool.Pool, quotaMB int64, mediaDir string) *Store {
+	return &Store{db: db, quotaMB: quotaMB, mediaDir: mediaDir}
+}
 
 // Batch is one pushed batch.
 type Batch struct {
@@ -63,6 +68,8 @@ type Collection struct {
 	WrappedKey []byte
 	// SnapshotSeq and SnapshotBytes describe the latest snapshot; 0 without one.
 	SnapshotSeq, SnapshotBytes int64
+	// MediaBytes is the size of its media files, uploaded or being uploaded.
+	MediaBytes int64
 }
 
 // Snapshot is a collection's committed snapshot.
@@ -197,7 +204,8 @@ func (s *Store) Collections(ctx context.Context, account, device string) ([]Coll
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT c.id, c.seq, c.bytes, c.created_at, c.wrapped_key,
-		coalesce(s.seq, 0), coalesce(s.bytes, 0)
+		coalesce(s.seq, 0), coalesce(s.bytes, 0),
+		coalesce((SELECT sum(k.bytes) FROM media_chunks k WHERE k.collection_id = c.id), 0)
 		FROM collections c LEFT JOIN snapshots s ON s.collection_id = c.id
 		WHERE c.account_id = $1 ORDER BY c.created_at, c.id`, account)
 	if err != nil {
@@ -205,7 +213,7 @@ func (s *Store) Collections(ctx context.Context, account, device string) ([]Coll
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Collection, error) {
 		var c Collection
-		err := row.Scan(&c.ID, &c.Seq, &c.Bytes, &c.Created, &c.WrappedKey, &c.SnapshotSeq, &c.SnapshotBytes)
+		err := row.Scan(&c.ID, &c.Seq, &c.Bytes, &c.Created, &c.WrappedKey, &c.SnapshotSeq, &c.SnapshotBytes, &c.MediaBytes)
 		return c, err
 	})
 }
@@ -227,7 +235,8 @@ func (s *Store) SetKey(ctx context.Context, account, device, collection string, 
 	return key, err
 }
 
-// Delete removes a collection of the account and its batches from the server.
+// Delete removes a collection of the account, its batches and its media from
+// the server.
 // The next push to its ID starts it again from sequence number 1.
 func (s *Store) Delete(ctx context.Context, account, device, collection string) error {
 	if err := signedIn(ctx, s.db, account, device); err != nil {
@@ -237,7 +246,11 @@ func (s *Store) Delete(ctx context.Context, account, device, collection string) 
 	if err == nil && tag.RowsAffected() == 0 {
 		err = ErrNotFound
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// A crash before this leaves files that SweepMedia removes.
+	return s.removeCollectionMedia(collection)
 }
 
 // PutChunk stores chunk index of snapshot upload upload. Index 0 starts the
@@ -289,14 +302,16 @@ func (s *Store) PutChunk(ctx context.Context, account, device, collection, uploa
 	return tx.Commit(ctx)
 }
 
-// used is the account's batches and snapshots plus chunks being uploaded.
+// used is the account's batches, snapshots and media plus snapshot chunks
+// being uploaded.
 func (s *Store) used(ctx context.Context, tx pgx.Tx, account string) (int64, error) {
 	var used int64
 	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT sum(bytes) FROM collections WHERE account_id = $1), 0)
 		+ coalesce((SELECT sum(octet_length(k.data)) FROM snapshot_chunks k
 			JOIN collections c ON c.id = k.collection_id
 			LEFT JOIN snapshots s ON s.collection_id = k.collection_id
-			WHERE c.account_id = $1 AND k.upload_id IS DISTINCT FROM s.upload_id), 0)`,
+			WHERE c.account_id = $1 AND k.upload_id IS DISTINCT FROM s.upload_id), 0)
+		+ `+mediaUsed,
 		account).Scan(&used)
 	return used, err
 }
@@ -391,10 +406,15 @@ func (s *Store) Chunk(ctx context.Context, account, device, collection, upload s
 	return data, err
 }
 
-// Usage is the size of all of an account's batches and snapshots, and its quota in bytes
-// (0 for no limit).
+// Usage is the size of all of an account's batches, snapshots and media, and
+// its quota in bytes (0 for no limit).
 func (s *Store) Usage(ctx context.Context, account string) (used, quota int64, err error) {
-	err = s.db.QueryRow(ctx, `SELECT coalesce((SELECT sum(bytes) FROM collections WHERE account_id = $1), 0),
+	err = s.db.QueryRow(ctx, `SELECT coalesce((SELECT sum(bytes) FROM collections WHERE account_id = $1), 0)
+		+ `+mediaUsed+`,
 		coalesce(storage_quota_mb, $2) << 20 FROM accounts WHERE id = $1`, account, s.quotaMB).Scan(&used, &quota)
 	return used, quota, err
 }
+
+// mediaUsed is the SQL for the size of account $1's media chunks.
+const mediaUsed = `coalesce((SELECT sum(k.bytes) FROM media_chunks k
+	JOIN collections c ON c.id = k.collection_id WHERE c.account_id = $1), 0)`

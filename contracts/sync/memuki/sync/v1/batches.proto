@@ -60,6 +60,8 @@ message Collection {
   // epoch. It changes when the collection is deleted from the server and
   // pushed again, which tells a device to upload all of it again.
   int64 epoch = 7;
+  // The size of the collection's media files, uploaded or being uploaded.
+  uint64 media_bytes = 8;
 }
 
 // A snapshot is a SyncBatch of every row of a collection as of batch seq,
@@ -86,4 +88,26 @@ message Snapshot {
   uint64 seq = 2;
   uint32 chunks = 3;
   uint64 bytes = 4;
+}
+
+// GET /v1/collections/{id}/media: the collection's uploaded media files.
+message MediaList {
+  repeated MediaObject objects = 1;
+}
+
+// A media file, encrypted by the client in chunks of at most 1 MiB. Its ID is
+// a keyed hash of its contents that only the account's devices can compute.
+message MediaObject {
+  string id = 1;
+  uint32 chunks = 2;
+  uint64 bytes = 3;
+  // False while it is being uploaded.
+  bool committed = 4;
+  // The chunks stored so far, for resuming an upload (GET …/media/{object}).
+  repeated uint32 staged = 5;
+}
+
+// POST /v1/collections/{id}/media/{object}: the upload is complete.
+message MediaCommit {
+  uint32 chunks = 1;
 }

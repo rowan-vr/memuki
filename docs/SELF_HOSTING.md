@@ -187,4 +187,4 @@ sudo docker compose exec postgres psql -U memuki -c \
 
 ## Backups
 
-Server backups are part of Phase 7 ([#113](https://github.com/rowan-vr/memuki/issues/113)). Until then, the data lives in the `postgres` Docker volume.
+Server backups are part of Phase 7 ([#113](https://github.com/rowan-vr/memuki/issues/113)). Until then, the data lives in two Docker volumes: `postgres` (the database) and `media` (synced images, audio, and video, encrypted by the clients). Back up both together; outside Docker, `MEMUKI_MEDIA_DIR` sets the media directory (default `data/media`).

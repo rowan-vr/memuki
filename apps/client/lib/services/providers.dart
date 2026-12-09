@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../domain/collection.dart';
 import '../domain/ids.dart';
@@ -10,7 +11,16 @@ import 'built_in_note_types.dart';
 import 'note_service.dart';
 import 'rebuild_service.dart';
 import 'review_service.dart';
+import 'storage_usage_service.dart';
 import 'study_queue_service.dart';
+
+final storageUsageServiceProvider = Provider(
+  (ref) => StorageUsageService(
+    ref.watch(databaseProvider),
+    ref.watch(mediaRepositoryProvider),
+    getApplicationSupportDirectory,
+  ),
+);
 
 final schedulerRegistryProvider = Provider((ref) => allSchedulers);
 

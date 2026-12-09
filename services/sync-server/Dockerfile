@@ -13,12 +13,16 @@ ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags="-s -w -X github.com/rowan-vr/memuki/services/sync-server/internal/server.Version=$VERSION" \
     -o /memuki-sync ./cmd/memuki-sync
+# The media directory, owned by nonroot so a new volume mounted there is too.
+RUN mkdir -p /data/media
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 LABEL org.opencontainers.image.source=https://github.com/rowan-vr/memuki
 LABEL org.opencontainers.image.description="Memuki sync server"
 LABEL org.opencontainers.image.licenses=AGPL-3.0-or-later
 COPY --from=build /memuki-sync /memuki-sync
+COPY --from=build --chown=nonroot:nonroot /data /data
+ENV MEMUKI_MEDIA_DIR=/data/media
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/memuki-sync"]

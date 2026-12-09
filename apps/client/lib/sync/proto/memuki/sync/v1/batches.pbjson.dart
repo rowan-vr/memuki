@@ -108,6 +108,7 @@ const Collection$json = {
     {'1': 'snapshot_seq', '3': 5, '4': 1, '5': 4, '10': 'snapshotSeq'},
     {'1': 'snapshot_bytes', '3': 6, '4': 1, '5': 4, '10': 'snapshotBytes'},
     {'1': 'epoch', '3': 7, '4': 1, '5': 3, '10': 'epoch'},
+    {'1': 'media_bytes', '3': 8, '4': 1, '5': 4, '10': 'mediaBytes'},
   ],
 };
 
@@ -116,7 +117,8 @@ final $typed_data.Uint8List collectionDescriptor = $convert.base64Decode(
     'CgpDb2xsZWN0aW9uEg4KAmlkGAEgASgJUgJpZBIQCgNzZXEYAiABKARSA3NlcRIUCgVieXRlcx'
     'gDIAEoBFIFYnl0ZXMSHwoLd3JhcHBlZF9rZXkYBCABKAxSCndyYXBwZWRLZXkSIQoMc25hcHNo'
     'b3Rfc2VxGAUgASgEUgtzbmFwc2hvdFNlcRIlCg5zbmFwc2hvdF9ieXRlcxgGIAEoBFINc25hcH'
-    'Nob3RCeXRlcxIUCgVlcG9jaBgHIAEoA1IFZXBvY2g=');
+    'Nob3RCeXRlcxIUCgVlcG9jaBgHIAEoA1IFZXBvY2gSHwoLbWVkaWFfYnl0ZXMYCCABKARSCm1l'
+    'ZGlhQnl0ZXM=');
 
 @$core.Deprecated('Use snapshotCommitDescriptor instead')
 const SnapshotCommit$json = {
@@ -148,3 +150,53 @@ const Snapshot$json = {
 final $typed_data.Uint8List snapshotDescriptor = $convert.base64Decode(
     'CghTbmFwc2hvdBIbCgl1cGxvYWRfaWQYASABKAlSCHVwbG9hZElkEhAKA3NlcRgCIAEoBFIDc2'
     'VxEhYKBmNodW5rcxgDIAEoDVIGY2h1bmtzEhQKBWJ5dGVzGAQgASgEUgVieXRlcw==');
+
+@$core.Deprecated('Use mediaListDescriptor instead')
+const MediaList$json = {
+  '1': 'MediaList',
+  '2': [
+    {
+      '1': 'objects',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.memuki.sync.v1.MediaObject',
+      '10': 'objects'
+    },
+  ],
+};
+
+/// Descriptor for `MediaList`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaListDescriptor = $convert.base64Decode(
+    'CglNZWRpYUxpc3QSNQoHb2JqZWN0cxgBIAMoCzIbLm1lbXVraS5zeW5jLnYxLk1lZGlhT2JqZW'
+    'N0UgdvYmplY3Rz');
+
+@$core.Deprecated('Use mediaObjectDescriptor instead')
+const MediaObject$json = {
+  '1': 'MediaObject',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'chunks', '3': 2, '4': 1, '5': 13, '10': 'chunks'},
+    {'1': 'bytes', '3': 3, '4': 1, '5': 4, '10': 'bytes'},
+    {'1': 'committed', '3': 4, '4': 1, '5': 8, '10': 'committed'},
+    {'1': 'staged', '3': 5, '4': 3, '5': 13, '10': 'staged'},
+  ],
+};
+
+/// Descriptor for `MediaObject`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaObjectDescriptor = $convert.base64Decode(
+    'CgtNZWRpYU9iamVjdBIOCgJpZBgBIAEoCVICaWQSFgoGY2h1bmtzGAIgASgNUgZjaHVua3MSFA'
+    'oFYnl0ZXMYAyABKARSBWJ5dGVzEhwKCWNvbW1pdHRlZBgEIAEoCFIJY29tbWl0dGVkEhYKBnN0'
+    'YWdlZBgFIAMoDVIGc3RhZ2Vk');
+
+@$core.Deprecated('Use mediaCommitDescriptor instead')
+const MediaCommit$json = {
+  '1': 'MediaCommit',
+  '2': [
+    {'1': 'chunks', '3': 1, '4': 1, '5': 13, '10': 'chunks'},
+  ],
+};
+
+/// Descriptor for `MediaCommit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaCommitDescriptor = $convert
+    .base64Decode('CgtNZWRpYUNvbW1pdBIWCgZjaHVua3MYASABKA1SBmNodW5rcw==');

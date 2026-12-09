@@ -365,6 +365,7 @@ class Collection extends $pb.GeneratedMessage {
     $fixnum.Int64? snapshotSeq,
     $fixnum.Int64? snapshotBytes,
     $fixnum.Int64? epoch,
+    $fixnum.Int64? mediaBytes,
   }) {
     final result = Collection._();
     if (id != null) result.id = id;
@@ -374,6 +375,7 @@ class Collection extends $pb.GeneratedMessage {
     if (snapshotSeq != null) result.snapshotSeq = snapshotSeq;
     if (snapshotBytes != null) result.snapshotBytes = snapshotBytes;
     if (epoch != null) result.epoch = epoch;
+    if (mediaBytes != null) result.mediaBytes = mediaBytes;
     return result;
   }
 
@@ -404,6 +406,9 @@ class Collection extends $pb.GeneratedMessage {
         6, _omitFieldNames ? '' : 'snapshotBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aInt64(7, _omitFieldNames ? '' : 'epoch')
+    ..a<$fixnum.Int64>(
+        8, _omitFieldNames ? '' : 'mediaBytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -496,6 +501,16 @@ class Collection extends $pb.GeneratedMessage {
   $core.bool hasEpoch() => $_has(6);
   @$pb.TagNumber(7)
   void clearEpoch() => $_clearField(7);
+
+  /// The size of the collection's media files, uploaded or being uploaded.
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get mediaBytes => $_getI64(7);
+  @$pb.TagNumber(8)
+  set mediaBytes($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMediaBytes() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMediaBytes() => $_clearField(8);
 }
 
 /// A snapshot is a SyncBatch of every row of a collection as of batch seq,
@@ -684,6 +699,219 @@ class Snapshot extends $pb.GeneratedMessage {
   $core.bool hasBytes() => $_has(3);
   @$pb.TagNumber(4)
   void clearBytes() => $_clearField(4);
+}
+
+/// GET /v1/collections/{id}/media: the collection's uploaded media files.
+class MediaList extends $pb.GeneratedMessage {
+  factory MediaList({
+    $core.Iterable<MediaObject>? objects,
+  }) {
+    final result = MediaList._();
+    if (objects != null) result.objects.addAll(objects);
+    return result;
+  }
+
+  MediaList._();
+
+  factory MediaList.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaList()..mergeFromBuffer(data, registry);
+  factory MediaList.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaList()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaList',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: MediaList.$_createMessage)
+    ..pPM<MediaObject>(1, _omitFieldNames ? '' : 'objects',
+        subBuilder: MediaObject.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaList clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaList copyWith(void Function(MediaList) updates) =>
+      super.copyWith((message) => updates(message as MediaList)) as MediaList;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaList() / MediaList.new instead')
+  static MediaList create() => MediaList._();
+  static $pb.GeneratedMessage $_createMessage() => MediaList._();
+  @$core.override
+  MediaList createEmptyInstance() => MediaList._();
+  @$core.pragma('dart2js:noInline')
+  static MediaList getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MediaList>(MediaList.$_createMessage);
+  static MediaList? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<MediaObject> get objects => $_getList(0);
+}
+
+/// A media file, encrypted by the client in chunks of at most 1 MiB. Its ID is
+/// a keyed hash of its contents that only the account's devices can compute.
+class MediaObject extends $pb.GeneratedMessage {
+  factory MediaObject({
+    $core.String? id,
+    $core.int? chunks,
+    $fixnum.Int64? bytes,
+    $core.bool? committed,
+    $core.Iterable<$core.int>? staged,
+  }) {
+    final result = MediaObject._();
+    if (id != null) result.id = id;
+    if (chunks != null) result.chunks = chunks;
+    if (bytes != null) result.bytes = bytes;
+    if (committed != null) result.committed = committed;
+    if (staged != null) result.staged.addAll(staged);
+    return result;
+  }
+
+  MediaObject._();
+
+  factory MediaObject.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaObject()..mergeFromBuffer(data, registry);
+  factory MediaObject.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaObject()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaObject',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: MediaObject.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aI(2, _omitFieldNames ? '' : 'chunks', fieldType: $pb.PbFieldType.OU3)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'bytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(4, _omitFieldNames ? '' : 'committed')
+    ..p<$core.int>(5, _omitFieldNames ? '' : 'staged', $pb.PbFieldType.KU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaObject clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaObject copyWith(void Function(MediaObject) updates) =>
+      super.copyWith((message) => updates(message as MediaObject))
+          as MediaObject;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaObject() / MediaObject.new instead')
+  static MediaObject create() => MediaObject._();
+  static $pb.GeneratedMessage $_createMessage() => MediaObject._();
+  @$core.override
+  MediaObject createEmptyInstance() => MediaObject._();
+  @$core.pragma('dart2js:noInline')
+  static MediaObject getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MediaObject>(
+          MediaObject.$_createMessage);
+  static MediaObject? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get chunks => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set chunks($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasChunks() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearChunks() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get bytes => $_getI64(2);
+  @$pb.TagNumber(3)
+  set bytes($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBytes() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBytes() => $_clearField(3);
+
+  /// False while it is being uploaded.
+  @$pb.TagNumber(4)
+  $core.bool get committed => $_getBF(3);
+  @$pb.TagNumber(4)
+  set committed($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCommitted() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCommitted() => $_clearField(4);
+
+  /// The chunks stored so far, for resuming an upload (GET …/media/{object}).
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.int> get staged => $_getList(4);
+}
+
+/// POST /v1/collections/{id}/media/{object}: the upload is complete.
+class MediaCommit extends $pb.GeneratedMessage {
+  factory MediaCommit({
+    $core.int? chunks,
+  }) {
+    final result = MediaCommit._();
+    if (chunks != null) result.chunks = chunks;
+    return result;
+  }
+
+  MediaCommit._();
+
+  factory MediaCommit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaCommit()..mergeFromBuffer(data, registry);
+  factory MediaCommit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaCommit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaCommit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: MediaCommit.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'chunks', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaCommit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaCommit copyWith(void Function(MediaCommit) updates) =>
+      super.copyWith((message) => updates(message as MediaCommit))
+          as MediaCommit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaCommit() / MediaCommit.new instead')
+  static MediaCommit create() => MediaCommit._();
+  static $pb.GeneratedMessage $_createMessage() => MediaCommit._();
+  @$core.override
+  MediaCommit createEmptyInstance() => MediaCommit._();
+  @$core.pragma('dart2js:noInline')
+  static MediaCommit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MediaCommit>(
+          MediaCommit.$_createMessage);
+  static MediaCommit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get chunks => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set chunks($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChunks() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChunks() => $_clearField(1);
 }
 
 const $core.bool _omitFieldNames =

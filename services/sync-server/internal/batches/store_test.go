@@ -19,7 +19,7 @@ var ctx = context.Background()
 func setup(t *testing.T, quotaMB int64) (*Store, *pgxpool.Pool, accounts.Session) {
 	t.Helper()
 	pool := dbtest.Pool(t)
-	return NewStore(pool, quotaMB), pool, signUp(t, pool)
+	return NewStore(pool, quotaMB, t.TempDir()), pool, signUp(t, pool)
 }
 
 func signUp(t *testing.T, pool *pgxpool.Pool) accounts.Session {
