@@ -254,7 +254,7 @@ jobs:
           CHANNEL: ${{ steps.version.outputs.channel }}
         # iOS takes only X.Y.Z; MEMUKI_VERSION keeps the whole version.
         run: |
-          flutter build ios --release --config-only --build-name "${NAME%%-*}" --build-number "$BUILD" \
+          flutter build ios --release --config-only --no-codesign --build-name "${NAME%%-*}" --build-number "$BUILD" \
             --dart-define=MEMUKI_VERSION="$NAME" --dart-define=MEMUKI_CHANNEL="$CHANNEL"
 
       - name: Sign and upload to TestFlight
