@@ -446,7 +446,6 @@ Quality:
 - Versioned sync protocol.
 - Database migrations.
 - Secure transport.
-- Logging and basic monitoring.
 - Account web page: sign-in methods, devices, and account deletion.
 
 ### Synchronization
@@ -476,7 +475,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Server relays change batches; clients merge | Decided |
 | Server implementation language: Go | Decided |
 | End-to-end encryption, on by default for every collection | Decided |
-| Self-hosting support | Enabled by relay design; packaging open |
+| Self-hosting support | Enabled by relay design; packaging in Phase 12 |
 | Protocol schema format in `contracts/sync`: Protobuf | Decided |
 | Authentication: passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC; no email stored | Decided |
 | Domains: sync and account page at `sync.memuki.app`; passkey relying party ID `memuki.app` | Decided |
@@ -494,7 +493,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 
 ## Phase 7 — Conflict Resolution and Reliability
 
-**Status:** Not started
+**Status:** In progress
 
 **Goal:** Trustworthy sync under network failures and concurrent changes.
 
@@ -509,20 +508,20 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - Device clock drift.
 - Resumable media sync with integrity validation.
 - Reconnection after extended offline periods.
-- Sync status and diagnostics.
 - Manual conflict resolution where automatic merging is unsafe.
-- Server backup and recovery.
 - Cross-version client/server compatibility tests.
-- Account deletion and data export.
 
 ### Decisions
 
 | Decision | Direction | Status |
 |---|---|---|
-| Conflict policy per entity type | Builds on Phase 1 merge granularity | Open |
-| Conditions for manual conflict resolution | — | Open |
-| Parent cycles from concurrent moves | Two devices can each move a deck or tag under the other. After a merge, a cycle is broken deterministically: the node in the cycle whose parent change has the highest HLC becomes a root | Proposed |
-| Tombstone purging and review history of deleted cards | Deleting a card keeps its review events, so a recreated card keeps its history. When and how tombstones are removed for good, and whether a card's events are removed with its tombstone. Rows below a tombstone are hidden, not tombstoned, so purging a row must also remove the rows it hides (see `views.drift`) | Open |
+| Conflict policy per entity type | Last-writer-wins by HLC: per field value on notes, per row elsewhere; review events and preset versions are only added. After a pull, sync repairs what concurrent changes break (below) and pushes the repairs; every device makes the same repair | Decided |
+| Conditions for manual conflict resolution | None: conflicts always resolve automatically. Revisit if lost edits are reported | Decided |
+| Parent cycles from concurrent moves | Two devices can each move a deck or tag under the other. After a pull, each cycle is broken by making the member whose row has the highest HLC a root | Decided |
+| Name clashes from concurrent edits | Sibling tags with the same name (ignoring case) merge into the oldest ID. Fields or card templates of a note type with the same name: the newer IDs are renamed "Name (2)"; fields at the same position are renumbered in ID order. Different media files with the same name: the one changed later is renamed "name-2.ext", and the field values its device last wrote follow it. Same-named decks are kept, as decks may share names | Decided |
+| Cards after note type changes | After a pull that changes a note type or notes, notes get the cards their note type makes now, by the same rules as saving a note type | Decided |
+| Device clock drift | When the device clock is more than a minute off the server's `Date` header, the clock adds the difference, unpushed timestamps move by it, review times use it, and the app warns that sync is unreliable. Received timestamps move the clock at most a minute ahead | Decided |
+| Review replay order | By review time, then event ID, with each event's recorded UTC offset and the collection's study day start, so every device rebuilds the same state | Decided |
 
 ### Test scenarios
 
@@ -532,7 +531,6 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - Operations arrive out of order.
 - A device reconnects weeks later.
 - A media upload is interrupted.
-- The server is restored from backup.
 - A client performs a full rebootstrap.
 
 ### Acceptance Criteria — Milestone B
@@ -718,12 +716,24 @@ Dictionary search and mining on mobile are part of Milestone E.
 - Tests for multiple tabs, offline study and reconnection, session expiry, storage pressure, Japanese IME, and large collections.
 - Deployment and recovery documentation.
 
+Sync server operations:
+
+- Server backup and recovery, tested by restoring a server from backup.
+- Server logging and basic monitoring.
+- Self-hosting packaging.
+- Unlock keys stored in Google Drive, OneDrive, and iCloud.
+- Account deletion and data export.
+- Sync status and diagnostics.
+- Sync reliability test suite in CI, covering the Phase 7 test scenarios.
+- Cleanup: purge tombstones, and remove collections from the server once deleted on every device.
+
 ### Decisions
 
 | Decision | Direction | Status |
 |---|---|---|
 | PWA/service-worker strategy | — | Open |
 | Hosting for app.memuki.net | — | Open |
+| Tombstone purging and review history of deleted cards | Deleting a card keeps its review events, so a recreated card keeps its history. When and how tombstones are removed for good, and whether a card's events are removed with its tombstone. Rows below a tombstone are hidden, not tombstoned, so purging a row must also remove the rows it hides (see `views.drift`) | Open |
 
 ### Acceptance Criteria — Milestone C
 

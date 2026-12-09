@@ -1,5 +1,6 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'proto/memuki/sync/v1/accounts.pb.dart';
@@ -54,6 +55,10 @@ class SyncApi {
 
   final Uri server;
   final http.Client _client;
+
+  /// The server's time minus the device's, from the `Date` header of the
+  /// last response that had one.
+  Duration? clockOffset;
 
   Future<AuthMethods> methods() =>
       _call('GET', '/v1/auth/methods', null, AuthMethods.fromBuffer);
@@ -473,11 +478,13 @@ class SyncApi {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
     final http.Response response;
+    final sent = DateTime.now();
     try {
       response = await http.Response.fromStream(await _client.send(request));
     } on Exception catch (e) {
       throw SyncApiException(null, '$e');
     }
+    _measureClock(response, sent);
     if (response.statusCode == 426) {
       List<int> versions;
       try {
@@ -494,5 +501,23 @@ class SyncApi {
       throw SyncApiException(response.statusCode, response.body.trim());
     }
     return parse(response.bodyBytes);
+  }
+
+  /// The header has whole seconds, so the server's time is half a second
+  /// past it on average; the device's is halfway through the request.
+  void _measureClock(http.BaseResponse response, DateTime sent) {
+    final date = response.headers['date'];
+    if (date == null) return;
+    try {
+      final server = parseHttpDate(date).add(const Duration(milliseconds: 500));
+      final received = DateTime.now();
+      clockOffset = server.difference(
+        sent.add(
+          Duration(microseconds: received.difference(sent).inMicroseconds ~/ 2),
+        ),
+      );
+    } on FormatException {
+      // Some proxies rewrite the header; sync works without it.
+    }
   }
 }

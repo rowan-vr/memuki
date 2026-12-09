@@ -14,10 +14,6 @@ import 'hlc.dart';
 
 final _log = Logger('sync.store');
 
-/// Tables whose rows never change once written: a remote row is inserted if
-/// missing and otherwise ignored.
-const _appendOnly = {'review_events', 'preset_versions'};
-
 /// SQL matching an entity's row (as `src`) to the outbox key [key]. Composite
 /// keys are split into their columns, 16-byte IDs first, so the primary key
 /// index is used; matching the concatenation would scan the whole table.
@@ -205,9 +201,6 @@ class SyncStore {
   /// when its hlc is newer. Keeps the search index current, and removes the
   /// scheduling state of cards whose rows or reviews changed, so
   /// [cardsWithoutState] lists them for rebuilding even after a restart.
-  ///
-  /// Throws a [ClockSkewException], applying nothing, if a row's timestamp is
-  /// too far in the future.
   Future<void> apply(
     CollectionId collection,
     int seq,
@@ -364,7 +357,7 @@ class SyncStore {
       if (known.contains('deleted')) 'deleted': row.deleted ? 1 : 0,
     };
     final names = values.keys.map((n) => '"$n"').toList();
-    final conflict = _appendOnly.contains(table)
+    final conflict = appendOnlyTables.contains(table)
         ? 'ON CONFLICT DO NOTHING'
         : 'ON CONFLICT (${_primaryKeys[table]!.map((n) => '"$n"').join(', ')}) '
               'DO UPDATE SET ${names.map((n) => '$n = excluded.$n').join(', ')} '
@@ -437,6 +430,80 @@ class SyncStore {
     ]);
     _db.notifyUpdates({for (final t in _db.allTables) TableUpdate.onTable(t)});
   });
+
+  /// Which notes may now make other cards, after [rows] were applied to
+  /// [collection]: every note of a type whose own row, fields or templates
+  /// changed (null), otherwise the notes that changed, by note type. With
+  /// [all], every note of the collection.
+  Future<Map<NoteTypeId, Set<NoteId>?>> notesToRecard(
+    CollectionId collection,
+    Iterable<pb.Row> rows, {
+    bool all = false,
+  }) async {
+    final work = <NoteTypeId, Set<NoteId>?>{};
+    if (all) {
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT id FROM note_types WHERE collection_id = ?1',
+                variables: [
+                  Variable.withBlob(collectionIdConverter.toSql(collection)),
+                ],
+              )
+              .get()) {
+        work[noteTypeIdConverter.fromSql(r.read<Uint8List>('id'))] = null;
+      }
+      return work;
+    }
+    final notes = <String>{};
+    for (final row in rows) {
+      final key = Uint8List.fromList(row.key);
+      switch (row.table) {
+        case 'note_types':
+          work[noteTypeIdConverter.fromSql(key)] = null;
+        case 'field_definitions' || 'study_card_templates':
+          final type = await _db
+              .customSelect(
+                'SELECT note_type_id FROM ${row.table} WHERE id = ?1',
+                variables: [Variable.withBlob(key)],
+              )
+              .getSingleOrNull();
+          if (type != null) {
+            work[noteTypeIdConverter.fromSql(
+                  type.read<Uint8List>('note_type_id'),
+                )] =
+                null;
+          }
+        case 'notes':
+          notes.add(_hex(key));
+        case 'note_fields':
+          notes.add(_hex(key.sublist(0, 16)));
+      }
+    }
+    final list = notes.toList();
+    for (var i = 0; i < list.length; i += 500) {
+      final chunk = list.skip(i).take(500).toList();
+      final found = await _db
+          .customSelect(
+            'SELECT id, note_type_id FROM notes WHERE hex(id) IN '
+            '(${List.filled(chunk.length, '?').join(', ')})',
+            variables: [
+              for (final h in chunk) Variable.withString(h.toUpperCase()),
+            ],
+          )
+          .get();
+      for (final r in found) {
+        final type = noteTypeIdConverter.fromSql(
+          r.read<Uint8List>('note_type_id'),
+        );
+        if (work.containsKey(type) && work[type] == null) continue;
+        (work[type] ??= {}).add(
+          noteIdConverter.fromSql(r.read<Uint8List>('id')),
+        );
+      }
+    }
+    return work;
+  }
 }
 
 pb.Value _value(Object? v) => switch (v) {

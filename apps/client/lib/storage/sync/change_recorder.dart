@@ -46,6 +46,10 @@ const syncedTables = <String, ({String key, String collection})>{
   ),
 };
 
+/// Synced tables whose rows are never changed, only added: a pulled row is
+/// inserted if missing, and its timestamp never decides between versions.
+const appendOnlyTables = {'review_events', 'preset_versions'};
+
 /// Stamps local changes with an HLC timestamp and records them in the outbox.
 ///
 /// Every repository write goes through [write]: the change runs in a
@@ -68,6 +72,30 @@ class ChangeRecorder {
           'FROM $table src WHERE src.hlc = ?1',
   ];
 
+  /// The latest timestamp of a synced row that isn't waiting in the outbox:
+  /// one that was pushed or pulled.
+  static final _settledSql =
+      'SELECT max(hlc) AS hlc FROM (${[for (final MapEntry(key: table, value: sql) in syncedTables.entries) 'SELECT src.hlc FROM $table src WHERE NOT EXISTS (SELECT 1 FROM '
+            "outbox o WHERE o.entity_table = '$table' "
+            'AND o.entity_key = ${sql.key})'].join(' UNION ALL ')})';
+
+  /// Moves rows waiting in the outbox from timestamp `?2` to `?1`, then their
+  /// outbox entries. Append-only rows can't change and keep theirs.
+  static final _restampSql = [
+    for (final MapEntry(key: table, value: sql) in syncedTables.entries)
+      if (!appendOnlyTables.contains(table))
+        'UPDATE $table AS src SET hlc = ?1 WHERE src.hlc = ?2 AND EXISTS '
+            "(SELECT 1 FROM outbox o WHERE o.entity_table = '$table' "
+            'AND o.entity_key = ${sql.key} AND o.hlc = ?2)',
+    'UPDATE outbox SET hlc = ?1 WHERE hlc = ?2 AND entity_table NOT IN '
+        "(${appendOnlyTables.map((t) => "'$t'").join(', ')})",
+  ];
+
+  /// The first timestamp of [node] after [hlc].
+  static Hlc _after(Hlc hlc, String node) => hlc.counter == Hlc.maxCounter
+      ? Hlc(hlc.millis + 1, 0, node)
+      : Hlc(hlc.millis, hlc.counter + 1, node);
+
   final MemukiDatabase _db;
 
   Future<T> write<T>(Future<T> Function(Hlc hlc) change) =>
@@ -85,12 +113,65 @@ class ChangeRecorder {
 
   /// Merges a timestamp received from another device into the clock and
   /// stores the result, so it survives a restart.
-  ///
-  /// Throws a [ClockSkewException] if [remote] is too far in the future.
   Future<void> receive(Hlc remote) async {
     _db.clock.receive(remote);
     await _storeLast(_db.clock.last);
   }
+
+  /// Corrects the clock with [offset], the server's time minus the device's,
+  /// and moves the timestamps of changes that haven't left the device by the
+  /// same amount, so they order by when they really happened.
+  ///
+  /// Their order among themselves stays the same, and each stays later than
+  /// every timestamp that has left the device or come from another one, so
+  /// no device ends up holding an older version than one it was sent.
+  Future<void> correctClock(Duration offset) => _db.transaction(() async {
+    final clock = _db.clock;
+    final delta = (offset - clock.offset).inMilliseconds;
+    if (delta == 0) return;
+    clock.offset = offset;
+    final settled = await _db.customSelect(_settledSql).getSingle();
+    var last = switch (settled.read<String?>('hlc')) {
+      final hlc? => Hlc.parse(hlc),
+      null => Hlc(0, 0, clock.node),
+    };
+    final stamps = await _db
+        .customSelect(
+          'SELECT DISTINCT hlc FROM outbox WHERE hlc LIKE ?1 ORDER BY hlc',
+          variables: [Variable.withString('%-${clock.node}')],
+        )
+        .get();
+    for (final row in stamps) {
+      final old = row.read<String>('hlc');
+      final parsed = Hlc.parse(old);
+      var moved = Hlc(
+        (parsed.millis + delta).clamp(0, Hlc.maxMillis),
+        parsed.counter,
+        clock.node,
+      );
+      if (!(moved > last)) moved = _after(last, clock.node);
+      for (final sql in _restampSql) {
+        await _db.customUpdate(
+          sql,
+          variables: [
+            Variable.withString(moved.toString()),
+            Variable.withString(old),
+          ],
+          updates: {_db.outbox},
+        );
+      }
+      last = moved;
+    }
+    clock.reset(last);
+    await _db.customUpdate(
+      'UPDATE device SET last_hlc = ?1, clock_offset = ?2',
+      variables: [
+        Variable.withString(clock.last.toString()),
+        Variable.withInt(offset.inMilliseconds),
+      ],
+      updates: {_db.device},
+    );
+  });
 
   Future<void> _storeLast(Hlc hlc) => _db.customUpdate(
     'UPDATE device SET last_hlc = ?1 '

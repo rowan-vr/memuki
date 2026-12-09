@@ -101,6 +101,7 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
     required this.textFaint,
     required this.accent,
     required this.danger,
+    required this.warning,
     required this.again,
     required this.hard,
     required this.good,
@@ -153,6 +154,7 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
       textFaint: raise(n.faint, contrastFaint),
       accent: tone(accentOf(hues.accents[accent]!)),
       danger: hues.accents[MemukiAccent.coral]!,
+      warning: hues.accents[MemukiAccent.mustard]!,
       again: grade(hues.again),
       hard: grade(hues.hard),
       good: grade(hues.good),
@@ -206,6 +208,9 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
 
   final Color danger;
 
+  /// For a problem that doesn't stop anything, but needs attention.
+  final Color warning;
+
   /// Grade colours.
   final ToneColors again;
   final ToneColors hard;
@@ -242,6 +247,7 @@ class MemukiColors extends ThemeExtension<MemukiColors> {
       textFaint: c(textFaint, other.textFaint),
       accent: ToneColors.lerp(accent, other.accent, t),
       danger: c(danger, other.danger),
+      warning: c(warning, other.warning),
       again: ToneColors.lerp(again, other.again, t),
       hard: ToneColors.lerp(hard, other.hard, t),
       good: ToneColors.lerp(good, other.good, t),

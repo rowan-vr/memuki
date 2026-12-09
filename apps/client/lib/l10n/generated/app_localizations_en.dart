@@ -3296,4 +3296,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncServerOutdatedShort => 'Server needs an update';
+
+  @override
+  String syncClockOffHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return 'Your device\'s clock is off by about $_temp0';
+  }
+
+  @override
+  String syncClockOffMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return 'Your device\'s clock is off by about $_temp0';
+  }
+
+  @override
+  String get syncClockOffDetail =>
+      'Sync corrects for it, but times Memuki shows may be off. Set the time in your system settings.';
+
+  @override
+  String get syncClockOffTimeZone =>
+      'Sync corrects for it, but times Memuki shows may be off. Check the time zone in your system settings.';
+
+  @override
+  String get syncUnreliable => 'Sync unreliable';
+
+  @override
+  String syncClockOffShortHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return 'Clock is off by about $_temp0';
+  }
+
+  @override
+  String syncClockOffShortMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return 'Clock is off by about $_temp0';
+  }
 }

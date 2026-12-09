@@ -2807,5 +2807,19 @@
   "syncAppOutdatedShort": "Update Memuki",
   "@syncAppOutdatedShort": {"description": "Navigation rail: second line of the Sync unavailable warning when the app is too old for the server."},
   "syncServerOutdatedShort": "Server needs an update",
-  "@syncServerOutdatedShort": {"description": "Navigation rail: second line of the Sync unavailable warning when the server is too old for the app."}
+  "@syncServerOutdatedShort": {"description": "Navigation rail: second line of the Sync unavailable warning when the server is too old for the app."},
+  "syncClockOffHours": "Your device's clock is off by about {count, plural, =1{1 hour} other{{count} hours}}",
+  "@syncClockOffHours": {"description": "Sync page: warning when the device clock disagrees with the sync server's by an hour or more.", "placeholders": {"count": {"type": "int"}}},
+  "syncClockOffMinutes": "Your device's clock is off by about {count, plural, =1{1 minute} other{{count} minutes}}",
+  "@syncClockOffMinutes": {"description": "Sync page: warning when the device clock disagrees with the sync server's by under an hour.", "placeholders": {"count": {"type": "int"}}},
+  "syncClockOffDetail": "Sync corrects for it, but times Memuki shows may be off. Set the time in your system settings.",
+  "@syncClockOffDetail": {"description": "Sync page: explanation under the clock warning."},
+  "syncClockOffTimeZone": "Sync corrects for it, but times Memuki shows may be off. Check the time zone in your system settings.",
+  "@syncClockOffTimeZone": {"description": "Sync page: explanation under the clock warning when the difference looks like a wrong time zone (a whole number of hours or quarter hours)."},
+  "syncUnreliable": "Sync unreliable",
+  "@syncUnreliable": {"description": "Navigation rail: warning in place of the sync button when the device clock disagrees with the sync server's, so the order of changes may be wrong."},
+  "syncClockOffShortHours": "Clock is off by about {count, plural, =1{1 hour} other{{count} hours}}",
+  "@syncClockOffShortHours": {"description": "Navigation rail: second line of the Sync unreliable warning, an hour or more.", "placeholders": {"count": {"type": "int"}}},
+  "syncClockOffShortMinutes": "Clock is off by about {count, plural, =1{1 minute} other{{count} minutes}}",
+  "@syncClockOffShortMinutes": {"description": "Navigation rail: second line of the Sync unreliable warning, under an hour.", "placeholders": {"count": {"type": "int"}}}
 }

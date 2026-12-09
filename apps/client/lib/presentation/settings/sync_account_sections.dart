@@ -1114,9 +1114,47 @@ class _SyncStatusRow extends ConsumerWidget {
                 : ref.read(syncEngineProvider.notifier).syncNow,
           ),
         ),
+        if (status.clockWrong) _clockRow(context, l10n, status.clockOffset),
       ],
     );
   }
+
+  Widget _clockRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    Duration offset,
+  ) {
+    final (:hours, :count, :zone) = _clockOff(offset);
+    return ListRow(
+      leading: Icon(MemukiIcons.warning, color: context.colors.danger),
+      title: hours
+          ? l10n.syncClockOffHours(count)
+          : l10n.syncClockOffMinutes(count),
+      subtitle: zone ? l10n.syncClockOffTimeZone : l10n.syncClockOffDetail,
+    );
+  }
+}
+
+/// How far off the device clock is, rounded to hours from an hour up, and
+/// whether that looks like a wrong time zone.
+({bool hours, int count, bool zone}) _clockOff(Duration offset) {
+  final minutes = offset.abs().inSeconds / 60;
+  final quarter = (minutes / 15).round() * 15;
+  final hours = minutes >= 59.5;
+  return (
+    hours: hours,
+    count: (hours ? minutes / 60 : minutes).round(),
+    // A clock set right for the wrong zone is off by whole quarter hours.
+    zone: (minutes - quarter).abs() < 1,
+  );
+}
+
+/// The second line of the navigation's clock warning: how far off it is.
+String syncClockOffShortText(AppLocalizations l10n, Duration offset) {
+  final (:hours, :count, zone: _) = _clockOff(offset);
+  return hours
+      ? l10n.syncClockOffShortHours(count)
+      : l10n.syncClockOffShortMinutes(count);
 }
 
 class _RecoveryWords extends StatelessWidget {
