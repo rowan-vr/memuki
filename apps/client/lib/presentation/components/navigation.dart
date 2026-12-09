@@ -10,10 +10,13 @@ import 'pressable.dart';
 /// A top-level destination in a [NavBar] or [NavRail].
 @immutable
 class NavDestination {
-  const NavDestination({required this.icon, required this.label});
+  const NavDestination({required this.icon, required this.label, this.detail});
 
   final IconData icon;
   final String label;
+
+  /// A second line under [label], such as progress.
+  final String? detail;
 }
 
 /// The navigation along the bottom of compact windows: an icon and a label
@@ -142,6 +145,15 @@ class _BarItem extends StatelessWidget {
                 fontWeight: selected ? FontWeight.w600 : null,
               ),
             ),
+            if (destination.detail case final detail?)
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.caption.copyWith(
+                  color: context.colors.textFaint,
+                ),
+              ),
           ],
         ),
       ),
@@ -160,6 +172,8 @@ class NavRail extends StatelessWidget {
     required this.onSelected,
     this.extended = false,
     this.title,
+    this.action,
+    this.onAction,
   });
 
   final List<NavDestination> destinations;
@@ -169,6 +183,11 @@ class NavRail extends StatelessWidget {
 
   /// Shown at the top when [extended], such as the app's name.
   final String? title;
+
+  /// A button pinned to the bottom, drawn like a destination, that runs
+  /// [onAction] instead of navigating.
+  final NavDestination? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -185,57 +204,82 @@ class NavRail extends StatelessWidget {
           width: extended
               ? 104 + MediaQuery.textScalerOf(context).scale(128)
               : 40 + MediaQuery.textScalerOf(context).scale(48),
-          child: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: extended ? Spacing.md : Spacing.sm,
-              vertical: Spacing.md,
-            ),
+          child: Column(
             children: [
-              if (extended && title != null)
+              Expanded(child: _destinations(context)),
+              if (action case final action?)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Spacing.sm + 2,
-                    Spacing.xs,
-                    0,
-                    Spacing.lg,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: extended ? Spacing.md : Spacing.sm,
+                    vertical: Spacing.md,
                   ),
-                  child: Text(title!, style: context.type.title),
+                  child: extended
+                      ? _RailRow(
+                          destination: action,
+                          selected: false,
+                          onTap: onAction ?? () {},
+                        )
+                      : _BarItem(
+                          destination: action,
+                          selected: false,
+                          onTap: onAction ?? () {},
+                          anchor: (child) => child,
+                        ),
                 ),
-              SlidingIndicator(
-                count: destinations.length,
-                selected: selectedIndex,
-                indicator: _Indicator(pill: !extended),
-                builder: (context, anchor) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, d) in destinations.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: Spacing.xs),
-                        child: extended
-                            ? anchor(
-                                i,
-                                _RailRow(
-                                  destination: d,
-                                  selected: i == selectedIndex,
-                                  onTap: () => onSelected(i),
-                                ),
-                              )
-                            : _BarItem(
-                                destination: d,
-                                selected: i == selectedIndex,
-                                onTap: () => onSelected(i),
-                                anchor: (child) => anchor(i, child),
-                              ),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _destinations(BuildContext context) => ListView(
+    padding: EdgeInsets.symmetric(
+      horizontal: extended ? Spacing.md : Spacing.sm,
+      vertical: Spacing.md,
+    ),
+    children: [
+      if (extended && title != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.sm + 2,
+            Spacing.xs,
+            0,
+            Spacing.lg,
+          ),
+          child: Text(title!, style: context.type.title),
+        ),
+      SlidingIndicator(
+        count: destinations.length,
+        selected: selectedIndex,
+        indicator: _Indicator(pill: !extended),
+        builder: (context, anchor) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, d) in destinations.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.xs),
+                child: extended
+                    ? anchor(
+                        i,
+                        _RailRow(
+                          destination: d,
+                          selected: i == selectedIndex,
+                          onTap: () => onSelected(i),
+                        ),
+                      )
+                    : _BarItem(
+                        destination: d,
+                        selected: i == selectedIndex,
+                        onTap: () => onSelected(i),
+                        anchor: (child) => anchor(i, child),
+                      ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _RailRow extends StatelessWidget {
@@ -277,9 +321,22 @@ class _RailRow extends StatelessWidget {
             ),
             const SizedBox(width: Spacing.sm + 4),
             Expanded(
-              child: Text(
-                destination.label,
-                style: context.type.label.copyWith(color: fg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    destination.label,
+                    style: context.type.label.copyWith(color: fg),
+                  ),
+                  if (destination.detail case final detail?)
+                    Text(
+                      detail,
+                      style: context.type.caption.copyWith(
+                        color: colors.textFaint,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:logging/logging.dart';
 
 import '../domain/ids.dart';
@@ -114,13 +116,32 @@ class RebuildService {
     final histories = await _reviews.histories(id);
     final context = _Context(collection.dayStart);
     final report = RebuildReport._();
+    // Read and written in bulk: each query is a round trip to the database
+    // isolate.
+    final stored = await _cards.schedulingStatesIn(id);
+    final changed = <SchedulingState>[];
     for (final root in await _collections.decks(id)) {
       if (root.parentId != null) continue;
       for (final card in await _cards.cardsInDeck(
         root.id,
         includeSubdecks: true,
       )) {
-        await _rebuild(card, histories[card.id] ?? [], context, report, write);
+        final state = await _rebuilt(
+          card,
+          histories[card.id] ?? [],
+          context,
+          report,
+        );
+        if (state == null || state == stored[card.id]) continue;
+        report.changed.add(card.id);
+        changed.add(state);
+      }
+    }
+    if (write) {
+      for (var i = 0; i < changed.length; i += 1000) {
+        await _cards.saveSchedulingStates(
+          changed.sublist(i, min(i + 1000, changed.length)),
+        );
       }
     }
     return report;
@@ -133,20 +154,32 @@ class RebuildService {
     RebuildReport report,
     bool write,
   ) async {
-    report.cards++;
-    final SchedulingState state;
-    try {
-      state = await _replay(card, history, context, report);
-    } on UnknownSchedulerException catch (error) {
-      report.failures[card.id] = error;
-      return;
-    } on UnimplementedError catch (error) {
-      report.failures[card.id] = error;
+    final state = await _rebuilt(card, history, context, report);
+    if (state == null || state == await _cards.schedulingState(card.id)) {
       return;
     }
-    if (state == await _cards.schedulingState(card.id)) return;
     report.changed.add(card.id);
     if (write) await _cards.saveSchedulingState(state);
+  }
+
+  /// [card]'s state after [history], or null if it can't be replayed (noted
+  /// in [report]).
+  Future<SchedulingState?> _rebuilt(
+    StudyCard card,
+    List<ReviewEvent> history,
+    _Context context,
+    RebuildReport report,
+  ) async {
+    report.cards++;
+    try {
+      return await _replay(card, history, context, report);
+    } on UnknownSchedulerException catch (error) {
+      report.failures[card.id] = error;
+      return null;
+    } on UnimplementedError catch (error) {
+      report.failures[card.id] = error;
+      return null;
+    }
   }
 
   Future<SchedulingState> _replay(

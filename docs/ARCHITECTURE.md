@@ -69,7 +69,7 @@ Decided in Phase 1. See [ROADMAP.md](ROADMAP.md#phase-1--domain-models-and-persi
 - **Merge granularity:** per-field last-writer-wins on notes, per-entity on other entities. Each note field value is its own row with its own timestamp, and an update only stamps the values that changed.
 - **Outbox:** every local change is recorded for later sync. The outbox holds one entry per changed entity (table, key, timestamp); later changes to the same entity overwrite its entry. Sync reads the entity's current row, which may be a tombstone, when pushing.
 - **Recording:** repositories stamp each write with one new timestamp and record every row carrying it in the outbox, in the same transaction. Triggers reject an update of a synced row that does not change its `hlc`, and any update of a review event, so no change escapes the outbox.
-- **Not synced:** scheduling state, which each device rebuilds from the synced review events.
+- **Not synced:** scheduling state, which each device rebuilds from the synced review events, and the full-text search index, which each device builds from field values.
 
 ## Review history and scheduling
 
@@ -302,6 +302,9 @@ A template is content in the same format, whose marks place fields:
 - Decks are the unit of sharing. Publishing a deck copies it, with the note types and media it uses, into a published collection. Subscribers hold a personal copy anywhere in their own collections, so their scheduling state and review history stay in their own collection. Author updates are applied to the copy by matching identifiers, only when the subscriber accepts them.
 - Clients push and pull change batches incrementally using per-collection cursors.
 - Operations are idempotent; retries never create duplicates.
+- **Batches:** a batch's data is a `SyncBatch` (`contracts/sync/.../rows.proto`) of generic rows: table, key, `hlc`, `deleted`, and the other columns by name. Clients ignore tables and columns they don't know. The client seals it with the collection key (XChaCha20-Poly1305, bound to the collection and batch IDs).
+- **Client engine** (`lib/sync/sync_engine.dart`, `lib/storage/sync/sync_store.dart`): for each collection it pulls, then pushes. Pulling applies each batch in one transaction, table by table with parents first, and a row replaces the local one only when its `hlc` is newer; review events and preset versions are inserted when missing. A local change that lost is dropped from the outbox. Applied rows bypass the outbox, update the search index, and clear the scheduling state of changed cards, which is rebuilt after the pull. Pushing reads the outbox's current rows into batches under the server's 1 MiB limit; the batch being pushed is kept until the server confirms it, so a retry reuses its ID. The local `sync_state` table holds each collection's last applied sequence number and that pending batch.
+- **When it syncs:** on start, 30 seconds after the last local change, within a minute of another device's push (a light check of the collections' sequence numbers), every 5 minutes, and on request. Failures retry after 5 seconds, doubling up to 5 minutes. A new device whose account already has data drops its own starting collection if it has no notes.
 - Clients periodically upload compacted collection snapshots so new devices can bootstrap without replaying full history.
 - Media is transferred separately and resumably.
 - Dictionary content is not synced; package references and preferences are.

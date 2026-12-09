@@ -1,0 +1,400 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+import 'package:uuid/uuid.dart';
+
+import '../domain/ids.dart';
+import '../services/providers.dart';
+import '../storage/providers.dart';
+import '../storage/sync/sync_store.dart';
+import 'proto/memuki/sync/v1/batches.pb.dart';
+import 'proto/memuki/sync/v1/rows.pb.dart' as pb;
+import 'sync_account.dart';
+import 'sync_api.dart';
+import 'sync_keys.dart';
+
+final _log = Logger('sync.engine');
+
+/// Where syncing stands, for Settings → Sync and the navigation.
+@immutable
+class SyncStatus {
+  const SyncStatus({
+    this.running = false,
+    this.lastSynced,
+    this.error,
+    this.outgoing = false,
+    this.incoming = false,
+    this.phase = SyncPhase.checking,
+    this.done = 0,
+    this.total = 0,
+  });
+
+  final bool running;
+  final DateTime? lastSynced;
+
+  /// Why the last sync failed, or null when it worked.
+  final Object? error;
+
+  /// Local changes wait to be pushed.
+  final bool outgoing;
+
+  /// The server has batches this device hasn't pulled, as of the last check.
+  final bool incoming;
+
+  final SyncPhase phase;
+
+  /// Batches downloaded or uploaded so far in [phase], out of [total]
+  /// known so far.
+  final int done;
+  final int total;
+
+  bool get pending => outgoing || incoming;
+
+  SyncStatus copyWith({
+    bool? running,
+    DateTime? lastSynced,
+    Object? Function()? error,
+    bool? outgoing,
+    bool? incoming,
+    SyncPhase? phase,
+    int? done,
+    int? total,
+  }) => SyncStatus(
+    running: running ?? this.running,
+    lastSynced: lastSynced ?? this.lastSynced,
+    error: error == null ? this.error : error(),
+    outgoing: outgoing ?? this.outgoing,
+    incoming: incoming ?? this.incoming,
+    phase: phase ?? this.phase,
+    done: done ?? this.done,
+    total: total ?? this.total,
+  );
+}
+
+/// What the running sync is doing.
+enum SyncPhase { checking, downloading, uploading, scheduling }
+
+/// Sync is waiting for this device to be unlocked.
+class SyncLocked implements Exception {
+  const SyncLocked();
+}
+
+final syncEngineProvider = NotifierProvider<SyncEngine, SyncStatus>(
+  SyncEngine.new,
+);
+
+/// Syncs every collection with the server while this device is signed in
+/// and unlocked: on start, 30 s after the last local change, within a
+/// minute of another device's push, every few minutes, and on request. Each collection pulls, then pushes its outbox.
+class SyncEngine extends Notifier<SyncStatus> {
+  static const _debounce = Duration(seconds: 30);
+  static const _interval = Duration(minutes: 5);
+  static const _check = Duration(minutes: 1);
+
+  /// Plaintext per batch: under the server's 1 MiB with room for the
+  /// encryption and protobuf framing.
+  static const _maxBatch = 900 * 1024;
+
+  Timer? _timer;
+  Future<void>? _running;
+  bool _again = false;
+  int _failures = 0;
+
+  @override
+  SyncStatus build() {
+    if (ref.watch(syncAccountProvider) == null) return const SyncStatus();
+    final db = ref.watch(databaseProvider);
+    var first = true;
+    final changes = (db.select(db.outbox)..limit(1)).watch().listen((rows) {
+      final outgoing = rows.isNotEmpty;
+      if (outgoing != state.outgoing) {
+        state = state.copyWith(outgoing: outgoing);
+      }
+      // A new local change; the start already syncs.
+      if (outgoing && !first) _schedule(_debounce);
+      first = false;
+    });
+    final check = Timer.periodic(_check, (_) => _checkIncoming());
+    ref.onDispose(() {
+      changes.cancel();
+      check.cancel();
+      _timer?.cancel();
+    });
+    _schedule(Duration.zero);
+    return const SyncStatus();
+  }
+
+  /// Syncs when the server has batches this device hasn't pulled, so other
+  /// devices' changes arrive within a minute.
+  Future<void> _checkIncoming() async {
+    if (_running != null || state.error is SyncLocked) return;
+    try {
+      final store = SyncStore(ref.read(databaseProvider));
+      final list = await ref
+          .read(syncAccountProvider.notifier)
+          .authed((api, access) => api.collections(access));
+      var incoming = false;
+      for (final c in list.collections) {
+        final state = await store.state(CollectionId.parse(c.id));
+        if (c.seq.toInt() > (state?.lastSeq ?? 0)) {
+          incoming = true;
+          break;
+        }
+      }
+      if (ref.mounted && incoming != state.incoming) {
+        state = state.copyWith(incoming: incoming);
+      }
+      if (ref.mounted && incoming) unawaited(syncNow());
+    } on Exception catch (e) {
+      _log.fine('incoming check failed: $e');
+    }
+  }
+
+  /// Adds [n] batches to the running sync's total.
+  void _grow(int n) {
+    if (n > 0 && ref.mounted) state = state.copyWith(total: state.total + n);
+  }
+
+  /// Starts [phase] of the running sync, with [total] batches known so far.
+  void _phase(SyncPhase phase, [int total = 0]) {
+    if (ref.mounted) {
+      state = state.copyWith(phase: phase, done: 0, total: total);
+    }
+  }
+
+  /// Counts one batch of the running sync as done.
+  void _step() {
+    if (ref.mounted) state = state.copyWith(done: state.done + 1);
+  }
+
+  void _schedule(Duration delay) {
+    _timer?.cancel();
+    _timer = Timer(delay, syncNow);
+  }
+
+  /// Syncs now, or once more after the sync in progress.
+  Future<void> syncNow() async {
+    if (_running case final running?) {
+      _again = true;
+      return running;
+    }
+    _timer?.cancel();
+    state = state.copyWith(
+      running: true,
+      phase: SyncPhase.checking,
+      done: 0,
+      total: 0,
+    );
+    final run = _running = _sync();
+    Duration next;
+    try {
+      await run;
+      _failures = 0;
+      next = _interval;
+      if (ref.mounted) {
+        state = state.copyWith(
+          running: false,
+          lastSynced: DateTime.now(),
+          error: () => null,
+          incoming: false,
+        );
+      }
+    } on SyncLocked catch (e) {
+      next = _interval;
+      if (ref.mounted) {
+        state = state.copyWith(running: false, error: () => e);
+      }
+    } on Object catch (e, s) {
+      _log.warning('sync failed', e, s);
+      _failures++;
+      // 5 s, 10 s, 20 s … up to the regular interval.
+      next = Duration(seconds: min(5 << min(_failures - 1, 10), 300));
+      if (ref.mounted) {
+        state = state.copyWith(running: false, error: () => e);
+      }
+    } finally {
+      _running = null;
+    }
+    if (!ref.mounted) return;
+    if (_again) {
+      _again = false;
+      next = Duration.zero;
+    }
+    _schedule(next);
+  }
+
+  Future<void> _sync() async {
+    final account = ref.read(syncAccountProvider.notifier);
+    if (await account.keyState() == SyncKeyState.locked) {
+      throw const SyncLocked();
+    }
+    final store = SyncStore(ref.read(databaseProvider));
+    final list = await account.authed((api, access) => api.collections(access));
+    final remote = {for (final c in list.collections) c.id};
+    var incoming = 0;
+    for (final c in list.collections) {
+      final pulled = (await store.state(CollectionId.parse(c.id)))?.lastSeq;
+      incoming += max(0, c.seq.toInt() - (pulled ?? 0));
+    }
+    // A new device's own starting collection, when the account already has
+    // data: it was never synced and holds no notes.
+    final drop = <CollectionId>[];
+    for (final id in await store.collections()) {
+      if (remote.isNotEmpty &&
+          !remote.contains('$id') &&
+          await store.state(id) == null &&
+          !await store.hasNotes(id)) {
+        drop.add(id);
+      }
+    }
+    if (incoming > 0) _phase(SyncPhase.downloading, incoming);
+    for (final id in remote) {
+      await _pull(
+        account,
+        store,
+        CollectionId.parse(id),
+        await account.collectionKey(id),
+      );
+    }
+    if (drop.isNotEmpty) {
+      for (final id in drop) {
+        await store.drop(id);
+      }
+      ref.invalidate(activeCollectionProvider);
+    }
+    _phase(SyncPhase.uploading);
+    for (final collection in await store.collections()) {
+      await _push(
+        account,
+        store,
+        collection,
+        await account.collectionKey('$collection'),
+      );
+    }
+    await _rebuild(store);
+  }
+
+  /// Builds the scheduling state of cards that pulled rows left without one:
+  /// card by card for a few, the whole collection in one pass for many.
+  Future<void> _rebuild(SyncStore store) async {
+    final rebuild = ref.read(rebuildServiceProvider);
+    final missing = await store.cardsWithoutState();
+    if (missing.isNotEmpty) _phase(SyncPhase.scheduling);
+    for (final MapEntry(key: collection, value: cards) in missing.entries) {
+      if (cards.length > 100) {
+        await rebuild.rebuildCollection(collection);
+        continue;
+      }
+      for (final card in cards) {
+        try {
+          await rebuild.rebuildCard(card);
+        } on Exception catch (e) {
+          // shortcut: a card whose history can't be replayed stays without a
+          // state (out of study) and is retried each sync; give it a fresh
+          // state if this shows up.
+          _log.info('card $card not rebuilt: $e');
+        }
+      }
+    }
+  }
+
+  /// Applies [collection]'s batches newer than the last one applied.
+  Future<void> _pull(
+    SyncAccountNotifier account,
+    SyncStore store,
+    CollectionId collection,
+    Uint8List key,
+  ) async {
+    var after = (await store.state(collection))?.lastSeq ?? 0;
+    while (true) {
+      final BatchPage page;
+      try {
+        page = await account.authed(
+          (api, access) => api.pull(access, '$collection', after),
+        );
+      } on SyncApiException catch (e) {
+        if (e.notFound) return; // a key but no batches yet
+        rethrow;
+      }
+      for (final batch in page.batches) {
+        final plain = await open(
+          key,
+          batch.data,
+          batchContext('$collection', batch.batchId),
+        );
+        after = batch.seq.toInt();
+        await store.apply(
+          collection,
+          after,
+          pb.SyncBatch.fromBuffer(plain).rows,
+        );
+        _step();
+      }
+      if (!page.more) return;
+    }
+  }
+
+  /// Pushes [collection]'s outbox: first a batch left from an interrupted
+  /// push, then the current rows in batches under the server's size limit.
+  Future<void> _push(
+    SyncAccountNotifier account,
+    SyncStore store,
+    CollectionId collection,
+    Uint8List key,
+  ) async {
+    final sync = await store.state(collection);
+    if (sync?.pendingBatchId case final batchId?) {
+      _grow(1);
+      await _send(account, store, collection, key, batchId, sync!.pendingData!);
+    }
+    final chunks = <List<pb.Row>>[[]];
+    var size = 0;
+    for (final row in await store.outboxRows(collection)) {
+      final rowSize = row.writeToBuffer().length + 8;
+      if (size + rowSize > _maxBatch && chunks.last.isNotEmpty) {
+        chunks.add([]);
+        size = 0;
+      }
+      // shortcut: a single row over the limit (a huge field) fails with 413
+      // and blocks this collection's push; split such rows if they happen.
+      chunks.last.add(row);
+      size += rowSize;
+    }
+    _grow(chunks.where((c) => c.isNotEmpty).length);
+    for (final chunk in chunks) {
+      if (chunk.isEmpty) continue;
+      final batchId = const Uuid().v4();
+      final data = await seal(
+        key,
+        pb.SyncBatch(rows: chunk).writeToBuffer(),
+        batchContext('$collection', batchId),
+      );
+      await store.setPending(collection, batchId, data);
+      await _send(account, store, collection, key, batchId, data);
+    }
+  }
+
+  Future<void> _send(
+    SyncAccountNotifier account,
+    SyncStore store,
+    CollectionId collection,
+    Uint8List key,
+    String batchId,
+    Uint8List data,
+  ) async {
+    final seq = await account.authed(
+      (api, access) => api.push(access, '$collection', batchId, data),
+    );
+    // Nobody pushed in between: no need to pull this batch back.
+    await store.advance(collection, seq);
+    final sent = pb.SyncBatch.fromBuffer(
+      await open(key, data, batchContext('$collection', batchId)),
+    );
+    await store.clearPushed(sent.rows);
+    await store.setPending(collection, null, null);
+    _step();
+  }
+}

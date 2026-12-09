@@ -8520,6 +8520,353 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   }
 }
 
+class $SyncStateTable extends SyncState
+    with TableInfo<$SyncStateTable, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncStateTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<CollectionId, Uint8List>
+  collectionId = GeneratedColumn<Uint8List>(
+    'collection_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  ).withConverter<CollectionId>($SyncStateTable.$convertercollectionId);
+  static const VerificationMeta _lastSeqMeta = const VerificationMeta(
+    'lastSeq',
+  );
+  @override
+  late final GeneratedColumn<int> lastSeq = GeneratedColumn<int>(
+    'last_seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pendingBatchIdMeta = const VerificationMeta(
+    'pendingBatchId',
+  );
+  @override
+  late final GeneratedColumn<String> pendingBatchId = GeneratedColumn<String>(
+    'pending_batch_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pendingDataMeta = const VerificationMeta(
+    'pendingData',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> pendingData =
+      GeneratedColumn<Uint8List>(
+        'pending_data',
+        aliasedName,
+        true,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    collectionId,
+    lastSeq,
+    pendingBatchId,
+    pendingData,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('last_seq')) {
+      context.handle(
+        _lastSeqMeta,
+        lastSeq.isAcceptableOrUnknown(data['last_seq']!, _lastSeqMeta),
+      );
+    }
+    if (data.containsKey('pending_batch_id')) {
+      context.handle(
+        _pendingBatchIdMeta,
+        pendingBatchId.isAcceptableOrUnknown(
+          data['pending_batch_id']!,
+          _pendingBatchIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pending_data')) {
+      context.handle(
+        _pendingDataMeta,
+        pendingData.isAcceptableOrUnknown(
+          data['pending_data']!,
+          _pendingDataMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {collectionId};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      collectionId: $SyncStateTable.$convertercollectionId.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.blob,
+          data['${effectivePrefix}collection_id'],
+        )!,
+      ),
+      lastSeq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_seq'],
+      )!,
+      pendingBatchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pending_batch_id'],
+      ),
+      pendingData: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}pending_data'],
+      ),
+    );
+  }
+
+  @override
+  $SyncStateTable createAlias(String alias) {
+    return $SyncStateTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<CollectionId, Uint8List> $convertercollectionId =
+      collectionIdConverter;
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final CollectionId collectionId;
+
+  /// The sequence number of the last batch applied from the server.
+  final int lastSeq;
+
+  /// The batch being pushed, kept until the server confirms it so a retry
+  /// after a lost response sends the same batch ID, which the server stores
+  /// only once.
+  final String? pendingBatchId;
+  final Uint8List? pendingData;
+  const SyncStateRow({
+    required this.collectionId,
+    required this.lastSeq,
+    this.pendingBatchId,
+    this.pendingData,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['collection_id'] = Variable<Uint8List>(
+        $SyncStateTable.$convertercollectionId.toSql(collectionId),
+      );
+    }
+    map['last_seq'] = Variable<int>(lastSeq);
+    if (!nullToAbsent || pendingBatchId != null) {
+      map['pending_batch_id'] = Variable<String>(pendingBatchId);
+    }
+    if (!nullToAbsent || pendingData != null) {
+      map['pending_data'] = Variable<Uint8List>(pendingData);
+    }
+    return map;
+  }
+
+  SyncStateCompanion toCompanion(bool nullToAbsent) {
+    return SyncStateCompanion(
+      collectionId: Value(collectionId),
+      lastSeq: Value(lastSeq),
+      pendingBatchId: pendingBatchId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingBatchId),
+      pendingData: pendingData == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingData),
+    );
+  }
+
+  factory SyncStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      collectionId: serializer.fromJson<CollectionId>(json['collectionId']),
+      lastSeq: serializer.fromJson<int>(json['lastSeq']),
+      pendingBatchId: serializer.fromJson<String?>(json['pendingBatchId']),
+      pendingData: serializer.fromJson<Uint8List?>(json['pendingData']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'collectionId': serializer.toJson<CollectionId>(collectionId),
+      'lastSeq': serializer.toJson<int>(lastSeq),
+      'pendingBatchId': serializer.toJson<String?>(pendingBatchId),
+      'pendingData': serializer.toJson<Uint8List?>(pendingData),
+    };
+  }
+
+  SyncStateRow copyWith({
+    CollectionId? collectionId,
+    int? lastSeq,
+    Value<String?> pendingBatchId = const Value.absent(),
+    Value<Uint8List?> pendingData = const Value.absent(),
+  }) => SyncStateRow(
+    collectionId: collectionId ?? this.collectionId,
+    lastSeq: lastSeq ?? this.lastSeq,
+    pendingBatchId: pendingBatchId.present
+        ? pendingBatchId.value
+        : this.pendingBatchId,
+    pendingData: pendingData.present ? pendingData.value : this.pendingData,
+  );
+  SyncStateRow copyWithCompanion(SyncStateCompanion data) {
+    return SyncStateRow(
+      collectionId: data.collectionId.present
+          ? data.collectionId.value
+          : this.collectionId,
+      lastSeq: data.lastSeq.present ? data.lastSeq.value : this.lastSeq,
+      pendingBatchId: data.pendingBatchId.present
+          ? data.pendingBatchId.value
+          : this.pendingBatchId,
+      pendingData: data.pendingData.present
+          ? data.pendingData.value
+          : this.pendingData,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('collectionId: $collectionId, ')
+          ..write('lastSeq: $lastSeq, ')
+          ..write('pendingBatchId: $pendingBatchId, ')
+          ..write('pendingData: $pendingData')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    collectionId,
+    lastSeq,
+    pendingBatchId,
+    $driftBlobEquality.hash(pendingData),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow &&
+          other.collectionId == this.collectionId &&
+          other.lastSeq == this.lastSeq &&
+          other.pendingBatchId == this.pendingBatchId &&
+          $driftBlobEquality.equals(other.pendingData, this.pendingData));
+}
+
+class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<CollectionId> collectionId;
+  final Value<int> lastSeq;
+  final Value<String?> pendingBatchId;
+  final Value<Uint8List?> pendingData;
+  final Value<int> rowid;
+  const SyncStateCompanion({
+    this.collectionId = const Value.absent(),
+    this.lastSeq = const Value.absent(),
+    this.pendingBatchId = const Value.absent(),
+    this.pendingData = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncStateCompanion.insert({
+    required CollectionId collectionId,
+    this.lastSeq = const Value.absent(),
+    this.pendingBatchId = const Value.absent(),
+    this.pendingData = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : collectionId = Value(collectionId);
+  static Insertable<SyncStateRow> custom({
+    Expression<Uint8List>? collectionId,
+    Expression<int>? lastSeq,
+    Expression<String>? pendingBatchId,
+    Expression<Uint8List>? pendingData,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (collectionId != null) 'collection_id': collectionId,
+      if (lastSeq != null) 'last_seq': lastSeq,
+      if (pendingBatchId != null) 'pending_batch_id': pendingBatchId,
+      if (pendingData != null) 'pending_data': pendingData,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncStateCompanion copyWith({
+    Value<CollectionId>? collectionId,
+    Value<int>? lastSeq,
+    Value<String?>? pendingBatchId,
+    Value<Uint8List?>? pendingData,
+    Value<int>? rowid,
+  }) {
+    return SyncStateCompanion(
+      collectionId: collectionId ?? this.collectionId,
+      lastSeq: lastSeq ?? this.lastSeq,
+      pendingBatchId: pendingBatchId ?? this.pendingBatchId,
+      pendingData: pendingData ?? this.pendingData,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (collectionId.present) {
+      map['collection_id'] = Variable<Uint8List>(
+        $SyncStateTable.$convertercollectionId.toSql(collectionId.value),
+      );
+    }
+    if (lastSeq.present) {
+      map['last_seq'] = Variable<int>(lastSeq.value);
+    }
+    if (pendingBatchId.present) {
+      map['pending_batch_id'] = Variable<String>(pendingBatchId.value);
+    }
+    if (pendingData.present) {
+      map['pending_data'] = Variable<Uint8List>(pendingData.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateCompanion(')
+          ..write('collectionId: $collectionId, ')
+          ..write('lastSeq: $lastSeq, ')
+          ..write('pendingBatchId: $pendingBatchId, ')
+          ..write('pendingData: $pendingData, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ReviewEventsTable extends ReviewEvents
     with TableInfo<$ReviewEventsTable, ReviewEventRow> {
   @override
@@ -10383,6 +10730,7 @@ abstract class _$MemukiDatabase extends GeneratedDatabase {
   late final VisiblePresets visiblePresets = VisiblePresets(this);
   late final $DeviceTable device = $DeviceTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
+  late final $SyncStateTable syncState = $SyncStateTable(this);
   late final Index outboxHlc = Index(
     'outbox_hlc',
     'CREATE INDEX outbox_hlc ON outbox (hlc)',
@@ -10624,6 +10972,7 @@ abstract class _$MemukiDatabase extends GeneratedDatabase {
     visiblePresets,
     device,
     outbox,
+    syncState,
     outboxHlc,
     studyCardsDeck,
     studyCardsTemplate,
@@ -17653,6 +18002,202 @@ typedef $$OutboxTableProcessedTableManager =
       OutboxRow,
       PrefetchHooks Function()
     >;
+typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
+  required CollectionId collectionId,
+  Value<int> lastSeq,
+  Value<String?> pendingBatchId,
+  Value<Uint8List?> pendingData,
+  Value<int> rowid,
+});
+typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
+  Value<CollectionId> collectionId,
+  Value<int> lastSeq,
+  Value<String?> pendingBatchId,
+  Value<Uint8List?> pendingData,
+  Value<int> rowid,
+});
+
+class $$SyncStateTableFilterComposer
+    extends Composer<_$MemukiDatabase, $SyncStateTable> {
+  $$SyncStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<CollectionId, CollectionId, Uint8List>
+  get collectionId => $composableBuilder(
+    column: $table.collectionId,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get lastSeq => $composableBuilder(
+    column: $table.lastSeq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pendingBatchId => $composableBuilder(
+    column: $table.pendingBatchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get pendingData => $composableBuilder(
+    column: $table.pendingData,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncStateTableOrderingComposer
+    extends Composer<_$MemukiDatabase, $SyncStateTable> {
+  $$SyncStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get collectionId => $composableBuilder(
+    column: $table.collectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSeq => $composableBuilder(
+    column: $table.lastSeq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pendingBatchId => $composableBuilder(
+    column: $table.pendingBatchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get pendingData => $composableBuilder(
+    column: $table.pendingData,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncStateTableAnnotationComposer
+    extends Composer<_$MemukiDatabase, $SyncStateTable> {
+  $$SyncStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<CollectionId, Uint8List> get collectionId =>
+      $composableBuilder(
+        column: $table.collectionId,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get lastSeq =>
+      $composableBuilder(column: $table.lastSeq, builder: (column) => column);
+
+  GeneratedColumn<String> get pendingBatchId => $composableBuilder(
+    column: $table.pendingBatchId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get pendingData => $composableBuilder(
+    column: $table.pendingData,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncStateTableTableManager
+    extends
+        RootTableManager<
+          _$MemukiDatabase,
+          $SyncStateTable,
+          SyncStateRow,
+          $$SyncStateTableFilterComposer,
+          $$SyncStateTableOrderingComposer,
+          $$SyncStateTableAnnotationComposer,
+          $$SyncStateTableCreateCompanionBuilder,
+          $$SyncStateTableUpdateCompanionBuilder,
+          (
+            SyncStateRow,
+            BaseReferences<_$MemukiDatabase, $SyncStateTable, SyncStateRow>,
+          ),
+          SyncStateRow,
+          PrefetchHooks Function()
+        > {
+  $$SyncStateTableTableManager(_$MemukiDatabase db, $SyncStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<CollectionId> collectionId = const Value.absent(),
+                Value<int> lastSeq = const Value.absent(),
+                Value<String?> pendingBatchId = const Value.absent(),
+                Value<Uint8List?> pendingData = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncStateCompanion(
+                collectionId: collectionId,
+                lastSeq: lastSeq,
+                pendingBatchId: pendingBatchId,
+                pendingData: pendingData,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required CollectionId collectionId,
+                Value<int> lastSeq = const Value.absent(),
+                Value<String?> pendingBatchId = const Value.absent(),
+                Value<Uint8List?> pendingData = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncStateCompanion.insert(
+                collectionId: collectionId,
+                lastSeq: lastSeq,
+                pendingBatchId: pendingBatchId,
+                pendingData: pendingData,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncStateTable, SyncStateRow>(table),
+                  BaseReferences<
+                    _$MemukiDatabase,
+                    $SyncStateTable,
+                    SyncStateRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MemukiDatabase,
+      $SyncStateTable,
+      SyncStateRow,
+      $$SyncStateTableFilterComposer,
+      $$SyncStateTableOrderingComposer,
+      $$SyncStateTableAnnotationComposer,
+      $$SyncStateTableCreateCompanionBuilder,
+      $$SyncStateTableUpdateCompanionBuilder,
+      (
+        SyncStateRow,
+        BaseReferences<_$MemukiDatabase, $SyncStateTable, SyncStateRow>,
+      ),
+      SyncStateRow,
+      PrefetchHooks Function()
+    >;
 typedef $$ReviewEventsTableCreateCompanionBuilder =
     ReviewEventsCompanion Function({
       required ReviewEventId id,
@@ -19116,6 +19661,8 @@ class $MemukiDatabaseManager {
       $$DeviceTableTableManager(_db, _db.device);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
+  $$SyncStateTableTableManager get syncState =>
+      $$SyncStateTableTableManager(_db, _db.syncState);
   $$ReviewEventsTableTableManager get reviewEvents =>
       $$ReviewEventsTableTableManager(_db, _db.reviewEvents);
   $$SchedulingStatesTableTableManager get schedulingStates =>

@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:protobuf/protobuf.dart';
 
 import 'proto/memuki/sync/v1/accounts.pb.dart';
+import 'proto/memuki/sync/v1/batches.pb.dart';
 import 'proto/memuki/sync/v1/keys.pb.dart';
 
 /// A request to the sync server that did not succeed. [status] is the HTTP
@@ -199,6 +200,40 @@ class SyncApi {
     CollectionKey.fromBuffer,
     accessToken: access,
   )).wrappedKey;
+
+  /// The account's synced collections.
+  Future<CollectionList> collections(String access) => _call(
+    'GET',
+    '/v1/collections',
+    null,
+    CollectionList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Pushes a batch to [collection] and answers its sequence number. Pushing
+  /// the same [batchId] again stores nothing.
+  Future<int> push(
+    String access,
+    String collection,
+    String batchId,
+    List<int> data,
+  ) async => (await _call(
+    'POST',
+    '/v1/collections/${Uri.encodeComponent(collection)}/batches',
+    PushRequest(batchId: batchId, data: data),
+    PushResponse.fromBuffer,
+    accessToken: access,
+  )).seq.toInt();
+
+  /// The batches of [collection] after [after], oldest first. Answers 404 for
+  /// a collection nobody pushed to yet.
+  Future<BatchPage> pull(String access, String collection, int after) => _call(
+    'GET',
+    '/v1/collections/${Uri.encodeComponent(collection)}/batches?after=$after',
+    null,
+    BatchPage.fromBuffer,
+    accessToken: access,
+  );
 
   /// Names this device, with its name encrypted.
   Future<void> nameDevice(String access, List<int> name) => _call(

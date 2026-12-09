@@ -51,6 +51,7 @@ final _log = Logger('memuki.storage');
     SchedulingStates,
     Device,
     Outbox,
+    SyncState,
   ],
   include: {'triggers.drift', 'views.drift', 'search.drift'},
 )
@@ -84,7 +85,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -167,6 +168,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from10To11: _from10To11,
           from11To12: _from11To12,
           from12To13: _from12To13,
+          from13To14: _from13To14,
         ),
       );
 
@@ -563,6 +565,10 @@ class MemukiDatabase extends _$MemukiDatabase {
       await m.addColumn(events, column);
     }
   }
+
+  /// Adds how far each collection is synced.
+  Future<void> _from13To14(Migrator m, Schema14 schema) =>
+      m.createTable(schema.syncState);
 
   /// Rebuilds the search index from every live field value. An upgrade that
   /// rebuilds `note_fields`, which can change its rowids, calls this after.
