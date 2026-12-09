@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'app.dart';
+import 'core/channel.dart';
 import 'core/error_handling.dart';
 import 'core/logging.dart';
 import 'presentation/settings/appearance_settings.dart';
@@ -38,7 +38,7 @@ Future<void> main() async {
   final String support;
   final _Storage storage;
   try {
-    support = (await getApplicationSupportDirectory()).path;
+    support = (await appSupportDirectory()).path;
     storage = await _openStorage(support);
   } catch (error, stackTrace) {
     _log.shout('Could not open storage', error, stackTrace);
