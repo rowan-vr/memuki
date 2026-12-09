@@ -47,7 +47,7 @@ platform :ios do
       workspace: "ios/Runner.xcworkspace",
       scheme: "Runner",
       configuration: "Release",
-      export_method: "app-store-connect",
+      export_method: "app-store",
       export_team_id: team,
       xcargs: "#{auth} DEVELOPMENT_TEAM=#{team} CODE_SIGN_STYLE=Automatic",
       export_xcargs: auth,
