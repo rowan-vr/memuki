@@ -70,8 +70,10 @@ mkdir -p "$main/environments"
 [ -f "$dir/.env" ] || create
 cd "$dir"
 # Only the known deploy files are taken from the archive; .env stays as it is.
+# --overwrite writes into the existing files: Caddy mounts single files, and a
+# replaced file would leave it reading the old one.
 # shellcheck disable=SC2086 # one argument per file
-tar -x --no-same-owner --no-same-permissions -f - $files
+tar -x --overwrite --no-same-owner --no-same-permissions -f - $files
 if grep -q '^MEMUKI_VERSION=' .env; then
   sed -i "s/^MEMUKI_VERSION=.*/MEMUKI_VERSION=$version/" .env
 else
