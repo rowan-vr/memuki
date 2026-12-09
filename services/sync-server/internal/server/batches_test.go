@@ -94,7 +94,7 @@ func TestBatchRequestsRejected(t *testing.T) {
 	}
 
 	path := "/v1/collections/" + col + "/batches"
-	garbage := httptest.NewRequest("POST", path, strings.NewReader("\xff\xff"))
+	garbage := newRequest("POST", path, strings.NewReader("\xff\xff"))
 	garbage.Header.Set("Authorization", "Bearer "+me)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, garbage)
@@ -105,7 +105,7 @@ func TestBatchRequestsRejected(t *testing.T) {
 	if code := pushBatch(t, h, me, col, make([]byte, batches.MaxBatch+1)).Code; code != http.StatusRequestEntityTooLarge {
 		t.Errorf("data just over the limit: status %d", code)
 	}
-	huge := httptest.NewRequest("POST", path, bytes.NewReader(make([]byte, 2*batches.MaxBatch)))
+	huge := newRequest("POST", path, bytes.NewReader(make([]byte, 2*batches.MaxBatch)))
 	huge.Header.Set("Authorization", "Bearer "+me)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, huge)
@@ -186,7 +186,7 @@ func TestSize(t *testing.T) {
 }
 
 func rawCall(h http.Handler, method, path, token string, body []byte) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	req := newRequest(method, path, bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)

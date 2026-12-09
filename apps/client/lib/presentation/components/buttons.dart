@@ -71,9 +71,11 @@ class Button extends StatelessWidget {
             decoration: BoxDecoration(
               color: _hover(base, fg, state),
               borderRadius: radius,
-              border: primary
-                  ? null
-                  : Border.all(color: colors.border, width: 1.5),
+              // Transparent on primary, so every button is the same height.
+              border: Border.all(
+                color: primary ? const Color(0x00000000) : colors.border,
+                width: 1.5,
+              ),
             ),
             child: _Label(label: label, icon: icon, color: fg, expand: expand),
           ),
@@ -135,9 +137,12 @@ class QuietButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: state.hovered ? hover : null,
             borderRadius: radius,
-            border: danger
-                ? Border.all(color: colors.danger.withValues(alpha: 0.4))
-                : null,
+            border: Border.all(
+              color: danger
+                  ? colors.danger.withValues(alpha: 0.4)
+                  : const Color(0x00000000),
+              width: 1.5,
+            ),
           ),
           child: _Label(label: label, icon: icon, color: color),
         ),

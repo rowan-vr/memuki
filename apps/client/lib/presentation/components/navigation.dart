@@ -10,13 +10,21 @@ import 'pressable.dart';
 /// A top-level destination in a [NavBar] or [NavRail].
 @immutable
 class NavDestination {
-  const NavDestination({required this.icon, required this.label, this.detail});
+  const NavDestination({
+    required this.icon,
+    required this.label,
+    this.detail,
+    this.danger = false,
+  });
 
   final IconData icon;
   final String label;
 
   /// A second line under [label], such as progress.
   final String? detail;
+
+  /// Shown in the danger colour, for a problem that needs attention.
+  final bool danger;
 }
 
 /// The navigation along the bottom of compact windows: an icon and a label
@@ -107,7 +115,11 @@ class _BarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final fg = selected ? colors.accent.onSoft : colors.textMuted;
+    final fg = selected
+        ? colors.accent.onSoft
+        : destination.danger
+        ? colors.danger
+        : colors.textMuted;
     return Pressable(
       onPressed: onTap,
       selected: selected,
@@ -296,7 +308,11 @@ class _RailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final fg = selected ? colors.accent.onSoft : colors.textMuted;
+    final fg = selected
+        ? colors.accent.onSoft
+        : destination.danger
+        ? colors.danger
+        : colors.textMuted;
     final radius = BorderRadius.circular(Radii.sm);
     return Pressable(
       onPressed: onTap,

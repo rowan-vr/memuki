@@ -82,7 +82,7 @@ func TestAuthMethods(t *testing.T) {
 	_, p := appProvider(t)
 	h := New(unreachable(t), nil, Options{Providers: []*oidc.Provider{p}, Passkeys: relyingParty(t)})
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/v1/auth/methods", nil))
+	h.ServeHTTP(rec, newRequest("GET", "/v1/auth/methods", nil))
 	methods := decode(t, rec, &syncpb.AuthMethods{})
 	got := methods.GetProviders()
 	if len(got) != 1 || got[0].GetId() != "test" || got[0].GetClientId() != "desktop" || !got[0].GetNative() ||
@@ -271,7 +271,7 @@ func appPasskeyPage(t *testing.T, h http.Handler, mode, ticket, challenge string
 		q.Set("ticket", ticket)
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/account/app/passkey?"+q.Encode(), nil))
+	h.ServeHTTP(rec, newRequest("GET", "/account/app/passkey?"+q.Encode(), nil))
 	return handoffCookie(rec), rec.Code
 }
 
@@ -285,7 +285,7 @@ func handoffCookie(rec *httptest.ResponseRecorder) *http.Cookie {
 }
 
 func appPasskeyPost(h http.Handler, path, body string, c *http.Cookie) *httptest.ResponseRecorder {
-	req := httptest.NewRequest("POST", "/account/app/passkey/"+path, strings.NewReader(body))
+	req := newRequest("POST", "/account/app/passkey/"+path, strings.NewReader(body))
 	if c != nil {
 		req.AddCookie(c)
 	}

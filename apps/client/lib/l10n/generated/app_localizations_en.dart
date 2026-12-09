@@ -3270,4 +3270,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncFailed => 'Couldn\'t sync. Memuki tries again shortly.';
+
+  @override
+  String get syncAppOutdated =>
+      'This version of Memuki can\'t sync with the server anymore.';
+
+  @override
+  String get syncServerOutdated =>
+      'The server is older than this version of Memuki. Syncing resumes once it\'s updated.';
+
+  @override
+  String get syncAppOutdatedTitle => 'Update Memuki to keep syncing';
+
+  @override
+  String get syncServerOutdatedTitle => 'The sync server needs an update';
+
+  @override
+  String get syncRefresh => 'Refresh';
+
+  @override
+  String get syncCantSync => 'Sync unavailable';
+
+  @override
+  String get syncAppOutdatedShort => 'Update Memuki';
+
+  @override
+  String get syncServerOutdatedShort => 'Server needs an update';
 }

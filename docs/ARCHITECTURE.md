@@ -311,7 +311,7 @@ A template is content in the same format, whose marks place fields:
 - Dictionary content is not synced; package references and preferences are.
 - Because the server does not need to read content, collections are end-to-end encrypted and the server can be self-hosted.
 - Institutional features (Milestone H) are built as separate tools that act as clients, writing into shared collections. The server stays content-agnostic.
-- Server: Go with PostgreSQL. Messages in `contracts/sync` are defined in Protobuf, so the Go server and the Dart client are generated from one schema; each protocol version keeps golden messages for compatibility tests.
+- Server: Go with PostgreSQL. Messages in `contracts/sync` are defined in Protobuf, so the Go server and the Dart client are generated from one schema; `buf breaking` in CI keeps each protocol version's wire format compatible.
 
 ### Accounts and encryption
 

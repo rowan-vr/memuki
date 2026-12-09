@@ -60,7 +60,7 @@ func oidcAs(b *browser, fake *oidctest.Provider, intent, subject string) string 
 
 func post(b *browser, path string, form url.Values) *httptest.ResponseRecorder {
 	b.t.Helper()
-	req := httptest.NewRequest("POST", path, strings.NewReader(form.Encode()))
+	req := newRequest("POST", path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return b.send(req)
 }

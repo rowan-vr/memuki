@@ -288,6 +288,12 @@ class SyncEngine extends Notifier<SyncStatus> {
       if (ref.mounted) {
         state = state.copyWith(running: false, error: () => e);
       }
+    } on SyncProtocolMismatch catch (e) {
+      // Retrying sooner can't help: one side has to be updated first.
+      next = _interval;
+      if (ref.mounted) {
+        state = state.copyWith(running: false, error: () => e);
+      }
     } on Object catch (e, s) {
       _log.warning('sync failed', e, s);
       _failures++;

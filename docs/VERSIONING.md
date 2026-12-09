@@ -74,6 +74,10 @@ Later protocols and formats (the catalog API, dictionary packages, plugin manife
 
 The server lists the sync protocol versions it accepts at `GET /v1/info`, and the client uses the highest version both support. The server keeps accepting a protocol version until its next major release, so a client is never cut off by a minor or patch server update.
 
+The client states its protocol version in a `Memuki-Protocol` header on every `/v1/` request (`SyncApi.protocolVersion`). The server answers `426 Upgrade Required` with its `ServerInfo` when the header is missing or names a version it doesn't accept; `GET /v1/info` and the account pages under `/account` are exempt. The app then stops retrying quickly and its sync status says whether the app or the server needs updating.
+
+Adding fields or endpoints keeps the protocol version. Server CI runs `buf breaking` on `contracts/sync` against `main`, so a change that breaks the wire format of `memuki.sync.v1` fails the pull request; such a change goes in a new protocol version instead.
+
 ## Compatibility
 
 A new client keeps working with older servers: it reads the server's protocol versions from `GET /v1/info` and uses only what that server supports. Self-hosted servers are often older than the clients that connect to them.

@@ -14,6 +14,14 @@ import (
 	"github.com/rowan-vr/memuki/services/sync-server/internal/syncpb"
 )
 
+// newRequest is an httptest request that states protocol version 1, as the
+// app does.
+func newRequest(method, path string, body io.Reader) *http.Request {
+	r := httptest.NewRequest(method, path, body)
+	r.Header.Set(ProtocolHeader, "1")
+	return r
+}
+
 // unreachable is a pool whose database cannot be reached; pgxpool connects
 // lazily, so handlers that do not touch the database still work.
 func unreachable(t *testing.T) *pgxpool.Pool {
@@ -29,7 +37,7 @@ func unreachable(t *testing.T) *pgxpool.Pool {
 func get(t *testing.T, h http.Handler, path string) *http.Response {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	h.ServeHTTP(rec, newRequest(http.MethodGet, path, nil))
 	return rec.Result()
 }
 
@@ -66,7 +74,7 @@ func TestUnknownRouteAndMethod(t *testing.T) {
 		t.Errorf("unknown route: status %d, want 404", res.StatusCode)
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/info", nil))
+	h.ServeHTTP(rec, newRequest(http.MethodPost, "/v1/info", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST /v1/info: status %d, want 405", rec.Code)
 	}

@@ -46,7 +46,7 @@ func call(t *testing.T, h http.Handler, method, path, token string, body proto.M
 		}
 		reader = bytes.NewReader(b)
 	}
-	req := httptest.NewRequest(method, path, reader)
+	req := newRequest(method, path, reader)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -136,7 +136,7 @@ func TestAuthRequired(t *testing.T) {
 
 func TestMalformedBody(t *testing.T) {
 	h := testServer(t, Options{DevSignIn: true})
-	req := httptest.NewRequest("POST", "/v1/auth/refresh", bytes.NewReader([]byte{0xff, 0xff, 0xff}))
+	req := newRequest("POST", "/v1/auth/refresh", bytes.NewReader([]byte{0xff, 0xff, 0xff}))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
