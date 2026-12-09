@@ -446,7 +446,6 @@ Quality:
 - Versioned sync protocol.
 - Database migrations.
 - Secure transport.
-- Logging and basic monitoring.
 - Account web page: sign-in methods, devices, and account deletion.
 
 ### Synchronization
@@ -476,7 +475,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Server relays change batches; clients merge | Decided |
 | Server implementation language: Go | Decided |
 | End-to-end encryption, on by default for every collection | Decided |
-| Self-hosting support | Enabled by relay design; packaging open |
+| Self-hosting support | Enabled by relay design; packaging in Phase 12 |
 | Protocol schema format in `contracts/sync`: Protobuf | Decided |
 | Authentication: passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC; no email stored | Decided |
 
@@ -508,11 +507,8 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - Device clock drift.
 - Resumable media sync with integrity validation.
 - Reconnection after extended offline periods.
-- Sync status and diagnostics.
 - Manual conflict resolution where automatic merging is unsafe.
-- Server backup and recovery.
 - Cross-version client/server compatibility tests.
-- Account deletion and data export.
 
 ### Decisions
 
@@ -521,7 +517,6 @@ Third-party dictionary databases are not synced. Each device installs packages i
 | Conflict policy per entity type | Builds on Phase 1 merge granularity | Open |
 | Conditions for manual conflict resolution | — | Open |
 | Parent cycles from concurrent moves | Two devices can each move a deck or tag under the other. After a merge, a cycle is broken deterministically: the node in the cycle whose parent change has the highest HLC becomes a root | Proposed |
-| Tombstone purging and review history of deleted cards | Deleting a card keeps its review events, so a recreated card keeps its history. When and how tombstones are removed for good, and whether a card's events are removed with its tombstone. Rows below a tombstone are hidden, not tombstoned, so purging a row must also remove the rows it hides (see `views.drift`) | Open |
 
 ### Test scenarios
 
@@ -531,7 +526,6 @@ Third-party dictionary databases are not synced. Each device installs packages i
 - Operations arrive out of order.
 - A device reconnects weeks later.
 - A media upload is interrupted.
-- The server is restored from backup.
 - A client performs a full rebootstrap.
 
 ### Acceptance Criteria — Milestone B
@@ -717,12 +711,24 @@ Dictionary search and mining on mobile are part of Milestone E.
 - Tests for multiple tabs, offline study and reconnection, session expiry, storage pressure, Japanese IME, and large collections.
 - Deployment and recovery documentation.
 
+Sync server operations:
+
+- Server backup and recovery, tested by restoring a server from backup.
+- Server logging and basic monitoring.
+- Self-hosting packaging.
+- Unlock keys stored in Google Drive, OneDrive, and iCloud.
+- Account deletion and data export.
+- Sync status and diagnostics.
+- Sync reliability test suite in CI, covering the Phase 7 test scenarios.
+- Cleanup: purge tombstones, and remove collections from the server once deleted on every device.
+
 ### Decisions
 
 | Decision | Direction | Status |
 |---|---|---|
 | PWA/service-worker strategy | — | Open |
 | Hosting for app.memuki.net | — | Open |
+| Tombstone purging and review history of deleted cards | Deleting a card keeps its review events, so a recreated card keeps its history. When and how tombstones are removed for good, and whether a card's events are removed with its tombstone. Rows below a tombstone are hidden, not tombstoned, so purging a row must also remove the rows it hides (see `views.drift`) | Open |
 
 ### Acceptance Criteria — Milestone C
 
