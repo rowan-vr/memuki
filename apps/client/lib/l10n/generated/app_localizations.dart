@@ -4426,6 +4426,126 @@ abstract class AppLocalizations {
   /// **'Expires in {time}'**
   String syncEnrollExpiresIn(String time);
 
+  /// Settings: row and page title for what uses space on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsStorage;
+
+  /// Settings: subtitle of the Storage row.
+  ///
+  /// In en, this message translates to:
+  /// **'What uses space on this device'**
+  String get settingsStorageDetail;
+
+  /// Storage page: the database, with all notes, cards, and review history.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes and reviews'**
+  String get storageDatabase;
+
+  /// Storage page: subtitle of the notes and reviews row.
+  ///
+  /// In en, this message translates to:
+  /// **'The database'**
+  String get storageDatabaseDetail;
+
+  /// Storage page: all images, audio, and video on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Media files'**
+  String get storageMedia;
+
+  /// Storage page: safety copies of the data kept from app updates and restores.
+  ///
+  /// In en, this message translates to:
+  /// **'Old copies'**
+  String get storageLeftovers;
+
+  /// Storage page: subtitle of the old copies row.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} kept from app updates and restores'**
+  String storageLeftoversDetail(String size);
+
+  /// Storage page: button (and dialog confirm) that removes the old copies.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get storageRemove;
+
+  /// Storage page: dialog title before removing old copies.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove old copies?'**
+  String get storageRemoveLeftoversTitle;
+
+  /// Storage page: dialog message before removing old copies.
+  ///
+  /// In en, this message translates to:
+  /// **'These are safety copies of your data from before an app update or a restore. Your current data isn\'t affected.'**
+  String get storageRemoveLeftoversBody;
+
+  /// Storage page: a collection's media files in total.
+  ///
+  /// In en, this message translates to:
+  /// **'All media'**
+  String get storageAllMedia;
+
+  /// Storage page: number of media files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String storageFiles(int count);
+
+  /// Storage page: number of media files a deck uses, some of which other decks use too (they count toward each deck).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file, some shared with other decks} other{{count} files, some shared with other decks}}'**
+  String storageFilesShared(int count);
+
+  /// Storage page: media files no visible note or card template uses any more, such as those of a deleted deck. They're already removed from the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Media from deleted notes'**
+  String get storageUnused;
+
+  /// Storage page: subtitle of the media from deleted notes row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file no note uses any more, {size}} other{{count} files no note uses any more, {size}}}'**
+  String storageUnusedDetail(int count, String size);
+
+  /// Storage page: button (and dialog confirm) that removes media from deleted notes from this device and the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up'**
+  String get storageCleanUp;
+
+  /// Storage page: dialog title before cleaning up media from deleted notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Clean up 1 file?} other{Clean up {count} files?}}'**
+  String storageDeleteUnusedTitle(int count);
+
+  /// Storage page: dialog message before cleaning up media from deleted notes.
+  ///
+  /// In en, this message translates to:
+  /// **'No note or card template uses them any more. They\'re removed from this device now, and from your other devices when they sync.'**
+  String get storageDeleteUnusedBody;
+
+  /// Storage page: notice after cleaning up media from deleted notes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Cleaned up 1 file} other{Cleaned up {count} files}}'**
+  String storageDeletedUnused(int count);
+
+  /// Storage page: notice when removing old copies or unused media failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t free the space. Try again.'**
+  String get storageActionFailed;
+
   /// Sync page: heading over storage used.
   ///
   /// In en, this message translates to:
@@ -4437,6 +4557,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{used} used'**
   String syncStorageUsed(String used);
+
+  /// Sync page, storage: a collection on the server that this device doesn't have, in place of its name.
+  ///
+  /// In en, this message translates to:
+  /// **'A collection not on this device'**
+  String get syncStorageOtherCollection;
+
+  /// Sync page: heading over this device's collections that don't sync, because their copy on the server was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections not synced'**
+  String get syncNotSynced;
+
+  /// Sync page, collections not synced: the collection exists only on this device and isn't synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on this device. Not synced to the server.'**
+  String get syncNotSyncedDetail;
+
+  /// Sync page, storage: button to start syncing a collection again, uploading it to the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncResumeCollection;
+
+  /// Sync page, storage: button (and dialog confirm) that deletes a collection's copy on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete from server'**
+  String get syncDeleteFromServer;
+
+  /// Sync page, storage: dialog title before deleting a collection's copy on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} from the server?'**
+  String syncDeleteCollectionTitle(String name);
+
+  /// Sync page, storage: dialog message before deleting a collection's copy on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Its notes, review history, and media are removed from the server. Your devices keep their copy but stop syncing it, until you choose Sync for it on a device.'**
+  String get syncDeleteCollectionBody;
 
   /// Sync page: storage used and the account's limit.
   ///
@@ -4654,6 +4816,12 @@ abstract class AppLocalizations {
   /// **'Syncing…'**
   String get syncSyncing;
 
+  /// Sync page and navigation: status while images, audio, and video are uploaded or downloaded, after the notes and reviews are synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing media…'**
+  String get syncSyncingMedia;
+
   /// Sync page: status before the first sync on this device.
   ///
   /// In en, this message translates to:
@@ -4683,6 +4851,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uploading {done} / {total}'**
   String syncUploading(int done, int total);
+
+  /// Sync progress, under "Syncing media…": the number of deleted media files whose server copies are being removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing {count}'**
+  String syncMediaRemoving(int count);
 
   /// Sync progress: working out when downloaded cards are due.
   ///

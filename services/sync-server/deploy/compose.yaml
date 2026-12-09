@@ -33,6 +33,8 @@ services:
     volumes:
       # Sign-in providers and their keys; see docs/SELF_HOSTING.md.
       - ./config:/etc/memuki:ro
+      # Synced media files; back it up with the database.
+      - media:/data/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,5 +57,6 @@ services:
 
 volumes:
   postgres:
+  media:
   caddy-data:
   caddy-config:

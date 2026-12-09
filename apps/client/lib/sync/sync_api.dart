@@ -294,6 +294,92 @@ class SyncApi {
     accessToken: access,
   );
 
+  /// Deletes [collection] from the server: its batches, snapshot, and media.
+  Future<void> deleteCollection(String access, String collection) => _call(
+    'DELETE',
+    '/v1/collections/${Uri.encodeComponent(collection)}',
+    null,
+    (_) {},
+    accessToken: access,
+  );
+
+  String _media(String collection, [String? object, int? index]) => [
+    '/v1/collections/${Uri.encodeComponent(collection)}/media',
+    ?object,
+    if (index != null) '$index',
+  ].join('/');
+
+  /// [collection]'s uploaded media files.
+  Future<MediaList> mediaList(String access, String collection) => _call(
+    'GET',
+    _media(collection),
+    null,
+    MediaList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Media file [object], committed or being uploaded, with the chunks
+  /// stored so far; 404 if there is none.
+  Future<MediaObject> media(String access, String collection, String object) =>
+      _call(
+        'GET',
+        _media(collection, object),
+        null,
+        MediaObject.fromBuffer,
+        accessToken: access,
+      );
+
+  Future<void> putMediaChunk(
+    String access,
+    String collection,
+    String object,
+    int index,
+    List<int> data,
+  ) => _call(
+    'PUT',
+    _media(collection, object, index),
+    null,
+    (_) {},
+    accessToken: access,
+    raw: data,
+  );
+
+  /// Completes the upload of [object]; 409 when a chunk is missing.
+  Future<void> commitMedia(
+    String access,
+    String collection,
+    String object,
+    int chunks,
+  ) => _call(
+    'POST',
+    _media(collection, object),
+    MediaCommit(chunks: chunks),
+    (_) {},
+    accessToken: access,
+  );
+
+  Future<List<int>> mediaChunk(
+    String access,
+    String collection,
+    String object,
+    int index,
+  ) => _call(
+    'GET',
+    _media(collection, object, index),
+    null,
+    (bytes) => bytes,
+    accessToken: access,
+  );
+
+  Future<void> deleteMedia(String access, String collection, String object) =>
+      _call(
+        'DELETE',
+        _media(collection, object),
+        null,
+        (_) {},
+        accessToken: access,
+      );
+
   /// Names this device, with its name encrypted.
   Future<void> nameDevice(String access, List<int> name) => _call(
     'PUT',

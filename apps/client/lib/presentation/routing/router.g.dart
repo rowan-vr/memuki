@@ -111,6 +111,11 @@ RouteBase get $shellRouteData => StatefulShellRouteData.$route(
               factory: $SyncRoute._fromState,
             ),
             GoRouteData.$route(
+              path: 'storage',
+              hasOverriddenOnExit: false,
+              factory: $StorageRoute._fromState,
+            ),
+            GoRouteData.$route(
               path: 'note-types',
               hasOverriddenOnExit: false,
               factory: $NoteTypesRoute._fromState,
@@ -506,6 +511,26 @@ mixin $SyncRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/sync');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $StorageRoute on GoRouteData {
+  static StorageRoute _fromState(GoRouterState state) => const StorageRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/storage');
 
   @override
   void go(BuildContext context) => context.go(location);

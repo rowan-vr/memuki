@@ -71,7 +71,9 @@ class AppShell extends ConsumerWidget {
             action: showSync
                 ? NavDestination(
                     icon: MemukiIcons.sync,
-                    label: sync.running ? l10n.syncSyncing : l10n.syncNow,
+                    label: sync.running
+                        ? syncRunningText(l10n, sync)
+                        : l10n.syncNow,
                     detail: sync.running ? syncProgressText(l10n, sync) : null,
                   )
                 : null,

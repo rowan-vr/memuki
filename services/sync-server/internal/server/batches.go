@@ -23,6 +23,12 @@ func (s *server) routeBatches(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/collections/{id}/snapshot", s.authed(s.commitSnapshot))
 	mux.HandleFunc("GET /v1/collections/{id}/snapshot/{upload}/{index}", s.authed(s.chunk))
 	mux.HandleFunc("PUT /v1/collections/{id}/snapshot/{upload}/{index}", s.authed(s.putChunk))
+	mux.HandleFunc("GET /v1/collections/{id}/media", s.authed(s.mediaList))
+	mux.HandleFunc("GET /v1/collections/{id}/media/{object}", s.authed(s.media))
+	mux.HandleFunc("POST /v1/collections/{id}/media/{object}", s.authed(s.commitMedia))
+	mux.HandleFunc("DELETE /v1/collections/{id}/media/{object}", s.authed(s.deleteMedia))
+	mux.HandleFunc("GET /v1/collections/{id}/media/{object}/{index}", s.authed(s.mediaChunk))
+	mux.HandleFunc("PUT /v1/collections/{id}/media/{object}/{index}", s.authed(s.putMediaChunk))
 }
 
 // maxChunks bounds a snapshot to 4 GiB of 1 MiB chunks.
@@ -198,7 +204,7 @@ func (s *server) collections(w http.ResponseWriter, r *http.Request, c *auth.Cla
 	for _, col := range list {
 		res.Collections = append(res.Collections, &syncpb.Collection{Id: col.ID, Seq: uint64(col.Seq), Bytes: uint64(col.Bytes), WrappedKey: col.WrappedKey,
 			SnapshotSeq: uint64(col.SnapshotSeq), SnapshotBytes: uint64(col.SnapshotBytes),
-			Epoch: col.Created.UnixMicro()})
+			Epoch: col.Created.UnixMicro(), MediaBytes: uint64(col.MediaBytes)})
 	}
 	writeProto(w, res)
 }
@@ -236,4 +242,97 @@ func (s *server) webDeleteCollection(w http.ResponseWriter, r *http.Request) {
 	default:
 		internalError(w, r, err)
 	}
+}
+
+// mediaIndex parses a media chunk's index; the store checks the IDs.
+func mediaIndex(r *http.Request) (int, bool) {
+	index, err := strconv.Atoi(r.PathValue("index"))
+	return index, err == nil && index >= 0 && index < batches.MaxMediaChunks
+}
+
+func (s *server) mediaList(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	list, err := s.batches.MediaList(r.Context(), c.Account(), c.Device, r.PathValue("id"))
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	res := &syncpb.MediaList{}
+	for _, o := range list {
+		res.Objects = append(res.Objects, &syncpb.MediaObject{Id: o.ID, Chunks: uint32(o.Chunks), Bytes: uint64(o.Bytes), Committed: true})
+	}
+	writeProto(w, res)
+}
+
+func (s *server) media(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	o, err := s.batches.Media(r.Context(), c.Account(), c.Device, r.PathValue("id"), r.PathValue("object"))
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	res := &syncpb.MediaObject{Id: o.ID, Chunks: uint32(o.Chunks), Bytes: uint64(o.Bytes), Committed: o.Chunks > 0}
+	for _, i := range o.Staged {
+		res.Staged = append(res.Staged, uint32(i))
+	}
+	writeProto(w, res)
+}
+
+func (s *server) putMediaChunk(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	index, ok := mediaIndex(r)
+	if !ok {
+		http.Error(w, "no such media file", http.StatusNotFound)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, batches.MaxBatch))
+	if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
+		http.Error(w, "chunk too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	if err != nil || len(data) == 0 {
+		http.Error(w, "malformed request", http.StatusBadRequest)
+		return
+	}
+	if err := s.batches.PutMediaChunk(r.Context(), c.Account(), c.Device, r.PathValue("id"), r.PathValue("object"), index, data); err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) commitMedia(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	var req syncpb.MediaCommit
+	if !readProto(w, r, &req) {
+		return
+	}
+	if req.GetChunks() == 0 || req.GetChunks() > batches.MaxMediaChunks {
+		http.Error(w, "malformed request", http.StatusBadRequest)
+		return
+	}
+	if err := s.batches.CommitMedia(r.Context(), c.Account(), c.Device, r.PathValue("id"), r.PathValue("object"), int(req.GetChunks())); err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) mediaChunk(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	index, ok := mediaIndex(r)
+	if !ok {
+		http.Error(w, "no such media file", http.StatusNotFound)
+		return
+	}
+	data, err := s.batches.MediaChunk(r.Context(), c.Account(), c.Device, r.PathValue("id"), r.PathValue("object"), index)
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(data)
+}
+
+func (s *server) deleteMedia(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	if err := s.batches.DeleteMedia(r.Context(), c.Account(), c.Device, r.PathValue("id"), r.PathValue("object")); err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

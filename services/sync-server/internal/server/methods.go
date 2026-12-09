@@ -136,6 +136,7 @@ func (s *server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	s.sweepMedia(r)
 	setSession(w, "", -1)
 	p := s.signInPage("")
 	p.Notice = "Your Memuki account has been deleted. The data on your devices is still there."

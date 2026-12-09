@@ -2972,12 +2972,141 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsStorage => 'Storage';
+
+  @override
+  String get settingsStorageDetail => 'What uses space on this device';
+
+  @override
+  String get storageDatabase => 'Notes and reviews';
+
+  @override
+  String get storageDatabaseDetail => 'The database';
+
+  @override
+  String get storageMedia => 'Media files';
+
+  @override
+  String get storageLeftovers => 'Old copies';
+
+  @override
+  String storageLeftoversDetail(String size) {
+    return '$size kept from app updates and restores';
+  }
+
+  @override
+  String get storageRemove => 'Remove';
+
+  @override
+  String get storageRemoveLeftoversTitle => 'Remove old copies?';
+
+  @override
+  String get storageRemoveLeftoversBody =>
+      'These are safety copies of your data from before an app update or a restore. Your current data isn\'t affected.';
+
+  @override
+  String get storageAllMedia => 'All media';
+
+  @override
+  String storageFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageFilesShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files, some shared with other decks',
+      one: '1 file, some shared with other decks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageUnused => 'Media from deleted notes';
+
+  @override
+  String storageUnusedDetail(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files no note uses any more, $size',
+      one: '1 file no note uses any more, $size',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageCleanUp => 'Clean up';
+
+  @override
+  String storageDeleteUnusedTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Clean up $count files?',
+      one: 'Clean up 1 file?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageDeleteUnusedBody =>
+      'No note or card template uses them any more. They\'re removed from this device now, and from your other devices when they sync.';
+
+  @override
+  String storageDeletedUnused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cleaned up $count files',
+      one: 'Cleaned up 1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageActionFailed => 'Couldn\'t free the space. Try again.';
+
+  @override
   String get syncStorage => 'Storage';
 
   @override
   String syncStorageUsed(String used) {
     return '$used used';
   }
+
+  @override
+  String get syncStorageOtherCollection => 'A collection not on this device';
+
+  @override
+  String get syncNotSynced => 'Collections not synced';
+
+  @override
+  String get syncNotSyncedDetail =>
+      'Only on this device. Not synced to the server.';
+
+  @override
+  String get syncResumeCollection => 'Sync';
+
+  @override
+  String get syncDeleteFromServer => 'Delete from server';
+
+  @override
+  String syncDeleteCollectionTitle(String name) {
+    return 'Delete $name from the server?';
+  }
+
+  @override
+  String get syncDeleteCollectionBody =>
+      'Its notes, review history, and media are removed from the server. Your devices keep their copy but stop syncing it, until you choose Sync for it on a device.';
 
   @override
   String syncStorageUsedOf(String used, String quota) {
@@ -3108,6 +3237,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncSyncing => 'Syncing…';
 
   @override
+  String get syncSyncingMedia => 'Syncing media…';
+
+  @override
   String get syncNotYet => 'Not synced yet';
 
   @override
@@ -3126,6 +3258,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String syncUploading(int done, int total) {
     return 'Uploading $done / $total';
+  }
+
+  @override
+  String syncMediaRemoving(int count) {
+    return 'Removing $count';
   }
 
   @override

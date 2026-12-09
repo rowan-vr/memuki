@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -86,6 +87,13 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: l10n.settingsShortcutsDetail,
                         onTap: () => const ShortcutsRoute().go(context),
                       ),
+                      if (!kIsWeb)
+                        ListRow(
+                          leading: Icon(MemukiIcons.storage, color: muted),
+                          title: l10n.settingsStorage,
+                          subtitle: l10n.settingsStorageDetail,
+                          onTap: () => const StorageRoute().go(context),
+                        ),
                     ],
                   ),
                 ),

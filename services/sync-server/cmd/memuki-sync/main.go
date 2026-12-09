@@ -19,6 +19,7 @@ import (
 
 	"github.com/rowan-vr/memuki/services/sync-server/internal/accounts"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/auth"
+	"github.com/rowan-vr/memuki/services/sync-server/internal/batches"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/db"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/oidc"
 	"github.com/rowan-vr/memuki/services/sync-server/internal/server"
@@ -61,7 +62,8 @@ func run() error {
 		slog.Info("sign-in provider", "id", p.ID)
 	}
 
-	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers}
+	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers,
+		MediaDir: cmp.Or(os.Getenv("MEMUKI_MEDIA_DIR"), "data/media")}
 	if opts.Passkeys, err = passkeys(os.Getenv("MEMUKI_PUBLIC_URL"), os.Getenv("MEMUKI_PASSKEY_RP_ID")); err != nil {
 		return fmt.Errorf("passkeys: %w", err)
 	}
@@ -69,6 +71,9 @@ func run() error {
 		if opts.StorageQuotaMB, err = strconv.ParseInt(q, 10, 64); err != nil || opts.StorageQuotaMB < 0 {
 			return fmt.Errorf("MEMUKI_STORAGE_QUOTA_MB must be a number of MiB, 0 for no limit: %q", q)
 		}
+	}
+	if err := batches.NewStore(pool, 0, opts.MediaDir).SweepMedia(ctx); err != nil {
+		return fmt.Errorf("media directory: %w", err)
 	}
 	if opts.DevSignIn {
 		slog.Warn("MEMUKI_DEV_SIGNIN is set: anyone can create accounts without signing in")

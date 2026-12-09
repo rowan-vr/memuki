@@ -8,9 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 
+import '../../domain/ids.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../storage/providers.dart';
+import '../../storage/sync/sync_store.dart';
 import '../../sync/oauth.dart';
 import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
+import '../../sync/proto/memuki/sync/v1/batches.pb.dart';
 import '../../sync/proto/memuki/sync/v1/keys.pb.dart';
 import '../../sync/sync_account.dart';
 import '../../sync/sync_api.dart';
@@ -57,6 +61,11 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   KeySlotList? _slots;
   bool _hasWords = false;
 
+  /// The account's collections on the server, and the names of this
+  /// device's collections, for the storage rows.
+  List<Collection> _collections = const [];
+  Map<CollectionId, String> _localNames = const {};
+
   /// Why the last attempt to unlock didn't, for the locked panel.
   String? _unlockError;
 
@@ -91,8 +100,11 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final names = {
       for (final d in devices.devices) d.id: ?await _sync.deviceName(d),
     };
+    final (collections, localNames) = await _loadCollections();
     if (mounted) {
       setState(() {
+        _collections = collections;
+        _localNames = localNames;
         _keys = keys;
         _info = info;
         _devices = devices;
@@ -381,6 +393,66 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     if (mounted) setState(() => _info = info);
   });
 
+  Future<void> _deleteFromServer(CollectionId collection, String name) =>
+      _attempt(() async {
+        final l10n = AppLocalizations.of(context);
+        if (!await confirm(
+          context,
+          title: l10n.syncDeleteCollectionTitle(name),
+          message: l10n.syncDeleteCollectionBody,
+          confirm: l10n.syncDeleteFromServer,
+        )) {
+          return;
+        }
+        await ref
+            .read(unsyncedCollectionsProvider.notifier)
+            .deleteFromServer(collection);
+        await _refreshInfo();
+      });
+
+  Future<void> _resumeCollection(CollectionId collection) => _attempt(
+    () => ref.read(unsyncedCollectionsProvider.notifier).resume(collection),
+  );
+
+  /// Each collection's size on the server, with deleting it there; those
+  /// this device doesn't sync are in [_unsyncedRows] instead.
+  List<Widget> _storageRows(AppLocalizations l10n) {
+    final unsynced = ref.watch(unsyncedCollectionsProvider);
+    return [
+      for (final c in _collections)
+        if (CollectionId.parse(c.id) case final id when !unsynced.contains(id))
+          if (_localNames[id] ?? l10n.syncStorageOtherCollection
+              case final name)
+            ListRow(
+              title: name,
+              subtitle: sizeText(l10n, (c.bytes + c.mediaBytes).toInt()),
+              trailing: IconAction(
+                icon: MemukiIcons.delete,
+                semanticLabel: l10n.syncDeleteFromServer,
+                onPressed: () => _deleteFromServer(id, name),
+              ),
+            ),
+    ];
+  }
+
+  /// This device's collections that don't sync, with syncing them again.
+  List<Widget> _unsyncedRows(AppLocalizations l10n) {
+    final unsynced = ref.watch(unsyncedCollectionsProvider);
+    return [
+      for (final MapEntry(key: id, value: name) in _localNames.entries)
+        if (unsynced.contains(id))
+          ListRow(
+            title: name,
+            subtitle: l10n.syncNotSyncedDetail,
+            trailing: Button(
+              label: l10n.syncResumeCollection,
+              kind: ButtonKind.secondary,
+              onPressed: () => _resumeCollection(id),
+            ),
+          ),
+    ];
+  }
+
   Future<void> _removeDevice(Device device) => _attempt(() async {
     final l10n = AppLocalizations.of(context);
     if (!await confirm(
@@ -417,10 +489,35 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   });
 
   /// Refreshes the account info, such as storage used, after a sync.
+  /// The server's collections (none when it can't be reached: the rest of
+  /// the account still shows) and this device's collection names.
+  Future<(List<Collection>, Map<CollectionId, String>)>
+  _loadCollections() async {
+    var collections = <Collection>[];
+    try {
+      collections = (await _sync.authed(
+        (api, access) => api.collections(access),
+      )).collections;
+    } on SyncApiException catch (e) {
+      _log.info('collections not loaded: $e');
+    }
+    return (
+      collections,
+      await SyncStore(ref.read(databaseProvider)).collectionNames(),
+    );
+  }
+
   Future<void> _refreshInfo() async {
     try {
       final info = await _sync.account();
-      if (mounted) setState(() => _info = info);
+      final (collections, localNames) = await _loadCollections();
+      if (mounted) {
+        setState(() {
+          _info = info;
+          _collections = collections;
+          _localNames = localNames;
+        });
+      }
     } on SyncApiException catch (e) {
       _log.info('account info not refreshed: $e');
     }
@@ -544,14 +641,25 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
           Panel(
             child: Text(
               info.storageQuota == 0
-                  ? l10n.syncStorageUsed(_size(l10n, info.storageUsed.toInt()))
+                  ? l10n.syncStorageUsed(
+                      sizeText(l10n, info.storageUsed.toInt()),
+                    )
                   : l10n.syncStorageUsedOf(
-                      _size(l10n, info.storageUsed.toInt()),
-                      _size(l10n, info.storageQuota.toInt()),
+                      sizeText(l10n, info.storageUsed.toInt()),
+                      sizeText(l10n, info.storageQuota.toInt()),
                     ),
               style: context.type.body,
             ),
           ),
+          if (_storageRows(l10n) case final rows when rows.isNotEmpty) ...[
+            const SizedBox(height: Spacing.sm),
+            RowGroup(children: rows),
+          ],
+          if (_unsyncedRows(l10n) case final rows when rows.isNotEmpty) ...[
+            const SizedBox(height: Spacing.xl),
+            SectionHeader(title: l10n.syncNotSynced),
+            RowGroup(children: rows),
+          ],
           const SizedBox(height: Spacing.xl),
           SectionHeader(title: l10n.syncMethods),
           RowGroup(
@@ -888,6 +996,10 @@ class _SetUp extends StatelessWidget {
 
 /// A recovery key's words, numbered, in three columns read across,
 /// selectable for copying.
+/// The running sync's title: syncing data, or moving media files after it.
+String syncRunningText(AppLocalizations l10n, SyncStatus status) =>
+    status.phase.media ? l10n.syncSyncingMedia : l10n.syncSyncing;
+
 /// What the running sync is doing, for the line under "Syncing…"; null
 /// when there is nothing to count yet.
 String? syncProgressText(AppLocalizations l10n, SyncStatus status) =>
@@ -900,6 +1012,13 @@ String? syncProgressText(AppLocalizations l10n, SyncStatus status) =>
       ),
       SyncPhase.uploading => null,
       SyncPhase.scheduling => l10n.syncScheduling,
+      SyncPhase.mediaChecking => l10n.syncChecking,
+      SyncPhase.mediaRemoving => l10n.syncMediaRemoving(status.total),
+      SyncPhase.mediaUploading => l10n.syncUploading(status.done, status.total),
+      SyncPhase.mediaDownloading => l10n.syncDownloading(
+        status.done,
+        status.total,
+      ),
     };
 
 /// How the last sync went, with a button to sync now.
@@ -915,7 +1034,7 @@ class _SyncStatusRow extends ConsumerWidget {
       children: [
         ListRow(
           title: status.running
-              ? l10n.syncSyncing
+              ? syncRunningText(l10n, status)
               : synced == null
               ? l10n.syncNotYet
               : l10n.syncLastSynced(
@@ -992,7 +1111,7 @@ class _RecoveryWords extends StatelessWidget {
 }
 
 /// [bytes] in MB under a gigabyte, otherwise in GB.
-String _size(AppLocalizations l10n, int bytes) {
+String sizeText(AppLocalizations l10n, int bytes) {
   final number = NumberFormat.decimalPatternDigits(
     locale: l10n.localeName,
     decimalDigits: 1,

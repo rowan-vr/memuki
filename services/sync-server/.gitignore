@@ -1,3 +1,4 @@
 /memuki-sync
 coverage.out
 !deploy/.env.example
+/data/

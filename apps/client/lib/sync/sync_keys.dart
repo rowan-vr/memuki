@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto show Hmac;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:cryptography/cryptography.dart';
 
@@ -38,6 +39,19 @@ String batchContext(String collection, String batch) =>
     'memuki batch $collection $batch';
 String snapshotContext(String collection, String upload) =>
     'memuki snapshot $collection $upload';
+
+/// Chunk [index] of media file [object]; [last] marks the final chunk, so a
+/// file can't be cut short without the cut showing.
+String mediaContext(String collection, String object, int index, bool last) =>
+    'memuki media $collection $object $index${last ? ' last' : ''}';
+
+/// The server's name for the media file with SHA-256 [hash] in a collection
+/// with [key]: the same file gets the same name, but only the account's
+/// devices can tell which file it is.
+String mediaObjectId(List<int> key, String hash) => crypto.Hmac(
+  sha256,
+  key,
+).convert(utf8.encode('memuki media id $hash')).toString();
 
 /// A sealed value that can't be opened: the wrong key, another context, or
 /// damaged data.

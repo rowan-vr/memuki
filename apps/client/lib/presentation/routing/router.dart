@@ -20,6 +20,7 @@ import '../presets/presets_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/shortcuts_screen.dart';
+import '../settings/storage_screen.dart';
 import '../settings/sync_screen.dart';
 import '../shell/app_shell.dart';
 import '../stats/stats_screen.dart';
@@ -89,6 +90,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             TypedGoRoute<AppearanceRoute>(path: 'appearance'),
             TypedGoRoute<ShortcutsRoute>(path: 'shortcuts'),
             TypedGoRoute<SyncRoute>(path: 'sync'),
+            TypedGoRoute<StorageRoute>(path: 'storage'),
             TypedGoRoute<NoteTypesRoute>(
               path: 'note-types',
               routes: [TypedGoRoute<NoteTypeRoute>(path: ':id')],
@@ -305,6 +307,15 @@ class SyncRoute extends GoRouteData with $SyncRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const SyncScreen();
+}
+
+/// What uses space on this device.
+class StorageRoute extends GoRouteData with $StorageRoute {
+  const StorageRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const StorageScreen();
 }
 
 /// The note types of the active collection.

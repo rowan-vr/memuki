@@ -34,6 +34,8 @@ type Options struct {
 	// StorageQuotaMB is how much an account may sync, in MiB, unless the
 	// account has its own quota; 0 means no limit.
 	StorageQuotaMB int64
+	// MediaDir is where media files are kept.
+	MediaDir string
 }
 
 type server struct {
@@ -46,7 +48,7 @@ type server struct {
 
 // New returns the server's HTTP handler.
 func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
-	s := &server{db: db, keys: keys, accounts: accounts.NewStore(db), batches: batches.NewStore(db, opts.StorageQuotaMB), opts: opts}
+	s := &server{db: db, keys: keys, accounts: accounts.NewStore(db), batches: batches.NewStore(db, opts.StorageQuotaMB, opts.MediaDir), opts: opts}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /v1/info", s.info)
