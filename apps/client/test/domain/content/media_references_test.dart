@@ -21,7 +21,7 @@ void main() {
     expect(
       renameMediaReferences(
         '{image cat.jpg alt=cat.jpg} {audio cat.jpg} {field cat.jpg} '
-        '{sense | {video cat.jpg}} {image dog.jpg}',
+            '{sense | {video cat.jpg}} {image dog.jpg}',
         'cat.jpg',
         'cat-2.jpg',
       ),
