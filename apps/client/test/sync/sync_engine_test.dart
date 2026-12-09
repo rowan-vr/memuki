@@ -7,7 +7,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:memuki/domain/ids.dart';
+import 'package:memuki/domain/note.dart';
+import 'package:memuki/domain/review.dart';
+import 'package:memuki/services/providers.dart';
 import 'package:memuki/storage/device_preferences.dart';
 import 'package:memuki/storage/media/io_media_store.dart';
 import 'package:memuki/storage/providers.dart';
@@ -286,7 +290,7 @@ void main() {
       MediaRepository media,
     })
   >
-  device(String id) async {
+  device(String id, {Duration? serverAhead}) async {
     final repos = Repositories(openTestDatabase());
     final temp = await Directory.systemTemp.createTemp('memuki-sync-$id');
     addTearDown(() => temp.delete(recursive: true));
@@ -302,7 +306,21 @@ void main() {
             'sync.device': id,
           }),
         ),
-        syncHttpClientProvider.overrideWithValue(MockClient(server.handle)),
+        syncHttpClientProvider.overrideWithValue(
+          MockClient((request) async {
+            final response = await server.handle(request);
+            if (serverAhead == null) return response;
+            // The server's clock, [serverAhead] of this device's.
+            return http.Response.bytes(
+              response.bodyBytes,
+              response.statusCode,
+              headers: {
+                ...response.headers,
+                'date': formatHttpDate(DateTime.now().add(serverAhead)),
+              },
+            );
+          }),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -369,6 +387,119 @@ void main() {
 
     expect((await a.repos.notes.note(note.id))!.fields[field], 'from b');
     expect(await SyncStore(a.repos.db).outboxRows(seeded.id), isEmpty);
+  });
+
+  group('conflicts', () {
+    test('a device with a clock hours fast is corrected and warned, and its '
+        'edit loses to one made before it in real time', () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final (note, _) = await seeded.addNote('start');
+      await sync(a.container);
+      // B's clock is two hours fast.
+      final b = await device('b', serverAhead: const Duration(hours: -2));
+      await sync(b.container);
+      expect(b.container.read(syncEngineProvider).clockWrong, isTrue);
+      expect(a.container.read(syncEngineProvider).clockWrong, isFalse);
+      expect(b.repos.db.clock.offset.inMinutes, closeTo(-120, 1));
+
+      final field = seeded.noteType.fields.first.id;
+      await a.repos.notes.updateNote(note.copyWith(fields: {field: 'from a'}));
+      // Made after A's on this machine, but two hours earlier by the server.
+      await b.repos.notes.updateNote(note.copyWith(fields: {field: 'from b'}));
+      await sync(a.container);
+      await sync(b.container);
+      await sync(a.container);
+
+      for (final d in [a, b]) {
+        expect((await d.repos.notes.note(note.id))!.fields[field], 'from a');
+      }
+    });
+
+    test('two devices edit the same note offline: each field keeps its '
+        'latest value on both', () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final (note, _) = await seeded.addNote('start');
+      await sync(a.container);
+      final b = await device('b');
+      await sync(b.container);
+
+      final [front, back] = seeded.noteType.fields.map((f) => f.id).toList();
+      await a.repos.notes.updateNote(
+        note.copyWith(fields: {front: 'a front', back: 'a back'}),
+      );
+      await b.repos.notes.updateNote(
+        note.copyWith(fields: {front: 'start', back: 'b back'}),
+      );
+      await sync(a.container);
+      await sync(b.container);
+      await sync(a.container);
+
+      for (final d in [a, b]) {
+        final fields = (await d.repos.notes.note(note.id))!.fields;
+        expect(fields[front], 'a front');
+        expect(fields[back], 'b back');
+      }
+    });
+
+    test('two devices review the same card offline: both reviews are kept '
+        'and both devices schedule it the same', () async {
+      final a = await device('a');
+      final seeded = await a.repos.seedCollection();
+      final (_, card) = await seeded.addNote('猫');
+      await sync(a.container);
+      final b = await device('b');
+      await sync(b.container);
+
+      await a.container.read(reviewServiceProvider).review(card.id, Grade.good);
+      await b.container
+          .read(reviewServiceProvider)
+          .review(card.id, Grade.again);
+      await sync(a.container);
+      await sync(b.container);
+      await sync(a.container);
+
+      for (final d in [a, b]) {
+        expect(await d.repos.reviews.history(card.id), hasLength(2));
+      }
+      expect(
+        await a.repos.cards.schedulingState(card.id),
+        await b.repos.cards.schedulingState(card.id),
+      );
+    });
+
+    test(
+      'tags created on two devices with the same name end up as one',
+      () async {
+        final a = await device('a');
+        final seeded = await a.repos.seedCollection();
+        final (note, _) = await seeded.addNote('猫');
+        await sync(a.container);
+        final b = await device('b');
+        await sync(b.container);
+
+        final mine = await seeded.addTag('Kanji');
+        await a.repos.notes.addTagToNotes([note.id], mine.id);
+        final theirs = Tag(
+          id: TagId.generate(),
+          collectionId: seeded.id,
+          name: 'kanji',
+        );
+        await b.repos.tags.createTag(theirs);
+        await sync(a.container);
+        await sync(b.container);
+        await sync(a.container);
+
+        for (final d in [a, b]) {
+          final tags = await d.repos.tags.tags(seeded.id);
+          expect(tags, hasLength(1));
+          expect((await d.repos.notes.tagsOfNotes([note.id]))[note.id], {
+            tags.single.id,
+          });
+        }
+      },
+    );
   });
 
   test(

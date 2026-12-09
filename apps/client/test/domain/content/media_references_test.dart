@@ -16,4 +16,17 @@ void main() {
     expect(mediaNamesIn('just text'), isEmpty);
     expect(mediaNamesIn('{ruby 日本: にほん}'), isEmpty);
   });
+
+  test('renames media references, leaving other marks and names', () {
+    expect(
+      renameMediaReferences(
+        '{image cat.jpg alt=cat.jpg} {audio cat.jpg} {field cat.jpg} '
+        '{sense | {video cat.jpg}} {image dog.jpg}',
+        'cat.jpg',
+        'cat-2.jpg',
+      ),
+      '{image cat-2.jpg alt=cat.jpg} {audio cat-2.jpg} {field cat.jpg} '
+      '{sense | {video cat-2.jpg}} {image dog.jpg}',
+    );
+  });
 }

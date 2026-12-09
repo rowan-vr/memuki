@@ -315,4 +315,87 @@ void main() {
     expect(second.clock.node, node);
     expect(second.clock.tick() > last, isTrue);
   });
+
+  group('correcting the clock', () {
+    test('moves unpushed changes by the offset, after everything settled, '
+        'keeping their order', () async {
+      final settled = (await db.select(db.decks).getSingle()).hlc;
+      final (first, _) = await japanese.addNote('猫');
+      final (second, _) = await japanese.addNote('犬');
+      final before = await db.select(db.outbox).get();
+
+      await ChangeRecorder(db).correctClock(const Duration(hours: -2));
+
+      final after = await db.select(db.outbox).get();
+      expect(after, hasLength(before.length));
+      final a = (await db.select(db.notes).get())
+          .firstWhere((n) => n.id == first.id)
+          .hlc;
+      final b = (await db.select(db.notes).get())
+          .firstWhere((n) => n.id == second.id)
+          .hlc;
+      expect(a > settled, isTrue);
+      expect(b > a, isTrue);
+      expect(after.map((o) => o.hlc), containsAll([a, b]));
+      expect(db.clock.offset, const Duration(hours: -2));
+      expect(db.clock.tick() > b, isTrue);
+      final device = await db.select(db.device).getSingle();
+      expect(device.clockOffset, -7200000);
+    });
+
+    test('moves a clock that was behind forward', () async {
+      final (note, _) = await japanese.addNote('猫');
+      final old = (await repos.notes.note(note.id))!;
+      final stamp = (await db.select(db.notes).getSingle()).hlc;
+
+      await ChangeRecorder(db).correctClock(const Duration(hours: 1));
+
+      final moved = (await db.select(db.notes).getSingle()).hlc;
+      expect(
+        moved.millis - stamp.millis,
+        const Duration(hours: 1).inMilliseconds,
+      );
+      expect(await repos.notes.note(note.id), old);
+    });
+
+    test('keeps the stamps of review events, which cannot change', () async {
+      final (_, card) = await japanese.addNote('猫');
+      await repos.reviews.append(
+        ReviewEvent(
+          id: ReviewEventId.generate(),
+          studyCardId: card.id,
+          kind: ReviewEventKind.review,
+          at: DateTime.utc(2026, 10, 29),
+          utcOffset: Duration.zero,
+          stateBefore: StudyCardState.newCard,
+          grade: Grade.good,
+          schedulerId: 'sm2',
+          schedulerVersion: 1,
+          presetVersionId: japanese.preset.version.id,
+        ),
+      );
+
+      await ChangeRecorder(db).correctClock(const Duration(hours: -2));
+
+      final event = await db.select(db.reviewEvents).getSingle();
+      final entry = (await db.select(db.outbox).get()).singleWhere(
+        (o) => o.entityTable == 'review_events',
+      );
+      expect(entry.hlc, event.hlc);
+    });
+
+    test('the offset survives a restart', () async {
+      final dir = await Directory.systemTemp.createTemp('memuki_offset_test');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/db.sqlite');
+      final first = MemukiDatabase(NativeDatabase(file));
+      await first.ensureOpen();
+      await ChangeRecorder(first).correctClock(const Duration(minutes: 5));
+      await first.close();
+      final second = MemukiDatabase(NativeDatabase(file));
+      addTearDown(second.close);
+      await second.ensureOpen();
+      expect(second.clock.offset, const Duration(minutes: 5));
+    });
+  });
 }
