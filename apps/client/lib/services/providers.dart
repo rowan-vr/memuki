@@ -5,6 +5,7 @@ import '../domain/collection.dart';
 import '../domain/ids.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../scheduler/schedulers.dart';
+import '../storage/database.dart';
 import '../storage/providers.dart';
 import 'anki_import_service.dart';
 import 'built_in_note_types.dart';
@@ -34,8 +35,17 @@ final reviewServiceProvider = Provider(
     tags: ref.watch(tagRepositoryProvider),
     reviews: ref.watch(reviewRepositoryProvider),
     schedulers: ref.watch(schedulerRegistryProvider),
+    now: () => _correctedNow(ref.read(databaseProvider)),
   ),
 );
+
+/// The device's time, corrected by the sync server's when the device clock
+/// is wrong (see `HlcClock.offset`), so review times order with other
+/// devices' reviews. The UTC offset stays the device's.
+({DateTime at, Duration utcOffset}) _correctedNow(MemukiDatabase db) {
+  final now = deviceNow();
+  return (at: now.at.add(db.clock.offset), utcOffset: now.utcOffset);
+}
 
 final noteServiceProvider = Provider(
   (ref) => NoteService(
