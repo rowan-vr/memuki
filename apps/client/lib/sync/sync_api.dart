@@ -4,6 +4,7 @@ import 'package:protobuf/protobuf.dart';
 
 import 'proto/memuki/sync/v1/accounts.pb.dart';
 import 'proto/memuki/sync/v1/batches.pb.dart';
+import 'proto/memuki/sync/v1/info.pb.dart';
 import 'proto/memuki/sync/v1/keys.pb.dart';
 
 /// A request to the sync server that did not succeed. [status] is the HTTP
@@ -34,10 +35,22 @@ class SyncApiException implements Exception {
   String toString() => 'SyncApiException($status): $message';
 }
 
+/// The server doesn't speak this app's sync protocol version (426). When
+/// [serverOlder], the server needs updating; otherwise the app does.
+class SyncProtocolMismatch extends SyncApiException {
+  const SyncProtocolMismatch({required this.serverOlder})
+    : super(426, 'sync protocol not supported');
+
+  final bool serverOlder;
+}
+
 /// The sync server's HTTP API at [server].
 class SyncApi {
   SyncApi(this.server, {http.Client? client})
     : _client = client ?? http.Client();
+
+  /// The sync protocol version this app speaks, sent with every request.
+  static const protocolVersion = 1;
 
   final Uri server;
   final http.Client _client;
@@ -447,7 +460,8 @@ class SyncApi {
     String? accessToken,
     List<int>? raw,
   }) async {
-    final request = http.Request(method, server.resolve(path));
+    final request = http.Request(method, server.resolve(path))
+      ..headers['Memuki-Protocol'] = '$protocolVersion';
     if (body != null) {
       request.headers['Content-Type'] = 'application/x-protobuf';
       request.bodyBytes = body.writeToBuffer();
@@ -463,6 +477,18 @@ class SyncApi {
       response = await http.Response.fromStream(await _client.send(request));
     } on Exception catch (e) {
       throw SyncApiException(null, '$e');
+    }
+    if (response.statusCode == 426) {
+      List<int> versions;
+      try {
+        versions = ServerInfo.fromBuffer(response.bodyBytes).protocolVersions;
+      } on Exception {
+        versions = const [];
+      }
+      throw SyncProtocolMismatch(
+        serverOlder:
+            versions.isNotEmpty && versions.every((v) => v < protocolVersion),
+      );
     }
     if (response.statusCode >= 300) {
       throw SyncApiException(response.statusCode, response.body.trim());

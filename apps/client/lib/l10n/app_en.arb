@@ -2791,5 +2791,21 @@
   "syncScheduling": "Updating schedules",
   "@syncScheduling": {"description": "Sync progress: working out when downloaded cards are due."},
   "syncFailed": "Couldn't sync. Memuki tries again shortly.",
-  "@syncFailed": {"description": "Sync page: status after a sync failed; it is retried automatically."}
+  "@syncFailed": {"description": "Sync page: status after a sync failed; it is retried automatically."},
+  "syncAppOutdated": "This version of Memuki can't sync with the server anymore.",
+  "@syncAppOutdated": {"description": "Sync page: status when the server no longer accepts this app's sync protocol version."},
+  "syncServerOutdated": "The server is older than this version of Memuki. Syncing resumes once it's updated.",
+  "@syncServerOutdated": {"description": "Sync page: status when the sync server doesn't know this app's newer sync protocol version yet."},
+  "syncAppOutdatedTitle": "Update Memuki to keep syncing",
+  "@syncAppOutdatedTitle": {"description": "Sync page: heading of the warning when the server no longer accepts this app's sync protocol version."},
+  "syncServerOutdatedTitle": "The sync server needs an update",
+  "@syncServerOutdatedTitle": {"description": "Sync page: heading of the warning when the sync server doesn't know this app's newer sync protocol version yet."},
+  "syncRefresh": "Refresh",
+  "@syncRefresh": {"description": "Sync page: button in the sync warning that loads the account and syncs again."},
+  "syncCantSync": "Sync unavailable",
+  "@syncCantSync": {"description": "Navigation rail: warning in place of the sync status when the app's and the server's sync protocol versions don't match."},
+  "syncAppOutdatedShort": "Update Memuki",
+  "@syncAppOutdatedShort": {"description": "Navigation rail: second line of the Sync unavailable warning when the app is too old for the server."},
+  "syncServerOutdatedShort": "Server needs an update",
+  "@syncServerOutdatedShort": {"description": "Navigation rail: second line of the Sync unavailable warning when the server is too old for the app."}
 }

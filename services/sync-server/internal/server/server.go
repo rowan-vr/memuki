@@ -3,6 +3,9 @@ package server
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,8 +22,13 @@ import (
 // -ldflags "-X github.com/rowan-vr/memuki/services/sync-server/internal/server.Version=1.2.3".
 var Version = "dev"
 
-// ProtocolVersions lists the sync protocol versions this server accepts.
+// ProtocolVersions lists the sync protocol versions this server accepts,
+// oldest first.
 var ProtocolVersions = []uint32{1}
+
+// ProtocolHeader names the request header in which clients state the sync
+// protocol version they speak.
+const ProtocolHeader = "Memuki-Protocol"
 
 // Options are server settings from the environment.
 type Options struct {
@@ -59,7 +67,26 @@ func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
 	s.routeBatches(mux)
 	s.routeKeys(mux)
 	s.routeWeb(mux)
-	return mux
+	return checkProtocol(mux)
+}
+
+// checkProtocol answers 426 with the server's ServerInfo to API requests whose
+// protocol version is missing or not one the server accepts. GET /v1/info
+// stays open so a client can find out what to do; browser pages under
+// /account never send the header.
+func checkProtocol(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/") && r.URL.Path != "/v1/info" {
+			v, err := strconv.ParseUint(r.Header.Get(ProtocolHeader), 10, 32)
+			if err != nil || !slices.Contains(ProtocolVersions, uint32(v)) {
+				w.Header().Set("Content-Type", "application/x-protobuf")
+				w.WriteHeader(http.StatusUpgradeRequired)
+				writeProto(w, &syncpb.ServerInfo{ProtocolVersions: ProtocolVersions, ServerVersion: Version})
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *server) healthz(w http.ResponseWriter, r *http.Request) {

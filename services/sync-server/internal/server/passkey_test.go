@@ -44,7 +44,7 @@ func ceremony(b *browser, kind string) (string, *http.Cookie) {
 
 func finish(b *browser, kind, body string, c *http.Cookie) *httptest.ResponseRecorder {
 	b.t.Helper()
-	req := httptest.NewRequest("POST", "/account/passkey/"+kind+"/finish", strings.NewReader(body))
+	req := newRequest("POST", "/account/passkey/"+kind+"/finish", strings.NewReader(body))
 	if c != nil {
 		req.AddCookie(c)
 	}

@@ -4869,6 +4869,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t sync. Memuki tries again shortly.'**
   String get syncFailed;
+
+  /// Sync page: status when the server no longer accepts this app's sync protocol version.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Memuki can\'t sync with the server anymore.'**
+  String get syncAppOutdated;
+
+  /// Sync page: status when the sync server doesn't know this app's newer sync protocol version yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is older than this version of Memuki. Syncing resumes once it\'s updated.'**
+  String get syncServerOutdated;
+
+  /// Sync page: heading of the warning when the server no longer accepts this app's sync protocol version.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Memuki to keep syncing'**
+  String get syncAppOutdatedTitle;
+
+  /// Sync page: heading of the warning when the sync server doesn't know this app's newer sync protocol version yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync server needs an update'**
+  String get syncServerOutdatedTitle;
+
+  /// Sync page: button in the sync warning that loads the account and syncs again.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get syncRefresh;
+
+  /// Navigation rail: warning in place of the sync status when the app's and the server's sync protocol versions don't match.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync unavailable'**
+  String get syncCantSync;
+
+  /// Navigation rail: second line of the Sync unavailable warning when the app is too old for the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Memuki'**
+  String get syncAppOutdatedShort;
+
+  /// Navigation rail: second line of the Sync unavailable warning when the server is too old for the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Server needs an update'**
+  String get syncServerOutdatedShort;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async' as async show AsyncError;
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -256,22 +257,48 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final l10n = AppLocalizations.of(context);
     try {
       await action();
-    } on SyncApiException catch (e) {
-      _log.warning('account action failed', e);
-      if (!mounted || e.signedOut) return;
-      showNotice(context, switch (e) {
-        _ when e.conflict && e.message.contains('another') =>
-          l10n.syncMethodTaken,
-        _ when e.conflict => l10n.syncMethodLast,
-        _ => l10n.syncActionFailed,
-      });
-    } on SignInCancelled catch (e) {
-      _log.info('browser step cancelled: ${e.reason}');
-    } on Exception catch (e) {
-      _log.warning('account action failed', e);
-      if (mounted) showNotice(context, l10n.syncActionFailed);
+    } on Object catch (caught) {
+      // _reload's parallel loads fail together; report the first reason.
+      final e = switch (caught) {
+        ParallelWaitError(:final errors) => _firstError(errors) ?? caught,
+        _ => caught,
+      };
+      switch (e) {
+        case SyncApiException():
+          _log.warning('account action failed', e);
+          if (!mounted || e.signedOut) return;
+          showNotice(context, switch (e) {
+            SyncProtocolMismatch(serverOlder: true) => l10n.syncServerOutdated,
+            SyncProtocolMismatch() => l10n.syncAppOutdated,
+            _ when e.conflict && e.message.contains('another') =>
+              l10n.syncMethodTaken,
+            _ when e.conflict => l10n.syncMethodLast,
+            _ => l10n.syncActionFailed,
+          });
+        case SignInCancelled():
+          _log.info('browser step cancelled: ${e.reason}');
+        case Exception():
+          _log.warning('account action failed', e);
+          if (mounted) showNotice(context, l10n.syncActionFailed);
+        default:
+          rethrow;
+      }
     }
   }
+
+  /// The first error of a failed `.wait` on [_reload]'s five loads.
+  // shortcut: only matches a 5-record, extend if another record .wait goes through _attempt.
+  static Object? _firstError(Object? errors) => switch (errors) {
+    (
+      final async.AsyncError? a,
+      final async.AsyncError? b,
+      final async.AsyncError? c,
+      final async.AsyncError? d,
+      final async.AsyncError? f,
+    ) =>
+      [a, b, c, d, f].nonNulls.firstOrNull?.error,
+    _ => null,
+  };
 
   /// Makes sure this device confirmed it's the owner recently, asking for a
   /// sign-in with one of the account's providers if not. Completes with
@@ -533,7 +560,37 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     final l10n = AppLocalizations.of(context);
     final info = _info;
     final devices = _devices;
-    if (info == null || devices == null) return const SizedBox.shrink();
+    if (info == null || devices == null) {
+      // The account couldn't load: show why sync fails instead of nothing.
+      final error = ref.watch(syncEngineProvider).error;
+      if (error == null) return const SizedBox.shrink();
+      final (title, body) = switch (error) {
+        SyncProtocolMismatch(serverOlder: true) => (
+          l10n.syncServerOutdatedTitle,
+          l10n.syncServerOutdated,
+        ),
+        SyncProtocolMismatch() => (
+          l10n.syncAppOutdatedTitle,
+          l10n.syncAppOutdated,
+        ),
+        _ => (l10n.loadErrorTitle, l10n.syncFailed),
+      };
+      return Padding(
+        padding: const EdgeInsets.only(top: Spacing.xl),
+        child: _DangerBlock(
+          title: title,
+          body: body,
+          action: Button(
+            label: l10n.syncRefresh,
+            kind: ButtonKind.secondary,
+            onPressed: () {
+              unawaited(ref.read(syncEngineProvider.notifier).syncNow());
+              unawaited(_reload());
+            },
+          ),
+        ),
+      );
+    }
     if (_keys == SyncKeyState.locked) return _locked(l10n);
     final passkeySlots = [
       for (final k in _slots?.slots ?? <KeySlot>[])
@@ -1042,9 +1099,13 @@ class _SyncStatusRow extends ConsumerWidget {
                 ),
           subtitle: status.running
               ? syncProgressText(l10n, status)
-              : status.error != null
-              ? l10n.syncFailed
-              : null,
+              : switch (status.error) {
+                  null => null,
+                  SyncProtocolMismatch(serverOlder: true) =>
+                    l10n.syncServerOutdated,
+                  SyncProtocolMismatch() => l10n.syncAppOutdated,
+                  _ => l10n.syncFailed,
+                },
           trailing: Button(
             label: l10n.syncNow,
             kind: ButtonKind.secondary,
@@ -1120,4 +1181,54 @@ String sizeText(AppLocalizations l10n, int bytes) {
   return bytes < gb
       ? l10n.syncSizeMB(number.format(bytes / mb))
       : l10n.syncSizeGB(number.format(bytes / gb));
+}
+
+/// A problem that stops sync, in the danger colour, with what to do about it.
+class _DangerBlock extends StatelessWidget {
+  const _DangerBlock({
+    required this.title,
+    required this.body,
+    required this.action,
+  });
+
+  final String title;
+  final String body;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(Spacing.md + 4),
+        decoration: BoxDecoration(
+          color: colors.danger.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: colors.danger.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(MemukiIcons.warning, color: colors.danger),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.type.bodyStrong),
+                  const SizedBox(height: Spacing.xs),
+                  Text(
+                    body,
+                    style: context.type.body.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Spacing.md),
+            action,
+          ],
+        ),
+      ),
+    );
+  }
 }

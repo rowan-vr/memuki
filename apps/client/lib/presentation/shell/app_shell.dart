@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../sync/sync_account.dart';
+import '../../sync/sync_api.dart';
 import '../../sync/sync_engine.dart';
 import '../components/animations.dart';
 import '../components/icons.dart';
 import '../components/navigation.dart';
 import '../developer/developer_tools_provider.dart';
+import '../routing/router.dart';
 import '../settings/sync_account_sections.dart';
 import '../theme/breakpoints.dart';
 
@@ -40,10 +42,16 @@ class AppShell extends ConsumerWidget {
         const NavDestination(icon: MemukiIcons.developer, label: 'Developer'),
     ];
     final sync = ref.watch(syncEngineProvider);
+    final signedIn = ref.watch(syncAccountProvider) != null;
     // Signed in, with changes to push or pull (or a sync running).
-    final showSync =
-        ref.watch(syncAccountProvider) != null &&
-        (sync.pending || sync.running);
+    final showSync = signedIn && (sync.pending || sync.running);
+    // Sync can't continue until the app or the server is updated.
+    final mismatch = signedIn && !sync.running
+        ? switch (sync.error) {
+            final SyncProtocolMismatch e => e,
+            _ => null,
+          }
+        : null;
     final selected = navigationShell.currentIndex;
     final page = SwitchTransition(value: selected, child: navigationShell);
 
@@ -68,7 +76,16 @@ class AppShell extends ConsumerWidget {
             onSelected: _goBranch,
             extended: windowSize == WindowSize.expanded,
             title: l10n.appTitle,
-            action: showSync
+            action: mismatch != null
+                ? NavDestination(
+                    icon: MemukiIcons.warning,
+                    label: l10n.syncCantSync,
+                    detail: mismatch.serverOlder
+                        ? l10n.syncServerOutdatedShort
+                        : l10n.syncAppOutdatedShort,
+                    danger: true,
+                  )
+                : showSync
                 ? NavDestination(
                     icon: MemukiIcons.sync,
                     label: sync.running
@@ -77,7 +94,9 @@ class AppShell extends ConsumerWidget {
                     detail: sync.running ? syncProgressText(l10n, sync) : null,
                   )
                 : null,
-            onAction: ref.read(syncEngineProvider.notifier).syncNow,
+            onAction: mismatch != null
+                ? () => const SyncRoute().go(context)
+                : ref.read(syncEngineProvider.notifier).syncNow,
           ),
           Expanded(child: page),
         ],

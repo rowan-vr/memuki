@@ -101,6 +101,12 @@ jobs:
             exit 1
           fi
 
+      # A breaking change needs a new protocol version: see docs/VERSIONING.md.
+      - name: Check the protocol for breaking changes against main
+        run: |
+          git -C ../.. fetch --depth=1 origin main:refs/remotes/origin/main
+          go run github.com/bufbuild/buf/cmd/buf@v1.76.0 breaking ../../contracts/sync --against '../../.git#ref=refs/remotes/origin/main,subdir=contracts/sync'
+
       - run: go test -race -coverprofile=coverage.out ./...
 
       - name: Build the container image

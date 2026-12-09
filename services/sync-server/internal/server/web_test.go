@@ -16,7 +16,7 @@ type browser struct {
 
 func (b *browser) do(method, path string, header ...string) *httptest.ResponseRecorder {
 	b.t.Helper()
-	req := httptest.NewRequest(method, path, nil)
+	req := newRequest(method, path, nil)
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
 	}
