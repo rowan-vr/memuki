@@ -1,0 +1,4 @@
+source "https://rubygems.org"
+
+# Store uploads; see fastlane/Fastfile.
+gem "fastlane", "~> 2.242"

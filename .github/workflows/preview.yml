@@ -1,0 +1,75 @@
+name: Preview build
+
+# Puts the chosen branch on TestFlight for the internal Preview group, to try
+# iOS changes before they merge. Started by hand ("Use workflow from" picks
+# the branch); the app-stores-preview environment waits for a maintainer's
+# approval before the signing secrets are used. Preview builds keep their own
+# data, apart from dev and beta (lib/core/channel.dart). Android needs no
+# preview: client.yml attaches a debug APK to every run.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    working-directory: apps/client
+
+jobs:
+  ios:
+    name: iOS preview
+    runs-on: macos-latest
+    environment: app-stores-preview
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the version and the build number
+        id: version
+        working-directory: .
+        run: |
+          echo "name=$(.github/scripts/versions.sh next client)-preview.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "build=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/client
+          bundler-cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Write the Xcode configuration
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          flutter build ios --release --config-only --build-name "${NAME%%-*}" --build-number "$BUILD" \
+            --dart-define=MEMUKI_VERSION="$NAME" --dart-define=MEMUKI_CHANNEL=preview
+
+      - name: Sign and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bundle exec fastlane ios upload groups:Preview

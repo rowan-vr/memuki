@@ -1,0 +1,67 @@
+# Signs and uploads store builds for release-client.yml and preview.yml, after
+# Flutter has built the app (Android) or written its Xcode configuration
+# (iOS). Run from apps/client with `bundle exec fastlane <platform> upload`.
+# Secrets come from the environment; see docs/VERSIONING.md.
+
+APP_ID = "net.memuki.memuki"
+
+platform :android do
+  # track: internal, alpha (closed testing), or production. status: completed,
+  # or draft to leave the release for promoting by hand in Play Console.
+  lane :upload do |options|
+    upload_to_play_store(
+      package_name: APP_ID,
+      aab: "build/app/outputs/bundle/release/app-release.aab",
+      track: options.fetch(:track),
+      release_status: options.fetch(:status, "completed"),
+      json_key_data: ENV.fetch("PLAY_SERVICE_ACCOUNT_JSON"),
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+end
+
+platform :ios do
+  # groups: comma-separated TestFlight groups to give the build to, which
+  # waits for Apple to process it; empty to only upload. external: true when
+  # one of them is an external group, which needs Apple's beta review.
+  lane :upload do |options|
+    groups = options.fetch(:groups, "").split(",")
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY"),
+    )
+
+    # Cloud-managed signing: xcodebuild fetches the certificate and profile
+    # with the API key, so none is kept anywhere.
+    key_file = File.join(Dir.tmpdir, "AuthKey_#{api_key[:key_id]}.p8")
+    File.write(key_file, api_key[:key])
+    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key_file} " \
+           "-authenticationKeyID #{api_key[:key_id]} -authenticationKeyIssuerID #{api_key[:issuer_id]}"
+    team = ENV.fetch("APPLE_TEAM_ID")
+
+    build_app(
+      workspace: "ios/Runner.xcworkspace",
+      scheme: "Runner",
+      configuration: "Release",
+      export_method: "app-store-connect",
+      export_team_id: team,
+      xcargs: "#{auth} DEVELOPMENT_TEAM=#{team} CODE_SIGN_STYLE=Automatic",
+      export_xcargs: auth,
+      output_directory: "build/ios/fastlane",
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      distribute_external: options[:external] == true || options[:external] == "true",
+      groups: groups,
+      changelog: options[:changelog],
+      skip_waiting_for_build_processing: groups.empty?,
+    )
+  ensure
+    File.delete(key_file) if key_file && File.exist?(key_file)
+  end
+end
