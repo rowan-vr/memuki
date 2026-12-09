@@ -16,6 +16,9 @@ typedef _Item = ({Uint8List id, String name, int position});
 /// after a pull. Each device that pulls the same rows makes the same fix, so
 /// devices agree whichever of them fixes first.
 ///
+/// - Decks or tags moved under each other on two devices form a cycle, which
+///   hides all of them (nothing in it has a visible root). In each cycle the
+///   one changed last becomes a root.
 /// - Sibling tags with the same name (ignoring case) merge into the one with
 ///   the oldest ID: its notes and child tags move to it, the others go.
 /// - Fields or card templates of a note type with the same name: all but the
@@ -37,6 +40,12 @@ class SyncRepair {
   Future<bool> run(CollectionId collection) async {
     final id = collectionIdConverter.toSql(collection);
     if (!await _needed(id)) return false;
+    // First, as a tag freed from a cycle may clash with a root's name.
+    await _changes.write((hlc) async {
+      for (final table in _trees) {
+        await _breakCycles(id, table, '$hlc');
+      }
+    });
     // One merge per write: merging nested tags changes a row more than once.
     // The cap only guards against a bug looping forever.
     for (var i = 0; i < 10000; i++) {
@@ -50,6 +59,9 @@ class SyncRepair {
   }
 
   Future<bool> _needed(Uint8List id) async {
+    for (final table in _trees) {
+      if ((await _cycles(id, table)).isNotEmpty) return true;
+    }
     if ((await _tagClashes(id)).isNotEmpty) return true;
     final fields = await _db
         .customSelect(
@@ -59,6 +71,67 @@ class SyncRepair {
         .get();
     if (fields.isNotEmpty) return true;
     return (await _mediaClashes(id)).isNotEmpty;
+  }
+
+  // Cycles ----------------------------------------------------------------
+
+  static const _trees = ['decks', 'tags'];
+
+  /// The cycles among [table]'s rows in [collection], deleted rows included,
+  /// each as its members' IDs and timestamps.
+  Future<List<List<({Uint8List id, String hlc})>>> _cycles(
+    Uint8List collection,
+    String table,
+  ) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT id, parent_id, hlc FROM $table WHERE collection_id = ?1 '
+          'AND parent_id IS NOT NULL',
+          variables: [Variable.withBlob(collection)],
+        )
+        .get();
+    final parent = <String, String>{};
+    final byHex = <String, ({Uint8List id, String hlc})>{};
+    for (final r in rows) {
+      final id = r.read<Uint8List>('id');
+      parent[_hex(id)] = _hex(r.read<Uint8List>('parent_id'));
+      byHex[_hex(id)] = (id: id, hlc: r.read<String>('hlc'));
+    }
+    final done = <String>{};
+    final cycles = <List<({Uint8List id, String hlc})>>[];
+    for (final start in parent.keys) {
+      final path = <String>[];
+      final onPath = <String>{};
+      String? at = start;
+      while (at != null && !done.contains(at) && onPath.add(at)) {
+        path.add(at);
+        at = parent[at];
+      }
+      if (at != null && onPath.contains(at)) {
+        cycles.add([
+          for (final hex in path.sublist(path.indexOf(at))) byHex[hex]!,
+        ]);
+      }
+      done.addAll(path);
+    }
+    return cycles;
+  }
+
+  Future<void> _breakCycles(
+    Uint8List collection,
+    String table,
+    String stamp,
+  ) async {
+    for (final cycle in await _cycles(collection, table)) {
+      // The row's timestamp is its last change, which for a row in a cycle
+      // is usually the move that closed it.
+      final last = cycle.reduce((a, b) => a.hlc.compareTo(b.hlc) >= 0 ? a : b);
+      _log.info('breaking a $table cycle at ${_hex(last.id)}');
+      await _run('UPDATE $table SET parent_id = NULL, hlc = ?1 WHERE id = ?2', [
+        stamp,
+        last.id,
+      ]);
+    }
   }
 
   // Tags ------------------------------------------------------------------
