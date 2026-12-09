@@ -50,7 +50,6 @@ platform :ios do
       export_method: "app-store",
       export_team_id: team,
       xcargs: "#{auth} DEVELOPMENT_TEAM=#{team} CODE_SIGN_STYLE=Automatic",
-      export_xcargs: auth,
       output_directory: "build/ios/fastlane",
     )
 
