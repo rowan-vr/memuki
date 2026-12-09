@@ -85,7 +85,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -107,7 +107,10 @@ class MemukiDatabase extends _$MemukiDatabase {
   /// Restores this device's clock, creating the device's node ID on first
   /// open.
   Future<HlcClock> _loadClock() async {
-    var row = await select(device).getSingleOrNull();
+    // Raw, so it also reads the device rows of older schemas that migration
+    // tests open at an earlier version.
+    const read = 'SELECT * FROM device';
+    var row = await customSelect(read).getSingleOrNull();
     if (row == null) {
       await into(device).insert(
         DeviceCompanion.insert(
@@ -115,9 +118,15 @@ class MemukiDatabase extends _$MemukiDatabase {
           node: _node ?? Hlc.generateNode(),
         ),
       );
-      row = await select(device).getSingle();
+      row = await customSelect(read).getSingle();
     }
-    return HlcClock(row.node, last: row.lastHlc, now: _now);
+    final last = row.read<String?>('last_hlc');
+    return HlcClock(
+      row.read<String>('node'),
+      last: last == null ? null : Hlc.parse(last),
+      now: _now,
+      offset: Duration(milliseconds: row.data['clock_offset'] as int? ?? 0),
+    );
   }
 
   Future<void> _upgrade(Migrator m, int from, int to) async {
@@ -170,6 +179,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from12To13: _from12To13,
           from13To14: _from13To14,
           from14To15: _from14To15,
+          from15To16: _from15To16,
         ),
       );
 
@@ -573,6 +583,9 @@ class MemukiDatabase extends _$MemukiDatabase {
 
   Future<void> _from14To15(Migrator m, Schema15 schema) =>
       m.addColumn(schema.syncState, schema.syncState.epoch);
+
+  Future<void> _from15To16(Migrator m, Schema16 schema) =>
+      m.addColumn(schema.device, schema.device.clockOffset);
 
   /// Rebuilds the search index from every live field value. An upgrade that
   /// rebuilds `note_fields`, which can change its rowids, calls this after.

@@ -77,33 +77,28 @@ class Hlc implements Comparable<Hlc> {
       '${counter.toRadixString(16).padLeft(4, '0')}-$node';
 }
 
-/// A timestamp from another device was too far ahead of the local wall clock.
-class ClockSkewException implements Exception {
-  ClockSkewException(this.remote, this.wall);
-
-  final Hlc remote;
-  final DateTime wall;
-
-  @override
-  String toString() =>
-      'ClockSkewException: $remote is more than ${HlcClock.maxSkew} ahead '
-      'of ${wall.toIso8601String()}';
-}
-
 /// Issues [Hlc] timestamps for one device. Timestamps only increase, even if
 /// the wall clock goes backwards.
 class HlcClock {
-  HlcClock(this.node, {Hlc? last, DateTime Function()? now})
-    : _now = now ?? DateTime.now,
-      _millis = last?.millis ?? 0,
-      _counter = last?.counter ?? 0;
+  HlcClock(
+    this.node, {
+    Hlc? last,
+    DateTime Function()? now,
+    this.offset = Duration.zero,
+  }) : _now = now ?? DateTime.now,
+       _millis = last?.millis ?? 0,
+       _counter = last?.counter ?? 0;
 
-  /// How far a received timestamp may be ahead of the wall clock. A device
-  /// with a clock far in the future would otherwise win every last-writer-wins
-  /// comparison, and drag every clock it syncs with along.
+  /// How far a received timestamp may move the clock ahead of the wall
+  /// clock, and how far the device clock may disagree with the server's
+  /// before sync corrects it with [offset].
   static const maxSkew = Duration(minutes: 1);
 
   final String node;
+
+  /// Added to the device clock: the server's time minus the device's, when
+  /// they disagree by more than [maxSkew]. Zero otherwise.
+  Duration offset;
   final DateTime Function() _now;
   int _millis;
   int _counter;
@@ -114,7 +109,7 @@ class HlcClock {
   /// A timestamp for a local change, later than every timestamp issued or
   /// received before.
   Hlc tick() {
-    final wall = _now().millisecondsSinceEpoch;
+    final wall = _wall;
     if (wall > _millis) {
       _millis = wall;
       _counter = 0;
@@ -127,14 +122,13 @@ class HlcClock {
   /// Merges a timestamp received from another device, so later local
   /// timestamps order after it.
   ///
-  /// Throws a [ClockSkewException], and leaves the clock unchanged, if
-  /// [remote] is more than [maxSkew] ahead of the wall clock.
+  /// A timestamp more than [maxSkew] ahead of the wall clock moves the clock
+  /// only that far: a device with a clock far in the future would otherwise
+  /// drag every clock it syncs with along.
   void receive(Hlc remote) {
-    final now = _now();
-    final wall = now.millisecondsSinceEpoch;
-    if (remote.millis - wall > maxSkew.inMilliseconds) {
-      throw ClockSkewException(remote, now.toUtc());
-    }
+    final wall = _wall;
+    final limit = wall + maxSkew.inMilliseconds;
+    if (remote.millis > limit) remote = Hlc(limit, 0, remote.node);
     if (wall > _millis && wall > remote.millis) {
       _millis = wall;
       _counter = 0;
@@ -149,6 +143,16 @@ class HlcClock {
       _advanceCounter();
     }
   }
+
+  /// Sets the latest timestamp, which may move the clock backwards. Only for
+  /// correcting a wrong device clock, after the timestamps it issued that
+  /// haven't left the device are moved too.
+  void reset(Hlc last) {
+    _millis = last.millis;
+    _counter = last.counter;
+  }
+
+  int get _wall => _now().add(offset).millisecondsSinceEpoch;
 
   /// When the counter is exhausted, borrows the next millisecond.
   void _advanceCounter() {

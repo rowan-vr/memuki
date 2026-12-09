@@ -14,10 +14,6 @@ import 'hlc.dart';
 
 final _log = Logger('sync.store');
 
-/// Tables whose rows never change once written: a remote row is inserted if
-/// missing and otherwise ignored.
-const _appendOnly = {'review_events', 'preset_versions'};
-
 /// SQL matching an entity's row (as `src`) to the outbox key [key]. Composite
 /// keys are split into their columns, 16-byte IDs first, so the primary key
 /// index is used; matching the concatenation would scan the whole table.
@@ -205,9 +201,6 @@ class SyncStore {
   /// when its hlc is newer. Keeps the search index current, and removes the
   /// scheduling state of cards whose rows or reviews changed, so
   /// [cardsWithoutState] lists them for rebuilding even after a restart.
-  ///
-  /// Throws a [ClockSkewException], applying nothing, if a row's timestamp is
-  /// too far in the future.
   Future<void> apply(
     CollectionId collection,
     int seq,
@@ -364,7 +357,7 @@ class SyncStore {
       if (known.contains('deleted')) 'deleted': row.deleted ? 1 : 0,
     };
     final names = values.keys.map((n) => '"$n"').toList();
-    final conflict = _appendOnly.contains(table)
+    final conflict = appendOnlyTables.contains(table)
         ? 'ON CONFLICT DO NOTHING'
         : 'ON CONFLICT (${_primaryKeys[table]!.map((n) => '"$n"').join(', ')}) '
               'DO UPDATE SET ${names.map((n) => '$n = excluded.$n').join(', ')} '

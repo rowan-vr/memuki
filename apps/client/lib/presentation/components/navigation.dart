@@ -15,6 +15,7 @@ class NavDestination {
     required this.label,
     this.detail,
     this.danger = false,
+    this.warning = false,
   });
 
   final IconData icon;
@@ -25,6 +26,9 @@ class NavDestination {
 
   /// Shown in the danger colour, for a problem that needs attention.
   final bool danger;
+
+  /// Shown in the warning colour, for a problem that doesn't stop anything.
+  final bool warning;
 }
 
 /// The navigation along the bottom of compact windows: an icon and a label
@@ -119,6 +123,8 @@ class _BarItem extends StatelessWidget {
         ? colors.accent.onSoft
         : destination.danger
         ? colors.danger
+        : destination.warning
+        ? colors.warning
         : colors.textMuted;
     return Pressable(
       onPressed: onTap,
@@ -312,6 +318,8 @@ class _RailRow extends StatelessWidget {
         ? colors.accent.onSoft
         : destination.danger
         ? colors.danger
+        : destination.warning
+        ? colors.warning
         : colors.textMuted;
     final radius = BorderRadius.circular(Radii.sm);
     return Pressable(

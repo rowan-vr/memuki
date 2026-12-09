@@ -22,6 +22,10 @@ class Device extends Table {
   /// restarts.
   TextColumn get lastHlc => text().map(const HlcConverter()).nullable()();
 
+  /// `HlcClock.offset` in milliseconds: how far the device clock is behind
+  /// the sync server's, when sync found them too far apart.
+  IntColumn get clockOffset => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

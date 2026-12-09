@@ -13,6 +13,8 @@ import '../services/providers.dart';
 import '../storage/database.dart' show MediaAssetRow;
 import '../storage/media/media_store.dart';
 import '../storage/providers.dart';
+import '../storage/sync/change_recorder.dart';
+import '../storage/sync/hlc.dart';
 import '../storage/sync/sync_store.dart';
 import 'proto/memuki/sync/v1/batches.pb.dart';
 import 'proto/memuki/sync/v1/rows.pb.dart' as pb;
@@ -34,6 +36,7 @@ class SyncStatus {
     this.phase = SyncPhase.checking,
     this.done = 0,
     this.total = 0,
+    this.clockOffset = Duration.zero,
   });
 
   final bool running;
@@ -55,6 +58,13 @@ class SyncStatus {
   final int done;
   final int total;
 
+  /// How far the device clock is behind the server's, when sync found them
+  /// too far apart and corrects for it.
+  final Duration clockOffset;
+
+  /// The device clock is wrong enough that sync corrects for it.
+  bool get clockWrong => clockOffset.abs() > HlcClock.maxSkew;
+
   bool get pending => outgoing || incoming;
 
   SyncStatus copyWith({
@@ -66,6 +76,7 @@ class SyncStatus {
     SyncPhase? phase,
     int? done,
     int? total,
+    Duration? clockOffset,
   }) => SyncStatus(
     running: running ?? this.running,
     lastSynced: lastSynced ?? this.lastSynced,
@@ -75,6 +86,7 @@ class SyncStatus {
     phase: phase ?? this.phase,
     done: done ?? this.done,
     total: total ?? this.total,
+    clockOffset: clockOffset ?? this.clockOffset,
   );
 }
 
@@ -318,8 +330,24 @@ class SyncEngine extends Notifier<SyncStatus> {
     if (await account.keyState() == SyncKeyState.locked) {
       throw const SyncLocked();
     }
-    final store = SyncStore(ref.read(databaseProvider));
-    final list = await account.authed((api, access) => api.collections(access));
+    final db = ref.read(databaseProvider);
+    await db.ensureOpen(); // loads the clock
+    final store = SyncStore(db);
+    Duration? measured;
+    final list = await account.authed((api, access) async {
+      final list = await api.collections(access);
+      measured = api.clockOffset;
+      return list;
+    });
+    // Before anything is stamped or pulled, so both use the corrected clock.
+    if (measured case final offset?
+        when (offset - db.clock.offset).abs() > HlcClock.maxSkew) {
+      _log.warning('device clock is off from the server by $offset');
+      await ChangeRecorder(db).correctClock(offset);
+    }
+    if (ref.mounted && state.clockOffset != db.clock.offset) {
+      state = state.copyWith(clockOffset: db.clock.offset);
+    }
     await _resetLost(account, store, list.collections);
     final unsynced = ref.read(unsyncedCollectionsProvider);
     final remote = {

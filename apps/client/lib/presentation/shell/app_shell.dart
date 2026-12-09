@@ -52,6 +52,8 @@ class AppShell extends ConsumerWidget {
             _ => null,
           }
         : null;
+    // Sync corrects for it, so it waits while there's syncing to show.
+    final clockWrong = signedIn && sync.clockWrong;
     final selected = navigationShell.currentIndex;
     final page = SwitchTransition(value: selected, child: navigationShell);
 
@@ -93,8 +95,15 @@ class AppShell extends ConsumerWidget {
                         : l10n.syncNow,
                     detail: sync.running ? syncProgressText(l10n, sync) : null,
                   )
+                : clockWrong
+                ? NavDestination(
+                    icon: MemukiIcons.warning,
+                    label: l10n.syncUnreliable,
+                    detail: syncClockOffShortText(l10n, sync.clockOffset),
+                    warning: true,
+                  )
                 : null,
-            onAction: mismatch != null
+            onAction: mismatch != null || (clockWrong && !showSync)
                 ? () => const SyncRoute().go(context)
                 : ref.read(syncEngineProvider.notifier).syncNow,
           ),
