@@ -95,6 +95,19 @@ packages:
     licenseConcluded: "LicenseRef-Trademark AND CC0-1.0"
     copyrightText: "Apple Inc."
 
+  # apps/client/lib/sync/recovery_words_en.dart: the English word list of
+  # BIP-39 (bip-0039/english.txt, SHA-256 2f5eed53…24dbda), which spells
+  # sync recovery keys.
+  - SPDXID: "SPDXRef-Package-bip39-english"
+    name: "bip39-english-wordlist"
+    versionInfo: "bip-0039"
+    originator: "Person: Marek Palatinus, Pavol Rusnak, Aaron Voisine, Sean Bowe"
+    downloadLocation: "https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt"
+    filesAnalyzed: false
+    licenseDeclared: "MIT"
+    licenseConcluded: "MIT"
+    copyrightText: "NOASSERTION"
+
 relationships:
   - spdxElementId: "SPDXRef-Package-memuki-assets"
     relationshipType: "CONTAINS"
@@ -114,6 +127,9 @@ relationships:
   - spdxElementId: "SPDXRef-Package-memuki-assets"
     relationshipType: "CONTAINS"
     relatedSpdxElement: "SPDXRef-Package-apple-logo"
+  - spdxElementId: "SPDXRef-Package-memuki-assets"
+    relationshipType: "CONTAINS"
+    relatedSpdxElement: "SPDXRef-Package-bip39-english"
 
 hasExtractedLicensingInfos:
   - licenseId: "LicenseRef-Trademark"

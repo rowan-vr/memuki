@@ -293,7 +293,10 @@ type Collection struct {
 	// The sequence number of the latest batch.
 	Seq uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
 	// The size of the collection's batches.
-	Bytes         uint64 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Bytes uint64 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// The collection's key, wrapped by the account's data key; empty until a
+	// device sets it (PUT /v1/collections/{id}/key).
+	WrappedKey    []byte `protobuf:"bytes,4,opt,name=wrapped_key,json=wrappedKey,proto3" json:"wrapped_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -349,6 +352,13 @@ func (x *Collection) GetBytes() uint64 {
 	return 0
 }
 
+func (x *Collection) GetWrappedKey() []byte {
+	if x != nil {
+		return x.WrappedKey
+	}
+	return nil
+}
+
 var File_memuki_sync_v1_batches_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_batches_proto_rawDesc = "" +
@@ -367,12 +377,14 @@ const file_memuki_sync_v1_batches_proto_rawDesc = "" +
 	"\bbatch_id\x18\x02 \x01(\tR\abatchId\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\"N\n" +
 	"\x0eCollectionList\x12<\n" +
-	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"D\n" +
+	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"e\n" +
 	"\n" +
 	"Collection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x14\n" +
-	"\x05bytes\x18\x03 \x01(\x04R\x05bytesBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x1f\n" +
+	"\vwrapped_key\x18\x04 \x01(\fR\n" +
+	"wrappedKeyBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
 
 var (
 	file_memuki_sync_v1_batches_proto_rawDescOnce sync.Once

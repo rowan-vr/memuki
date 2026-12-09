@@ -196,18 +196,27 @@ Future<Choice<T>?> choose<T>(
 /// A dialog with [title] over [body], and Cancel beside a button labelled
 /// [confirm] when there is one.
 /// Shows [body] under [title], with a button labelled [close], Close by
-/// default.
+/// default, and optionally a quiet [alternative] and a main [action] beside
+/// it, in one row.
 Future<void> showDetails(
   BuildContext context, {
   required String title,
   required Widget body,
   String? close,
+  String? alternative,
+  VoidCallback? onAlternative,
+  String? action,
+  VoidCallback? onAction,
 }) => showDialog<void>(
   context: context,
   builder: (context) => _DialogFrame(
     title: title,
     body: body,
     cancel: close ?? AppLocalizations.of(context).commonClose,
+    alternative: alternative,
+    onAlternative: onAlternative,
+    confirm: action,
+    onConfirm: onAction,
   ),
 );
 

@@ -54,6 +54,8 @@ type Collection struct {
 	ID         string
 	Seq, Bytes int64
 	Created    time.Time
+	// WrappedKey is the collection's key, wrapped by the client; nil until set.
+	WrappedKey []byte
 }
 
 // signedIn checks that the device still exists, so a signed-out device stops
@@ -175,16 +177,33 @@ func (s *Store) Collections(ctx context.Context, account, device string) ([]Coll
 	if err := signedIn(ctx, s.db, account, device); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT id, seq, bytes, created_at FROM collections
+	rows, err := s.db.Query(ctx, `SELECT id, seq, bytes, created_at, wrapped_key FROM collections
 		WHERE account_id = $1 ORDER BY created_at, id`, account)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Collection, error) {
 		var c Collection
-		err := row.Scan(&c.ID, &c.Seq, &c.Bytes, &c.Created)
+		err := row.Scan(&c.ID, &c.Seq, &c.Bytes, &c.Created, &c.WrappedKey)
 		return c, err
 	})
+}
+
+// SetKey sets a collection's wrapped key unless it has one, claiming the
+// collection for the account like a push, and returns the key it has.
+func (s *Store) SetKey(ctx context.Context, account, device, collection string, wrapped []byte) ([]byte, error) {
+	if err := signedIn(ctx, s.db, account, device); err != nil {
+		return nil, err
+	}
+	var key []byte
+	err := s.db.QueryRow(ctx, `INSERT INTO collections AS c (id, account_id, wrapped_key) VALUES ($1, $2, $3)
+		ON CONFLICT (id) DO UPDATE SET wrapped_key = coalesce(c.wrapped_key, excluded.wrapped_key)
+		WHERE c.account_id = excluded.account_id
+		RETURNING wrapped_key`, collection, account, wrapped).Scan(&key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound // another account's collection
+	}
+	return key, err
 }
 
 // Delete removes a collection of the account and its batches from the server.

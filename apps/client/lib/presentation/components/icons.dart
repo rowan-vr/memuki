@@ -71,4 +71,8 @@ abstract final class MemukiIcons {
   static const sync = LucideIcons.refreshCw;
   static const signOut = LucideIcons.logOut;
   static const signIn = LucideIcons.logIn;
+  static const recoveryKey = LucideIcons.keyRound;
+  static const replaceKey = LucideIcons.rotateCcwKey;
+  static const passkey = LucideIcons.fingerprintPattern;
+  static const download = LucideIcons.download;
 }

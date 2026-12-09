@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' as c;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,8 +15,10 @@ import 'package:memuki/storage/device_preferences.dart';
 import 'package:memuki/storage/providers.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
+import 'package:memuki/sync/sync_keys.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
@@ -47,6 +52,23 @@ class FakeServer {
 
   /// The PKCE challenge of the last page the browser opened.
   String? challenge;
+
+  /// The account's key slots, collection keys, and this device's name, as
+  /// the server stores them.
+  var slots = KeySlotList();
+  final collectionKeys = <String, List<int>>{};
+  List<int> deviceName = const [];
+
+  /// Another device sets the account up between this one's GET and POST.
+  var setUpElsewhere = false;
+
+  /// The PRF output the passkey page sends back, sealed, when asked; null
+  /// for a browser or passkey without PRF.
+  List<int>? prfOutput;
+  final passkeyId = utf8.encode('passkey-1');
+
+  /// The browser never comes back, as when its window is closed.
+  var silent = false;
 
   Session session() => Session(
     accessToken: 'access-${++sessions}',
@@ -107,7 +129,41 @@ class FakeServer {
       'POST /v1/account/confirm' ||
       'POST /v1/account/methods' ||
       'DELETE /v1/account/methods/identity:x' => proto(info()),
-      'GET /v1/devices' => proto(DeviceList(devices: [Device(id: 'device')])),
+      'GET /v1/devices' => proto(
+        DeviceList(
+          devices: [Device(id: 'device', name: deviceName)],
+        ),
+      ),
+      'GET /v1/keys' => proto(setUpElsewhere ? KeySlotList() : slots),
+      'POST /v1/keys' when setUpElsewhere || slots.slots.isNotEmpty =>
+        http.Response('encryption already set up', 409),
+      'POST /v1/keys' => () {
+        slots.slots.add(KeySlot.fromBuffer(request.bodyBytes));
+        return proto(slots);
+      }(),
+      'PUT /v1/keys/recovery' => () {
+        slots.slots.removeWhere((k) => k.kind == 'recovery');
+        slots.slots.add(KeySlot.fromBuffer(request.bodyBytes));
+        return proto(slots);
+      }(),
+      'PUT /v1/keys/passkey' => () {
+        final slot = KeySlot.fromBuffer(request.bodyBytes);
+        slots.slots.removeWhere((k) => listEquals(k.passkeyId, slot.passkeyId));
+        slots.slots.add(slot);
+        return proto(slots);
+      }(),
+      'PUT /v1/collections/c/key' => proto(
+        CollectionKey(
+          wrappedKey: collectionKeys.putIfAbsent(
+            'c',
+            () => CollectionKey.fromBuffer(request.bodyBytes).wrappedKey,
+          ),
+        ),
+      ),
+      'PUT /v1/devices/current/name' => () {
+        deviceName = DeviceName.fromBuffer(request.bodyBytes).name;
+        return http.Response('', 204);
+      }(),
       'DELETE /v1/devices/other' ||
       'DELETE /v1/account' ||
       'POST /v1/auth/signout' => http.Response('', 204),
@@ -119,12 +175,17 @@ class FakeServer {
   /// address, as the provider or the server's page would.
   Future<void> open(Uri uri) async {
     opened.add(uri);
+    if (silent) return;
     final q = uri.queryParameters;
     challenge = q['code_challenge'];
     final back = Uri.parse(q['redirect_uri']!).replace(
       queryParameters: {
         'state': q['state'],
         if (browserError case final e?) 'error': e else 'code': 'code',
+        if ((q['prf_key'], prfOutput) case (final key?, final output?))
+          ...await _sealPrf(key, passkeyId, output)
+        else if (q['prf_key'] != null)
+          'prf_error': 'not supported',
       },
     );
     // Not awaited: the app answers once open has returned.
@@ -135,6 +196,40 @@ class FakeServer {
           .then((r) => r.drain<void>()),
     );
   }
+}
+
+String _b64(List<int> b) => base64Url.encode(b).replaceAll('=', '');
+
+/// What the server's passkey page does with a PRF output (handOffPrf in
+/// passkey.js): seals it to the app's X25519 key.
+Future<Map<String, String>> _sealPrf(
+  String prfKey,
+  List<int> passkey,
+  List<int> output,
+) async {
+  final eph = await c.X25519().newKeyPair();
+  final shared = await c.X25519().sharedSecretKey(
+    keyPair: eph,
+    remotePublicKey: c.SimplePublicKey(
+      base64Url.decode(prfKey.padRight((prfKey.length + 3) ~/ 4 * 4, '=')),
+      type: c.KeyPairType.x25519,
+    ),
+  );
+  final key = await c.Hkdf(hmac: c.Hmac.sha256(), outputLength: 32).deriveKey(
+    secretKey: shared,
+    nonce: Uint8List(32),
+    info: utf8.encode('memuki prf handoff'),
+  );
+  final box = await c.AesGcm.with256bits().encrypt(
+    output,
+    secretKey: key,
+    aad: passkey,
+  );
+  return {
+    'prf': _b64(box.concatenation()),
+    'prf_pub': _b64((await eph.extractPublicKey()).bytes),
+    'prf_cred': _b64(passkey),
+  };
 }
 
 void main() {
@@ -298,5 +393,172 @@ void main() {
   test('the server defaults to memuki.app', () {
     expect(sync().server, defaultSyncServer);
     expect(account(), isNull);
+  });
+
+  group('encryption keys', () {
+    /// Another device: the same server and account, an empty keychain.
+    void newDevice() {
+      FlutterSecureStorage.setMockInitialValues({});
+      prefs = MemoryDevicePreferences();
+      container = newContainer();
+      addTearDown(container.dispose);
+    }
+
+    Future<String?> stored(String key) =>
+        container.read(secureStorageProvider).read(key: key);
+
+    test('the first device sets the account up and names itself', () async {
+      await sync().signIn(server, dex);
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+
+      expect(fake.slots.slots.single.kind, 'recovery');
+      expect(await sync().recoveryWords(), hasLength(24));
+      final device = Device(id: 'device', name: fake.deviceName);
+      expect(await sync().deviceName(device), Platform.localHostname);
+      // Another device's key can't read it.
+      expect(
+        await sync().deviceName(Device(id: 'other', name: [1, 2])),
+        isNull,
+      );
+      expect(await sync().deviceName(Device(id: 'none')), isNull);
+    });
+
+    test('another device unlocks with the recovery key', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      final words = (await sync().recoveryWords())!;
+      final collectionKey = await sync().collectionKey('c');
+      expect(await sync().collectionKey('c'), collectionKey); // cached
+
+      newDevice();
+      await sync().signIn(server, dex);
+      expect(await sync().keyState(), SyncKeyState.locked);
+      await expectLater(sync().collectionKey('c'), throwsA(isA<StateError>()));
+      await expectLater(
+        sync().unlock('not the words'),
+        throwsA(isA<WrongRecoveryKey>()),
+      );
+      await expectLater(
+        sync().unlock(newRecoveryWords().join(' ')),
+        throwsA(isA<WrongRecoveryKey>()),
+      );
+      await sync().unlock(words.join(' '));
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+      expect(await sync().recoveryWords(), words);
+      expect(await sync().collectionKey('c'), collectionKey);
+    });
+
+    test('a device that loses the race to set up unlocks instead', () async {
+      fake.setUpElsewhere = true;
+      await sync().signIn(server, dex);
+      expect(await sync().keyState(), SyncKeyState.locked);
+      expect(await stored('sync.dataKey'), isNull);
+    });
+
+    test('a replaced recovery key unlocks, the old one no longer', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      final old = (await sync().recoveryWords())!;
+      final words = await sync().replaceRecoveryKey();
+      expect(words, isNot(old));
+      expect(await sync().recoveryWords(), words);
+
+      newDevice();
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      await expectLater(
+        sync().unlock(old.join(' ')),
+        throwsA(isA<WrongRecoveryKey>()),
+      );
+      await sync().unlock(words.join(' '));
+    });
+
+    test('a passkey slot unlocks a new device on passkey sign-in', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      fake.prfOutput = List.generate(32, (i) => i);
+      final slots = await sync().addPasskeySlot();
+      expect(slots.slots.map((k) => k.kind), ['recovery', 'passkey']);
+      expect(fake.opened.last.queryParameters['prf_key'], isNotNull);
+
+      newDevice();
+      await sync().signInWithPasskey(server);
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+      // Unlocked without the words, which stay on the first device.
+      expect(await sync().recoveryWords(), isNull);
+      expect(fake.slots.slots, hasLength(2));
+    });
+
+    test('a locked device unlocks with a passkey that has a slot', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      fake.prfOutput = List.generate(32, (i) => i);
+      await sync().addPasskeySlot();
+
+      newDevice();
+      await sync().signIn(server, dex);
+      expect(await sync().keyState(), SyncKeyState.locked);
+      fake.prfOutput = List.generate(32, (i) => 99); // another passkey's
+      await expectLater(
+        sync().unlockWithPasskey(),
+        throwsA(isA<PasskeyCantUnlock>()),
+      );
+      fake.prfOutput = null; // a browser without PRF
+      await expectLater(
+        sync().unlockWithPasskey(),
+        throwsA(isA<PasskeyCantUnlock>()),
+      );
+      fake.prfOutput = List.generate(32, (i) => i);
+      await sync().unlockWithPasskey();
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+    });
+
+    test('signing up with a passkey makes it a recovery method', () async {
+      fake.prfOutput = List.generate(32, (i) => i);
+      await sync().signInWithPasskey(server);
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+      expect(fake.slots.slots.map((k) => k.kind), ['recovery', 'passkey']);
+    });
+
+    test('adding a passkey with PRF makes it a recovery method', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      fake.prfOutput = List.generate(32, (i) => i);
+      await sync().addPasskey();
+      expect(fake.slots.slots.map((k) => k.kind), ['recovery', 'passkey']);
+    });
+
+    test('a passkey without PRF gets no slot', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      await expectLater(
+        sync().addPasskeySlot(),
+        throwsA(isA<PasskeyCantUnlock>()),
+      );
+      await sync().addPasskey();
+      expect(fake.slots.slots.single.kind, 'recovery');
+    });
+
+    test('signing out forgets the keys', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      expect(await stored('sync.dataKey'), isNotNull);
+      await sync().signOut();
+      expect(await stored('sync.dataKey'), isNull);
+      expect(await stored('sync.recoveryWords'), isNull);
+    });
+
+    test('waiting for the browser can be cancelled', () async {
+      fake.silent = true;
+      final signIn = sync().signIn(server, apple);
+      // Once the loopback server is listening.
+      await pumpEventQueue();
+      while (fake.opened.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      cancelBrowserSignIn();
+      await expectLater(signIn, throwsA(isA<SignInCancelled>()));
+      expect(account(), isNull);
+    });
   });
 }

@@ -55,6 +55,7 @@ func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
 	s.routeAccountAPI(mux)
 	s.routeAppPasskey(mux)
 	s.routeBatches(mux)
+	s.routeKeys(mux)
 	s.routeWeb(mux)
 	return mux
 }

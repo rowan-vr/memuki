@@ -111,6 +111,20 @@ package_configurations:
         reason: "TEST_OF"
         comment: "Test data, not compiled into binaries."
 
+  # lib/src/dart/poly1305.dart:96 credits poly1305-donna as an inspiration and quotes that project's
+  # "MIT or PUBLIC DOMAIN" licence; no code is copied, so it is not a licence of this file. The package is
+  # Apache-2.0.
+  - id: "Pub::cryptography:2.9.0"
+    source_artifact_url: "https://pub.dev/packages/cryptography/versions/2.9.0.tar.gz"
+    license_finding_curations:
+      - path: "lib/src/dart/poly1305.dart"
+        start_lines: "96"
+        line_count: 1
+        detected_license: "LicenseRef-scancode-public-domain"
+        concluded_license: "NONE"
+        reason: "REFERENCE"
+        comment: "Credits another project's licence; no code from it is included."
+
 # Choices for licences offered as alternatives, each with the reason.
 license_choices:
   package_license_choices:

@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:protobuf/protobuf.dart';
 
 import 'proto/memuki/sync/v1/accounts.pb.dart';
+import 'proto/memuki/sync/v1/keys.pb.dart';
 
 /// A request to the sync server that did not succeed. [status] is the HTTP
 /// status, or null when the server could not be reached.
@@ -16,6 +17,9 @@ class SyncApiException implements Exception {
 
   /// Whether the device must confirm it's the account's owner first.
   bool get needsConfirm => status == 403;
+
+  /// Whether the server could not find what the request names.
+  bool get notFound => status == 404;
 
   /// Whether the server refused because of the account's state: the sign-in
   /// is used by another account, or it is the account's only method.
@@ -120,6 +124,70 @@ class SyncApi {
     accessToken: access,
   );
 
+  /// The account's key slots; none until a device sets encryption up.
+  Future<KeySlotList> keySlots(String access) => _call(
+    'GET',
+    '/v1/keys',
+    null,
+    KeySlotList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Sets the account's encryption up with its recovery slot. Answers 409
+  /// when another device was first.
+  Future<KeySlotList> setUpKeys(String access, List<int> recoverySlot) => _call(
+    'POST',
+    '/v1/keys',
+    KeySlot(kind: 'recovery', wrapped: recoverySlot),
+    KeySlotList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Replaces the recovery slot; needs a recent confirmation.
+  Future<KeySlotList> replaceRecovery(String access, List<int> slot) => _call(
+    'PUT',
+    '/v1/keys/recovery',
+    KeySlot(kind: 'recovery', wrapped: slot),
+    KeySlotList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Sets the slot of the account's passkey [passkey].
+  Future<KeySlotList> setPasskeySlot(
+    String access,
+    List<int> passkey,
+    List<int> wrapped,
+  ) => _call(
+    'PUT',
+    '/v1/keys/passkey',
+    KeySlot(kind: 'passkey', passkeyId: passkey, wrapped: wrapped),
+    KeySlotList.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Sets [collection]'s wrapped key unless it has one, and answers the one
+  /// it has.
+  Future<List<int>> setCollectionKey(
+    String access,
+    String collection,
+    List<int> wrapped,
+  ) async => (await _call(
+    'PUT',
+    '/v1/collections/${Uri.encodeComponent(collection)}/key',
+    CollectionKey(wrappedKey: wrapped),
+    CollectionKey.fromBuffer,
+    accessToken: access,
+  )).wrappedKey;
+
+  /// Names this device, with its name encrypted.
+  Future<void> nameDevice(String access, List<int> name) => _call(
+    'PUT',
+    '/v1/devices/current/name',
+    DeviceName(name: name),
+    (_) {},
+    accessToken: access,
+  );
+
   /// A single-use ticket for using a passkey of this device's account in the
   /// browser, in [mode] "confirm" or "add".
   Future<String> passkeyTicket(String access, String mode) async =>
@@ -139,6 +207,7 @@ class SyncApi {
     String state,
     String challenge, {
     String? ticket,
+    String? prfKey,
   }) => server
       .resolve('/account/app/passkey')
       .replace(
@@ -148,6 +217,7 @@ class SyncApi {
           'state': state,
           'code_challenge': challenge,
           'ticket': ?ticket,
+          'prf_key': ?prfKey,
         },
       );
 

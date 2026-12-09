@@ -17,6 +17,21 @@ enum ButtonKind {
   secondary,
 }
 
+/// A button's padding, [horizontal] at the sides. The body font's ascent
+/// leaves room for kanji above Latin letters, so the label sits low in its
+/// line; 2px less above and more below centres Latin labels optically.
+// shortcut: tuned for Latin labels; revisit when the UI is translated to
+// Japanese, whose full-height glyphs are centred already.
+EdgeInsets _padding(BuildContext context, double horizontal) {
+  final vertical = context.layout.dense(Spacing.sm + 4);
+  return EdgeInsets.fromLTRB(
+    horizontal,
+    vertical - 2,
+    horizontal,
+    vertical + 2,
+  );
+}
+
 /// A labelled button, with an optional leading icon. Disabled when
 /// [onPressed] is null.
 class Button extends StatelessWidget {
@@ -52,10 +67,7 @@ class Button extends StatelessWidget {
           state: state,
           child: AnimatedContainer(
             duration: Motion.quick,
-            padding: EdgeInsets.symmetric(
-              horizontal: Spacing.md,
-              vertical: context.layout.dense(Spacing.sm + 4),
-            ),
+            padding: _padding(context, Spacing.md),
             decoration: BoxDecoration(
               color: _hover(base, fg, state),
               borderRadius: radius,
@@ -119,10 +131,7 @@ class QuietButton extends StatelessWidget {
         state: state,
         child: AnimatedContainer(
           duration: Motion.quick,
-          padding: EdgeInsets.symmetric(
-            horizontal: Spacing.md,
-            vertical: context.layout.dense(Spacing.sm + 4),
-          ),
+          padding: _padding(context, Spacing.md),
           decoration: BoxDecoration(
             color: state.hovered ? hover : null,
             borderRadius: radius,
@@ -200,10 +209,7 @@ class ProviderButton extends StatelessWidget {
         state: state,
         child: AnimatedContainer(
           duration: Motion.quick,
-          padding: EdgeInsets.symmetric(
-            horizontal: Spacing.md,
-            vertical: context.layout.dense(Spacing.sm + 4),
-          ),
+          padding: _padding(context, Spacing.md),
           decoration: BoxDecoration(
             color: _hover(bg, fg, state),
             borderRadius: radius,
@@ -261,9 +267,7 @@ class GradeButton extends StatelessWidget {
         scale: 0.95,
         child: AnimatedContainer(
           duration: Motion.quick,
-          padding: EdgeInsets.symmetric(
-            vertical: context.layout.dense(Spacing.sm + 4),
-          ),
+          padding: _padding(context, 0),
           decoration: BoxDecoration(
             color: _hover(tone.soft, tone.onSoft, state),
             borderRadius: radius,

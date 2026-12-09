@@ -2812,6 +2812,119 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncSignedOut => 'Signed out. Your data stays on this device.';
 
   @override
+  String get syncLockedTitle => 'Unlock sync on this device';
+
+  @override
+  String get syncLockedBody =>
+      'Your data is end-to-end encrypted. Enter the 24-word recovery key from one of your other devices (Settings → Sync → Recovery key).';
+
+  @override
+  String get syncRecoveryKeyField => 'Recovery key';
+
+  @override
+  String get syncUnlock => 'Unlock';
+
+  @override
+  String get syncWrongRecoveryKey =>
+      'That isn\'t this account\'s recovery key. Check the words and their order.';
+
+  @override
+  String get syncRecoveryKey => 'Recovery key';
+
+  @override
+  String get syncRecoveryKeyDetail =>
+      'The only way to unlock sync on a new device for now. Keep a copy somewhere safe.';
+
+  @override
+  String get syncReplaceRecoveryKey => 'Replace recovery key';
+
+  @override
+  String get syncReplaceRecoveryKeyDetail => 'The old words stop working.';
+
+  @override
+  String get syncReplaceRecoveryTitle => 'Replace the recovery key?';
+
+  @override
+  String get syncReplaceRecoveryBody =>
+      'You get 24 new words. The old ones stop working, so update any copy you kept. Devices already unlocked stay unlocked.';
+
+  @override
+  String get syncReplace => 'Replace';
+
+  @override
+  String get syncRecoveryWordsTitle => 'Your recovery key';
+
+  @override
+  String get syncRecoveryWordsBody =>
+      'Write these words down, in order, and keep them somewhere safe. Anyone with them and access to your account can read your synced data.';
+
+  @override
+  String get syncRecoveryKeyBackupDetail =>
+      'Unlocks sync on a new device if you lose your passkeys. Keep a copy somewhere safe.';
+
+  @override
+  String get syncPasskeyUnlockDetail =>
+      'Pick one of your passkeys in the browser to unlock new devices with it.';
+
+  @override
+  String get syncPasskeySlotAdded =>
+      'This passkey now unlocks sync on new devices';
+
+  @override
+  String get syncPasskeyCantUnlock =>
+      'This passkey or browser can\'t unlock sync. Your recovery key still works.';
+
+  @override
+  String get syncLockedChoose =>
+      'Your data is end-to-end encrypted. Unlock it with one of these:';
+
+  @override
+  String get syncUseYourPasskey => 'Use your passkey';
+
+  @override
+  String get syncEnterRecoveryKey => 'Enter recovery key';
+
+  @override
+  String get syncBack => 'Back';
+
+  @override
+  String get syncSaveToFile => 'Save to file';
+
+  @override
+  String get syncRecoverySaved => 'Recovery key saved';
+
+  @override
+  String syncRecoveryFileTitle(String server) {
+    return 'Memuki recovery key for $server';
+  }
+
+  @override
+  String get syncRecoveryMethods => 'Recovery methods';
+
+  @override
+  String get syncIsSetUp => 'Available';
+
+  @override
+  String get syncNotSetUp => 'Not set up';
+
+  @override
+  String get syncSetUp => 'Set up';
+
+  @override
+  String get syncPasskeyNeedsSignIn =>
+      'Add a passkey under Sign-in methods first.';
+
+  @override
+  String get syncPasskeyUnlockAnother => 'Add another passkey';
+
+  @override
+  String get syncRecoveryKeyNotHere =>
+      'Its words are on the device that made it. Tap to make a new one here.';
+
+  @override
+  String get syncManage => 'Manage';
+
+  @override
   String get syncStorage => 'Storage';
 
   @override

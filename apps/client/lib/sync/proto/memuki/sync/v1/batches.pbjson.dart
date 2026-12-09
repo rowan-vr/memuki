@@ -104,10 +104,11 @@ const Collection$json = {
     {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
     {'1': 'seq', '3': 2, '4': 1, '5': 4, '10': 'seq'},
     {'1': 'bytes', '3': 3, '4': 1, '5': 4, '10': 'bytes'},
+    {'1': 'wrapped_key', '3': 4, '4': 1, '5': 12, '10': 'wrappedKey'},
   ],
 };
 
 /// Descriptor for `Collection`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List collectionDescriptor = $convert.base64Decode(
     'CgpDb2xsZWN0aW9uEg4KAmlkGAEgASgJUgJpZBIQCgNzZXEYAiABKARSA3NlcRIUCgVieXRlcx'
-    'gDIAEoBFIFYnl0ZXM=');
+    'gDIAEoBFIFYnl0ZXMSHwoLd3JhcHBlZF9rZXkYBCABKAxSCndyYXBwZWRLZXk=');

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/presentation/settings/sync_screen.dart';
+import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -64,9 +68,14 @@ class FakeSync extends SyncAccountNotifier {
   Future<AuthMethods> methods(Uri server) =>
       _do('methods $server', () => methodsOffered);
 
+  /// When set, sign-ins wait for it, as for the browser.
+  Completer<void>? waitForBrowser;
+
   @override
-  Future<void> signIn(Uri server, AuthProvider provider) =>
-      _do('signIn ${provider.id}', () => state = _account(provider.name));
+  Future<void> signIn(Uri server, AuthProvider provider) async {
+    await waitForBrowser?.future;
+    await _do('signIn ${provider.id}', () => state = _account(provider.name));
+  }
 
   @override
   Future<void> signInWithPasskey(Uri server) =>
@@ -74,6 +83,44 @@ class FakeSync extends SyncAccountNotifier {
 
   @override
   Future<AccountInfo> account() => _do('account', () => info);
+
+  var keys = SyncKeyState.unlocked;
+
+  @override
+  Future<SyncKeyState> keyState() async => keys;
+
+  @override
+  Future<String?> deviceName(Device device) async => null;
+
+  var slots = KeySlotList(slots: [KeySlot(kind: 'recovery')]);
+  List<String>? words;
+
+  @override
+  Future<KeySlotList> keySlots() async => slots;
+
+  @override
+  Future<List<String>?> recoveryWords() async => words;
+
+  @override
+  Future<void> unlock(String text) => _do('unlock $text', () {
+    if (text != 'right words') throw const WrongRecoveryKey();
+    keys = SyncKeyState.unlocked;
+  });
+
+  @override
+  Future<void> unlockWithPasskey() => _do('unlock passkey', () {
+    keys = SyncKeyState.unlocked;
+  });
+
+  @override
+  Future<KeySlotList> addPasskeySlot() => _do('addPasskeySlot', () {
+    slots.slots.add(KeySlot(kind: 'passkey', createdAt: _at(Duration.zero)));
+    return slots;
+  });
+
+  @override
+  Future<List<String>> replaceRecoveryKey() =>
+      _do('replaceRecoveryKey', () => words = List.filled(24, 'new'));
 
   @override
   Future<DeviceList> devices() => _do(
@@ -123,8 +170,10 @@ Future<FakeSync> _openSync(
   WidgetTester tester, {
   bool signedIn = false,
   bool verified = false,
+  void Function(FakeSync)? setUp,
 }) async {
   final fake = FakeSync(signedIn: signedIn);
+  setUp?.call(fake);
   if (verified) fake.info.verifiedUntil = _at(const Duration(minutes: 5));
   await tester.pumpApp(
     size: const Size(1280, 1800),
@@ -273,5 +322,125 @@ void main() {
   test('server names drop the sync prefix', () {
     expect(serverName(Uri.parse('https://sync.memuki.app')), 'memuki.app');
     expect(serverName(Uri.parse('http://localhost:8080')), 'localhost');
+  });
+
+  syncTest('without a passkey, there is nothing to set up', (tester) async {
+    await _openSync(tester, signedIn: true);
+    expect(find.text('Recovery methods'), findsOne);
+    expect(find.text('Manage'), findsOne);
+    expect(find.text('Not set up'), findsOne);
+    expect(find.text('Add a passkey under Sign-in methods first.'), findsOne);
+  });
+
+  syncTest('lists the recovery methods and sets a passkey up', (tester) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      setUp: (f) {
+        f.info.methods.add(
+          SignInMethod(id: 'passkey:p', name: 'Passkey', passkey: true),
+        );
+        f.words = List.filled(24, 'w');
+      },
+    );
+    await _tap(tester, find.text('Set up'));
+    expect(fake.calls.last, 'addPasskeySlot');
+    expect(find.text('This passkey now unlocks sync on new devices'), findsOne);
+    expect(find.text('Available'), findsOne);
+    expect(find.text('Add another passkey'), findsOne);
+    expect(find.textContaining('if you lose your passkeys'), findsOne);
+
+    fake.fail = const PasskeyCantUnlock();
+    await _tap(tester, find.text('Add another passkey'));
+    expect(find.textContaining("can't unlock sync"), findsOne);
+  });
+
+  syncTest('shows, saves, and replaces the recovery key', (tester) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      verified: true,
+      setUp: (f) => f.words = List.generate(24, (i) => 'w$i'),
+    );
+
+    await _tap(tester, find.text('Manage'));
+    expect(find.text('Your recovery key'), findsOne);
+    expect(find.text('24. w23 '), findsOne);
+    expect(find.text('Save to file'), findsOne);
+
+    await _tap(tester, find.text('Replace recovery key'));
+    await _tap(tester, find.text('Replace'));
+    expect(fake.calls.last, 'replaceRecoveryKey');
+    expect(find.text('24. new '), findsOne);
+    // New words: nothing to replace them with here.
+    expect(find.text('Replace recovery key'), findsNothing);
+    await _tap(tester, find.text('Close'));
+  });
+
+  syncTest('a device without the words replaces the key', (tester) async {
+    final fake = await _openSync(tester, signedIn: true, verified: true);
+    expect(find.textContaining('Its words are on the device'), findsOne);
+    await _tap(tester, find.text('Manage'));
+    await _tap(tester, find.text('Replace'));
+    expect(fake.calls.last, 'replaceRecoveryKey');
+    await _tap(tester, find.text('Close'));
+  });
+
+  syncTest('a locked device unlocks with a passkey or the words', (
+    tester,
+  ) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      setUp: (f) => f
+        ..keys = SyncKeyState.locked
+        ..slots.slots.add(KeySlot(kind: 'passkey')),
+    );
+
+    expect(find.text('Unlock sync on this device'), findsOne);
+    expect(find.text('Recovery methods'), findsNothing);
+    await _tap(tester, find.text('Enter recovery key'));
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await _tap(tester, find.text('Unlock'));
+    expect(
+      find.textContaining("That isn't this account's recovery key"),
+      findsOne,
+    );
+    await _tap(tester, find.text('Back'));
+
+    fake.fail = const PasskeyCantUnlock();
+    await _tap(tester, find.text('Use your passkey'));
+    expect(find.textContaining("can't unlock sync"), findsOne);
+    await _tap(tester, find.text('Use your passkey'));
+    expect(fake.calls, contains('unlock passkey'));
+    expect(find.text('Recovery methods'), findsOne);
+  });
+
+  syncTest('only the recovery key: the field shows at once', (tester) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      setUp: (f) => f.keys = SyncKeyState.locked,
+    );
+    expect(find.text('Back'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'right words');
+    await _tap(tester, find.text('Unlock'));
+    expect(fake.calls, contains('unlock right words'));
+    expect(find.text('Recovery methods'), findsOne);
+  });
+
+  syncTest('waiting for the browser can be cancelled', (tester) async {
+    final fake = await _openSync(tester);
+    final browser = Completer<void>();
+    fake.waitForBrowser = browser;
+    await tester.ensureVisible(find.text('Continue with Dex'));
+    await tester.tap(find.text('Continue with Dex'));
+    await tester.pump();
+    expect(find.text('Finish signing in in your browser.'), findsOne);
+    expect(find.text('Cancel'), findsOne);
+    browser.completeError(const SignInCancelled('cancelled'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish signing in in your browser.'), findsNothing);
+    expect(find.textContaining("didn't work"), findsNothing);
   });
 }

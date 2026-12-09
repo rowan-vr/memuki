@@ -359,11 +359,13 @@ class Collection extends $pb.GeneratedMessage {
     $core.String? id,
     $fixnum.Int64? seq,
     $fixnum.Int64? bytes,
+    $core.List<$core.int>? wrappedKey,
   }) {
     final result = Collection._();
     if (id != null) result.id = id;
     if (seq != null) result.seq = seq;
     if (bytes != null) result.bytes = bytes;
+    if (wrappedKey != null) result.wrappedKey = wrappedKey;
     return result;
   }
 
@@ -385,6 +387,8 @@ class Collection extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'bytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'wrappedKey', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -435,6 +439,17 @@ class Collection extends $pb.GeneratedMessage {
   $core.bool hasBytes() => $_has(2);
   @$pb.TagNumber(3)
   void clearBytes() => $_clearField(3);
+
+  /// The collection's key, wrapped by the account's data key; empty until a
+  /// device sets it (PUT /v1/collections/{id}/key).
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get wrappedKey => $_getN(3);
+  @$pb.TagNumber(4)
+  set wrappedKey($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWrappedKey() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWrappedKey() => $_clearField(4);
 }
 
 const $core.bool _omitFieldNames =

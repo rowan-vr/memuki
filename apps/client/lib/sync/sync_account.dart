@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,7 +11,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../storage/providers.dart';
 import 'oauth.dart';
 import 'proto/memuki/sync/v1/accounts.pb.dart';
+import 'proto/memuki/sync/v1/keys.pb.dart';
 import 'sync_api.dart';
+import 'sync_keys.dart';
 
 final _log = Logger('sync.account');
 
@@ -21,6 +26,32 @@ const _deviceKey = 'sync.device';
 const _refreshKey = 'sync.refreshToken';
 const _methodKey = 'sync.method';
 const _signedInKey = 'sync.signedInAt';
+const _dataKeyKey = 'sync.dataKey';
+const _recoveryKey = 'sync.recoveryWords';
+
+/// Where this device stands with the account's encryption.
+enum SyncKeyState {
+  /// This device has the data key.
+  unlocked,
+
+  /// The account's encryption is set up, but this device has no data key
+  /// yet: it unlocks with the recovery key.
+  locked,
+}
+
+/// Recovery words that don't open the account's recovery slot.
+class WrongRecoveryKey implements Exception {
+  const WrongRecoveryKey();
+}
+
+/// The passkey can't unlock sync: the browser or the passkey has no PRF, or
+/// (when unlocking) the passkey has no slot.
+class PasskeyCantUnlock implements Exception {
+  const PasskeyCantUnlock();
+}
+
+/// A passkey and its PRF output, from a ceremony in the browser.
+typedef _Prf = ({Uint8List passkey, Uint8List output});
 
 /// [SyncAccount.method] after signing in with a passkey.
 const passkeyMethod = 'passkey';
@@ -127,18 +158,41 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     );
   }
 
-  /// A passkey ceremony on [api]'s server page in the browser, in [mode].
-  Future<ProviderProof> _passkeyProof(
+  /// A passkey ceremony on [api]'s server page in the browser, in [mode],
+  /// with the passkey's PRF output when [prf] (null when the browser or
+  /// passkey gave none).
+  Future<(ProviderProof, _Prf?)> _passkeyProof(
     SyncApi api,
     String mode, {
     String? ticket,
+    bool prf = false,
   }) async {
+    final handoff = prf ? await newPrfHandoffKey() : null;
+    final prfKey = handoff == null ? null : await prfHandoffPublic(handoff);
     final code = await browserCode(
-      (redirect, state, challenge) =>
-          api.passkeyPage(mode, redirect, state, challenge, ticket: ticket),
+      (redirect, state, challenge) => api.passkeyPage(
+        mode,
+        redirect,
+        state,
+        challenge,
+        ticket: ticket,
+        prfKey: prfKey,
+      ),
       ref.read(openBrowserProvider),
     );
-    return ProviderProof(code: code.code, codeVerifier: code.verifier);
+    final opened = handoff == null
+        ? null
+        : await openPrfHandoff(handoff, code.query);
+    if (handoff != null && opened == null) {
+      _log.info(
+        'no passkey PRF output: ${code.query['prf_error'] ?? 'unreadable'} '
+        '(sent back: ${code.query.keys.join(', ')})',
+      );
+    }
+    return (
+      ProviderProof(code: code.code, codeVerifier: code.verifier),
+      opened,
+    );
   }
 
   /// Signs in to [server] with [provider], through the browser.
@@ -157,7 +211,9 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   // Windows, macOS, Android, and iOS when their runners are added (#116).
   Future<void> signInWithPasskey(Uri server) async {
     final api = SyncApi(server, client: _client);
-    final proof = await _passkeyProof(api, 'signin');
+    // The same ceremony can unlock this device, in keyState.
+    final (proof, prf) = await _passkeyProof(api, 'signin', prf: true);
+    _signInPrf = prf;
     await _signedIn(
       server,
       await api.codeSignIn(proof.code, proof.codeVerifier),
@@ -254,16 +310,23 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// Confirms this device is the account's owner with one of its passkeys.
   Future<AccountInfo> confirmWithPasskey() => _authed((api, access) async {
     final ticket = await api.passkeyTicket(access, 'confirm');
-    return api.confirm(
-      access,
-      await _passkeyProof(api, 'confirm', ticket: ticket),
-    );
+    final (proof, _) = await _passkeyProof(api, 'confirm', ticket: ticket);
+    return api.confirm(access, proof);
   });
 
   /// Adds a new passkey to the account. Needs a recent confirmation.
   Future<AccountInfo> addPasskey() => _authed((api, access) async {
     final ticket = await api.passkeyTicket(access, 'add');
-    await _passkeyProof(api, 'add', ticket: ticket);
+    final (_, prf) = await _passkeyProof(api, 'add', ticket: ticket, prf: true);
+    // When the new passkey gave its PRF secret, it unlocks sync right away.
+    final dataKey = await _storedDataKey();
+    if (prf != null && dataKey != null) {
+      await api.setPasskeySlot(
+        access,
+        prf.passkey,
+        await wrapForPasskey(dataKey, prf.output),
+      );
+    }
     return api.account(access);
   });
 
@@ -280,9 +343,231 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await _forget();
   }
 
+  Uint8List? _dataKey;
+  final _collectionKeys = <String, Uint8List>{};
+
+  /// The PRF output of the passkey this device just signed in with.
+  _Prf? _signInPrf;
+
+  Future<Uint8List?> _storedDataKey() async {
+    if (_dataKey case final key?) return key;
+    final stored = await ref.read(secureStorageProvider).read(key: _dataKeyKey);
+    return _dataKey = stored == null ? null : base64.decode(stored);
+  }
+
+  /// Where this device stands with the account's encryption. An account
+  /// without encryption is set up on the spot, with a new data key and
+  /// recovery key, so the first device never has to do anything.
+  Future<SyncKeyState> keyState() async {
+    if (await _storedDataKey() == null) {
+      final slots = await keySlots();
+      final unlocked = slots.slots.isEmpty
+          ? await _setUp()
+          : _signInPrf != null && await _unlockWithPrf(slots, _signInPrf!);
+      if (!unlocked) return SyncKeyState.locked;
+    }
+    await _slotSignInPasskey();
+    return SyncKeyState.unlocked;
+  }
+
+  /// Sets the account's encryption up with a new data key and recovery key;
+  /// false when another device was first.
+  Future<bool> _setUp() async {
+    final dataKey = newKey();
+    final words = newRecoveryWords();
+    final slot = await wrapForRecovery(dataKey, words);
+    try {
+      await _authed((api, access) => api.setUpKeys(access, slot));
+    } on SyncApiException catch (e) {
+      if (e.conflict) return false;
+      rethrow;
+    }
+    await _keep(dataKey, words);
+    return true;
+  }
+
+  /// Gives the passkey this device signed in with a slot, when it has none,
+  /// now that this device has the data key: its PRF output came with the
+  /// sign-in, so this needs no prompt.
+  Future<void> _slotSignInPasskey() async {
+    final prf = _signInPrf;
+    final dataKey = await _storedDataKey();
+    if (prf == null || dataKey == null) return;
+    _signInPrf = null;
+    try {
+      final slots = await keySlots();
+      if (slots.slots.any((k) => listEquals(k.passkeyId, prf.passkey))) return;
+      final wrapped = await wrapForPasskey(dataKey, prf.output);
+      await _authed(
+        (api, access) => api.setPasskeySlot(access, prf.passkey, wrapped),
+      );
+    } on SyncApiException catch (e) {
+      // Only a convenience: the passkey can still be added in Settings.
+      _log.info('passkey slot not added: $e');
+    }
+  }
+
+  /// Unlocks this device with the account's recovery key. Throws
+  /// [WrongRecoveryKey] when [text] is not its words.
+  Future<void> unlock(String text) async {
+    final entropy = recoveryEntropy(text);
+    if (entropy == null) throw const WrongRecoveryKey();
+    final slots = await _authed((api, access) => api.keySlots(access));
+    final slot = slots.slots.where((s) => s.kind == 'recovery').firstOrNull;
+    if (slot == null) throw const WrongRecoveryKey();
+    final Uint8List dataKey;
+    try {
+      dataKey = await unwrapWithRecovery(slot.wrapped, entropy);
+    } on SealException {
+      throw const WrongRecoveryKey();
+    }
+    await _keep(dataKey, recoveryWordsOf(entropy));
+    await _slotSignInPasskey();
+  }
+
+  /// The account's key slots.
+  Future<KeySlotList> keySlots() =>
+      _authed((api, access) => api.keySlots(access));
+
+  /// Unlocks with the passkey slot [prf] opens; false when it opens none.
+  Future<bool> _unlockWithPrf(KeySlotList slots, _Prf prf) async {
+    for (final slot in slots.slots) {
+      if (slot.kind != 'passkey' || !listEquals(slot.passkeyId, prf.passkey)) {
+        continue;
+      }
+      try {
+        await _keep(await unwrapWithPasskey(slot.wrapped, prf.output), null);
+        return true;
+      } on SealException {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /// Unlocks this device with one of the account's passkeys that has a slot.
+  /// Throws [PasskeyCantUnlock] when the passkey used has none, or gave no
+  /// PRF output.
+  Future<void> unlockWithPasskey() => _authed((api, access) async {
+    final ticket = await api.passkeyTicket(access, 'confirm');
+    final (proof, prf) = await _passkeyProof(
+      api,
+      'confirm',
+      ticket: ticket,
+      prf: true,
+    );
+    await api.confirm(access, proof);
+    if (prf == null || !await _unlockWithPrf(await api.keySlots(access), prf)) {
+      throw const PasskeyCantUnlock();
+    }
+  });
+
+  /// Lets a passkey of the account unlock sync on new devices, by giving it
+  /// a slot. The user picks the passkey in the browser. Throws
+  /// [PasskeyCantUnlock] when the browser or passkey has no PRF.
+  Future<KeySlotList> addPasskeySlot() => _authed((api, access) async {
+    final dataKey = await _storedDataKey();
+    if (dataKey == null) throw StateError('sync is locked on this device');
+    final ticket = await api.passkeyTicket(access, 'confirm');
+    final (proof, prf) = await _passkeyProof(
+      api,
+      'confirm',
+      ticket: ticket,
+      prf: true,
+    );
+    await api.confirm(access, proof);
+    if (prf == null) throw const PasskeyCantUnlock();
+    return api.setPasskeySlot(
+      access,
+      prf.passkey,
+      await wrapForPasskey(dataKey, prf.output),
+    );
+  });
+
+  /// Keeps the data key and recovery words (unless unlocked another way) in
+  /// the keychain, and names this device now that its name can be
+  /// encrypted.
+  Future<void> _keep(Uint8List dataKey, List<String>? words) async {
+    final storage = ref.read(secureStorageProvider);
+    await storage.write(key: _dataKeyKey, value: base64.encode(dataKey));
+    if (words != null) {
+      await storage.write(key: _recoveryKey, value: words.join(' '));
+    }
+    _dataKey = dataKey;
+    final deviceId = state!.deviceId;
+    final name = await seal(
+      dataKey,
+      utf8.encode(Platform.localHostname),
+      deviceNameContext(deviceId),
+    );
+    try {
+      await _authed((api, access) => api.nameDevice(access, name));
+    } on SyncApiException catch (e) {
+      // The name only helps tell devices apart; it is set again next unlock.
+      _log.info('device name not sent: $e');
+    }
+  }
+
+  /// The recovery key's words, as kept on this device.
+  // shortcut: shown without the system unlock, which Linux has no API for;
+  // ask for it (local_auth) on platforms that have one when their runners
+  // are added (#116).
+  Future<List<String>?> recoveryWords() async =>
+      (await ref.read(secureStorageProvider).read(key: _recoveryKey))
+          ?.split(' ');
+
+  /// Replaces the recovery key with a new one and answers its words. Needs
+  /// a recent confirmation (403 otherwise); the old words stop working.
+  Future<List<String>> replaceRecoveryKey() async {
+    final dataKey = (await _storedDataKey())!;
+    final words = newRecoveryWords();
+    final slot = await wrapForRecovery(dataKey, words);
+    await _authed((api, access) => api.replaceRecovery(access, slot));
+    await ref
+        .read(secureStorageProvider)
+        .write(key: _recoveryKey, value: words.join(' '));
+    return words;
+  }
+
+  /// [collection]'s key, made and stored on the server (wrapped) by the
+  /// first device to ask for it. Needs this device unlocked.
+  Future<Uint8List> collectionKey(String collection) async {
+    if (_collectionKeys[collection] case final key?) return key;
+    final dataKey = await _storedDataKey();
+    if (dataKey == null) throw StateError('sync is locked on this device');
+    final context = collectionKeyContext(collection);
+    final wrapped = await _authed(
+      (api, access) async => api.setCollectionKey(
+        access,
+        collection,
+        await seal(dataKey, newKey(), context),
+      ),
+    );
+    return _collectionKeys[collection] = await open(dataKey, wrapped, context);
+  }
+
+  /// [device]'s name, or null when it has none or this device can't read it.
+  Future<String?> deviceName(Device device) async {
+    final dataKey = await _storedDataKey();
+    if (dataKey == null || device.name.isEmpty) return null;
+    try {
+      return utf8.decode(
+        await open(dataKey, device.name, deviceNameContext(device.id)),
+      );
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<void> _forget() async {
     _access = null;
-    await ref.read(secureStorageProvider).delete(key: _refreshKey);
+    _dataKey = null;
+    _signInPrf = null;
+    _collectionKeys.clear();
+    final storage = ref.read(secureStorageProvider);
+    await storage.delete(key: _refreshKey);
+    await storage.delete(key: _dataKeyKey);
+    await storage.delete(key: _recoveryKey);
     final prefs = ref.read(devicePreferencesProvider);
     await prefs.setString(_accountKey, '');
     await prefs.setString(_deviceKey, '');
