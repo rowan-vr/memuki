@@ -58,6 +58,11 @@ class SyncState extends Table {
   TextColumn get pendingBatchId => text().nullable()();
   BlobColumn get pendingData => blob().nullable()();
 
+  /// The server collection's creation time ([lastSeq] counts its batches);
+  /// null until known. A different one means the collection was deleted
+  /// from the server and started again.
+  IntColumn get epoch => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {collectionId};
 }

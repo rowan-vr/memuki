@@ -610,6 +610,11 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     return _collectionKeys[collection] = await open(dataKey, wrapped, context);
   }
 
+  /// Forgets [collection]'s key, for a collection the server lost: the next
+  /// [collectionKey] takes the server's key or sets a new one.
+  void forgetCollectionKey(String collection) =>
+      _collectionKeys.remove(collection);
+
   /// [device]'s name, or null when it has none or this device can't read it.
   Future<String?> deviceName(Device device) async {
     final dataKey = await _storedDataKey();

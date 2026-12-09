@@ -36,6 +36,8 @@ String collectionKeyContext(String collection) =>
 String deviceNameContext(String device) => 'memuki device name $device';
 String batchContext(String collection, String batch) =>
     'memuki batch $collection $batch';
+String snapshotContext(String collection, String upload) =>
+    'memuki snapshot $collection $upload';
 
 /// A sealed value that can't be opened: the wrong key, another context, or
 /// damaged data.

@@ -93,18 +93,73 @@ class SyncStore {
     updates: {_db.syncState},
   );
 
+  /// Records the server collection's [epoch] for [collection].
+  Future<void> setEpoch(CollectionId collection, int epoch) => _db
+      .into(_db.syncState)
+      .insert(
+        SyncStateCompanion.insert(
+          collectionId: collection,
+          epoch: Value(epoch),
+        ),
+        onConflict: DoUpdate((_) => SyncStateCompanion(epoch: Value(epoch))),
+      );
+
+  /// Starts [collection] over for a server that lost it, such as after it
+  /// was deleted from the server: forgets how far it was synced and queues
+  /// every row, tombstones included, for pushing.
+  Future<void> reset(CollectionId collection) => _db.transaction(() async {
+    final id = collectionIdConverter.toSql(collection);
+    await _db.customStatement(
+      'DELETE FROM sync_state WHERE collection_id = ?1',
+      [id],
+    );
+    for (final MapEntry(key: table, value: sql) in syncedTables.entries) {
+      await _db.customStatement(
+        'INSERT INTO outbox (collection_id, entity_table, entity_key, hlc) '
+        "SELECT ?1, '$table', ${sql.key}, src.hlc FROM $table src "
+        'WHERE ${sql.collection} = ?1 '
+        'ON CONFLICT (entity_table, entity_key) DO NOTHING',
+        [id],
+      );
+    }
+    _db.notifyUpdates({
+      TableUpdate.onTable(_db.outbox),
+      TableUpdate.onTable(_db.syncState),
+    });
+  });
+
   /// The current rows of [collection]'s outbox entries, parents first.
   /// One query per table: each query is a round trip to the database
   /// isolate.
-  Future<List<pb.Row>> outboxRows(CollectionId collection) async {
+  Future<List<pb.Row>> outboxRows(CollectionId collection) => _rows(
+    collection,
+    // An entry whose row is gone (a dropped collection) joins nothing.
+    (table) =>
+        'SELECT o.entity_key AS sync_key, src.* FROM outbox o '
+        'JOIN $table src ON ${_match(table, 'o.entity_key')} '
+        "WHERE o.collection_id = ?1 AND o.entity_table = '$table'",
+  );
+
+  /// Every row of [collection], tombstones included, parents first: a
+  /// snapshot.
+  Future<List<pb.Row>> allRows(CollectionId collection) =>
+      _rows(collection, (table) {
+        final sql = syncedTables[table]!;
+        return 'SELECT ${sql.key} AS sync_key, src.* FROM $table src '
+            'WHERE ${sql.collection} = ?1';
+      });
+
+  /// The rows [query] selects from each synced table, with the row's sync
+  /// key as `sync_key` and [collection] as ?1.
+  Future<List<pb.Row>> _rows(
+    CollectionId collection,
+    String Function(String table) query,
+  ) async {
     final rows = <pb.Row>[];
     for (final table in syncedTables.keys) {
-      // An entry whose row is gone (a dropped collection) joins nothing.
       final found = await _db
           .customSelect(
-            'SELECT o.entity_key AS sync_key, src.* FROM outbox o '
-            'JOIN $table src ON ${_match(table, 'o.entity_key')} '
-            "WHERE o.collection_id = ?1 AND o.entity_table = '$table'",
+            query(table),
             variables: [
               Variable.withBlob(collectionIdConverter.toSql(collection)),
             ],

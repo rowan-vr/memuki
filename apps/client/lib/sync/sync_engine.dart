@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,6 +99,13 @@ class SyncEngine extends Notifier<SyncStatus> {
   /// encryption and protobuf framing.
   static const _maxBatch = 900 * 1024;
 
+  /// The server's chunk size for snapshots.
+  static const _chunk = 1 << 20;
+
+  /// A collection gets a new snapshot once its batches since the last one
+  /// pass this, or twice the last snapshot's size if that is more.
+  static const _snapshotAfter = 5 << 20;
+
   Timer? _timer;
   Future<void>? _running;
   bool _again = false;
@@ -165,9 +173,9 @@ class SyncEngine extends Notifier<SyncStatus> {
     }
   }
 
-  /// Counts one batch of the running sync as done.
-  void _step() {
-    if (ref.mounted) state = state.copyWith(done: state.done + 1);
+  /// Counts [n] batches of the running sync as done.
+  void _step([int n = 1]) {
+    if (ref.mounted) state = state.copyWith(done: state.done + n);
   }
 
   void _schedule(Duration delay) {
@@ -234,6 +242,7 @@ class SyncEngine extends Notifier<SyncStatus> {
     final store = SyncStore(ref.read(databaseProvider));
     final list = await account.authed((api, access) => api.collections(access));
     final remote = {for (final c in list.collections) c.id};
+    await _resetLost(account, store, list.collections);
     var incoming = 0;
     for (final c in list.collections) {
       final pulled = (await store.state(CollectionId.parse(c.id)))?.lastSeq;
@@ -274,7 +283,135 @@ class SyncEngine extends Notifier<SyncStatus> {
         await account.collectionKey('$collection'),
       );
     }
+    // Collections pushed for the first time or again have an epoch now.
+    final pushed = await account.authed(
+      (api, access) => api.collections(access),
+    );
+    for (final c in pushed.collections) {
+      final id = CollectionId.parse(c.id);
+      if (await store.state(id) case final s? when s.epoch == null) {
+        await store.setEpoch(id, c.epoch.toInt());
+      }
+    }
     await _rebuild(store);
+    try {
+      await _snapshots(account, store, pushed.collections);
+    } on Exception catch (e, s) {
+      // The data is synced; the snapshot is tried again next sync.
+      _log.warning('snapshot upload failed', e, s);
+    }
+  }
+
+  /// Starts over the collections the server lost or started again (deleted
+  /// from the account page, or a server restored from a backup), so this
+  /// device uploads all of them again, and records each collection's epoch.
+  Future<void> _resetLost(
+    SyncAccountNotifier account,
+    SyncStore store,
+    List<Collection> collections,
+  ) async {
+    final epochs = {for (final c in collections) c.id: c};
+    for (final id in await store.collections()) {
+      final local = await store.state(id);
+      if (local == null) continue; // never synced: pushed as new
+      final c = epochs['$id'];
+      final lost = switch (c) {
+        null => true,
+        // No epoch yet (the first push hasn't finished): only a server
+        // behind this device shows it lost the collection.
+        _ when local.epoch == null => c.seq.toInt() < local.lastSeq,
+        _ => c.epoch.toInt() != local.epoch,
+      };
+      if (!lost) {
+        if (local.epoch == null) await store.setEpoch(id, c!.epoch.toInt());
+        continue;
+      }
+      _log.info('server lost $id; uploading it again');
+      account.forgetCollectionKey('$id');
+      await store.reset(id);
+      // Gone from the server: the push claims it again, and its new epoch is
+      // recorded after.
+      if (c != null) await store.setEpoch(id, c.epoch.toInt());
+    }
+  }
+
+  /// Uploads a snapshot of each collection whose batches since the last one
+  /// grew large, when this device has pulled all of them.
+  Future<void> _snapshots(
+    SyncAccountNotifier account,
+    SyncStore store,
+    List<Collection> collections,
+  ) async {
+    for (final c in collections) {
+      final last = c.snapshotBytes.toInt();
+      if (c.bytes.toInt() - last <= max(_snapshotAfter, 2 * last)) continue;
+      final collection = CollectionId.parse(c.id);
+      final seq = c.seq.toInt();
+      // Another device pushed since this sync: this one would miss its rows.
+      if ((await store.state(collection))?.lastSeq != seq) continue;
+      final key = await account.collectionKey(c.id);
+      final upload = const Uuid().v4();
+      final data = await seal(
+        key,
+        pb.SyncBatch(rows: await store.allRows(collection)).writeToBuffer(),
+        snapshotContext(c.id, upload),
+      );
+      final chunks = (data.length + _chunk - 1) ~/ _chunk;
+      _phase(SyncPhase.uploading, chunks);
+      for (var i = 0; i < chunks; i++) {
+        final part = Uint8List.sublistView(
+          data,
+          i * _chunk,
+          min((i + 1) * _chunk, data.length),
+        );
+        await account.authed(
+          (api, access) => api.putSnapshotChunk(access, c.id, upload, i, part),
+        );
+        _step();
+      }
+      try {
+        await account.authed(
+          (api, access) =>
+              api.commitSnapshot(access, c.id, upload, seq, chunks),
+        );
+        _log.info('snapshot of $collection at $seq: ${data.length} bytes');
+      } on SyncApiException catch (e) {
+        // Another device's snapshot got there first.
+        if (!e.conflict) rethrow;
+      }
+    }
+  }
+
+  /// Applies [collection]'s snapshot, which replaced the batches after
+  /// [after] up to its seq, and answers that seq.
+  Future<int> _restore(
+    SyncAccountNotifier account,
+    CollectionId collection,
+    SyncStore store,
+    Uint8List key,
+    int after,
+  ) async {
+    final snap = await account.authed(
+      (api, access) => api.snapshot(access, '$collection'),
+    );
+    final data = BytesBuilder(copy: false);
+    for (var i = 0; i < snap.chunks; i++) {
+      data.add(
+        await account.authed(
+          (api, access) =>
+              api.snapshotChunk(access, '$collection', snap.uploadId, i),
+        ),
+      );
+    }
+    final plain = await open(
+      key,
+      data.takeBytes(),
+      snapshotContext('$collection', snap.uploadId),
+    );
+    final seq = snap.seq.toInt();
+    await store.apply(collection, seq, pb.SyncBatch.fromBuffer(plain).rows);
+    _step(seq - after);
+    return seq;
   }
 
   /// Builds the scheduling state of cards that pulled rows left without one:
@@ -317,7 +454,9 @@ class SyncEngine extends Notifier<SyncStatus> {
         );
       } on SyncApiException catch (e) {
         if (e.notFound) return; // a key but no batches yet
-        rethrow;
+        if (!e.gone) rethrow;
+        after = await _restore(account, collection, store, key, after);
+        continue;
       }
       for (final batch in page.batches) {
         final plain = await open(

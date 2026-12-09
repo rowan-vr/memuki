@@ -128,7 +128,9 @@ func (x *PushResponse) GetSeq() uint64 {
 
 // `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
 // BatchPage of the batches after seq (0 for all), oldest first. A collection
-// nobody has pushed to yet answers 404.
+// nobody has pushed to yet answers 404. Answers 410 when seq is older than the
+// collection's snapshot, which replaced the batches up to its seq: get the
+// snapshot, then pull after its seq.
 type BatchPage struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Batches []*Batch               `protobuf:"bytes,1,rep,name=batches,proto3" json:"batches,omitempty"`
@@ -292,11 +294,18 @@ type Collection struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The sequence number of the latest batch.
 	Seq uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
-	// The size of the collection's batches.
+	// The size of the collection's batches and snapshot.
 	Bytes uint64 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	// The collection's key, wrapped by the account's data key; empty until a
 	// device sets it (PUT /v1/collections/{id}/key).
-	WrappedKey    []byte `protobuf:"bytes,4,opt,name=wrapped_key,json=wrappedKey,proto3" json:"wrapped_key,omitempty"`
+	WrappedKey []byte `protobuf:"bytes,4,opt,name=wrapped_key,json=wrappedKey,proto3" json:"wrapped_key,omitempty"`
+	// The batch the latest snapshot is taken at, and its size; 0 without one.
+	SnapshotSeq   uint64 `protobuf:"varint,5,opt,name=snapshot_seq,json=snapshotSeq,proto3" json:"snapshot_seq,omitempty"`
+	SnapshotBytes uint64 `protobuf:"varint,6,opt,name=snapshot_bytes,json=snapshotBytes,proto3" json:"snapshot_bytes,omitempty"`
+	// When the server created the collection, in microseconds since the Unix
+	// epoch. It changes when the collection is deleted from the server and
+	// pushed again, which tells a device to upload all of it again.
+	Epoch         int64 `protobuf:"varint,7,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -359,6 +368,168 @@ func (x *Collection) GetWrappedKey() []byte {
 	return nil
 }
 
+func (x *Collection) GetSnapshotSeq() uint64 {
+	if x != nil {
+		return x.SnapshotSeq
+	}
+	return 0
+}
+
+func (x *Collection) GetSnapshotBytes() uint64 {
+	if x != nil {
+		return x.SnapshotBytes
+	}
+	return 0
+}
+
+func (x *Collection) GetEpoch() int64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
+}
+
+// A snapshot is a SyncBatch of every row of a collection as of batch seq,
+// encrypted by the client and cut into chunks of at most 1 MiB. Upload each
+// chunk with `PUT /v1/collections/{id}/snapshot/{upload_id}/{index}` (the raw
+// bytes; uploading index 0 drops an unfinished upload), then commit it with
+// `POST /v1/collections/{id}/snapshot` and a SnapshotCommit. Committing
+// replaces the previous snapshot and deletes the batches up to seq. It answers
+// 409 when chunks are missing or seq is not newer than the current snapshot.
+// A chunk answers 507 when it would take the account over its quota.
+type SnapshotCommit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A UUID made by the client for this upload.
+	UploadId string `protobuf:"bytes,1,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	// The last batch the snapshot includes; at most the collection's seq.
+	Seq           uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	Chunks        uint32 `protobuf:"varint,3,opt,name=chunks,proto3" json:"chunks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotCommit) Reset() {
+	*x = SnapshotCommit{}
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotCommit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotCommit) ProtoMessage() {}
+
+func (x *SnapshotCommit) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotCommit.ProtoReflect.Descriptor instead.
+func (*SnapshotCommit) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_batches_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SnapshotCommit) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *SnapshotCommit) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *SnapshotCommit) GetChunks() uint32 {
+	if x != nil {
+		return x.Chunks
+	}
+	return 0
+}
+
+// `GET /v1/collections/{id}/snapshot` answers the current snapshot, or 404
+// without one. Its chunks are at `GET /v1/collections/{id}/snapshot/
+// {upload_id}/{index}`; they answer 404 once a newer snapshot replaced it.
+type Snapshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UploadId      string                 `protobuf:"bytes,1,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	Seq           uint64                 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	Chunks        uint32                 `protobuf:"varint,3,opt,name=chunks,proto3" json:"chunks,omitempty"`
+	Bytes         uint64                 `protobuf:"varint,4,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Snapshot) Reset() {
+	*x = Snapshot{}
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Snapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Snapshot) ProtoMessage() {}
+
+func (x *Snapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_batches_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Snapshot.ProtoReflect.Descriptor instead.
+func (*Snapshot) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_batches_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *Snapshot) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *Snapshot) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *Snapshot) GetChunks() uint32 {
+	if x != nil {
+		return x.Chunks
+	}
+	return 0
+}
+
+func (x *Snapshot) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
 var File_memuki_sync_v1_batches_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_batches_proto_rawDesc = "" +
@@ -377,14 +548,26 @@ const file_memuki_sync_v1_batches_proto_rawDesc = "" +
 	"\bbatch_id\x18\x02 \x01(\tR\abatchId\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\"N\n" +
 	"\x0eCollectionList\x12<\n" +
-	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"e\n" +
+	"\vcollections\x18\x01 \x03(\v2\x1a.memuki.sync.v1.CollectionR\vcollections\"\xc5\x01\n" +
 	"\n" +
 	"Collection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x1f\n" +
 	"\vwrapped_key\x18\x04 \x01(\fR\n" +
-	"wrappedKeyBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
+	"wrappedKey\x12!\n" +
+	"\fsnapshot_seq\x18\x05 \x01(\x04R\vsnapshotSeq\x12%\n" +
+	"\x0esnapshot_bytes\x18\x06 \x01(\x04R\rsnapshotBytes\x12\x14\n" +
+	"\x05epoch\x18\a \x01(\x03R\x05epoch\"W\n" +
+	"\x0eSnapshotCommit\x12\x1b\n" +
+	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x16\n" +
+	"\x06chunks\x18\x03 \x01(\rR\x06chunks\"g\n" +
+	"\bSnapshot\x12\x1b\n" +
+	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x16\n" +
+	"\x06chunks\x18\x03 \x01(\rR\x06chunks\x12\x14\n" +
+	"\x05bytes\x18\x04 \x01(\x04R\x05bytesBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
 
 var (
 	file_memuki_sync_v1_batches_proto_rawDescOnce sync.Once
@@ -398,7 +581,7 @@ func file_memuki_sync_v1_batches_proto_rawDescGZIP() []byte {
 	return file_memuki_sync_v1_batches_proto_rawDescData
 }
 
-var file_memuki_sync_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_memuki_sync_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_memuki_sync_v1_batches_proto_goTypes = []any{
 	(*PushRequest)(nil),    // 0: memuki.sync.v1.PushRequest
 	(*PushResponse)(nil),   // 1: memuki.sync.v1.PushResponse
@@ -406,6 +589,8 @@ var file_memuki_sync_v1_batches_proto_goTypes = []any{
 	(*Batch)(nil),          // 3: memuki.sync.v1.Batch
 	(*CollectionList)(nil), // 4: memuki.sync.v1.CollectionList
 	(*Collection)(nil),     // 5: memuki.sync.v1.Collection
+	(*SnapshotCommit)(nil), // 6: memuki.sync.v1.SnapshotCommit
+	(*Snapshot)(nil),       // 7: memuki.sync.v1.Snapshot
 }
 var file_memuki_sync_v1_batches_proto_depIdxs = []int32{
 	3, // 0: memuki.sync.v1.BatchPage.batches:type_name -> memuki.sync.v1.Batch
@@ -428,7 +613,7 @@ func file_memuki_sync_v1_batches_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_memuki_sync_v1_batches_proto_rawDesc), len(file_memuki_sync_v1_batches_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
