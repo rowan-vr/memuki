@@ -382,7 +382,18 @@ class SyncEngine extends Notifier<SyncStatus> {
         await account.collectionKey(id),
       );
       // Before pushing, so the fixes go out in this sync.
-      if (pulled) await SyncRepair(db).run(collection);
+      if (pulled.any) {
+        await SyncRepair(db).run(collection);
+        await ref
+            .read(noteServiceProvider)
+            .syncCards(
+              await store.notesToRecard(
+                collection,
+                pulled.rows,
+                all: pulled.restored,
+              ),
+            );
+      }
     }
     if (drop.isNotEmpty) {
       for (final id in drop) {
@@ -731,14 +742,19 @@ class SyncEngine extends Notifier<SyncStatus> {
   }
 
   /// Applies [collection]'s batches newer than the last one applied.
-  /// Returns whether it applied any rows.
-  Future<bool> _pull(
+  /// Returns whether it applied any rows, whether it restored a snapshot,
+  /// and the applied rows that can change which cards notes make.
+  Future<({bool any, bool restored, List<pb.Row> rows})> _pull(
     SyncAccountNotifier account,
     SyncStore store,
     CollectionId collection,
     Uint8List key,
   ) async {
-    var pulled = false;
+    var any = false;
+    var restored = false;
+    final rows = <pb.Row>[];
+    ({bool any, bool restored, List<pb.Row> rows}) result() =>
+        (any: any, restored: restored, rows: rows);
     var after = (await store.state(collection))?.lastSeq ?? 0;
     while (true) {
       final BatchPage page;
@@ -747,10 +763,10 @@ class SyncEngine extends Notifier<SyncStatus> {
           (api, access) => api.pull(access, '$collection', after),
         );
       } on SyncApiException catch (e) {
-        if (e.notFound) return pulled; // a key but no batches yet
+        if (e.notFound) return result(); // a key but no batches yet
         if (!e.gone) rethrow;
         after = await _restore(account, collection, store, key, after);
-        pulled = true;
+        any = restored = true;
         continue;
       }
       for (final batch in page.batches) {
@@ -760,17 +776,23 @@ class SyncEngine extends Notifier<SyncStatus> {
           batchContext('$collection', batch.batchId),
         );
         after = batch.seq.toInt();
-        await store.apply(
-          collection,
-          after,
-          pb.SyncBatch.fromBuffer(plain).rows,
-        );
-        pulled = true;
+        final applied = pb.SyncBatch.fromBuffer(plain).rows;
+        await store.apply(collection, after, applied);
+        rows.addAll(applied.where((r) => _recardTables.contains(r.table)));
+        any = true;
         _step();
       }
-      if (!page.more) return pulled;
+      if (!page.more) return result();
     }
   }
+
+  static const _recardTables = {
+    'note_types',
+    'field_definitions',
+    'study_card_templates',
+    'notes',
+    'note_fields',
+  };
 
   /// Pushes [collection]'s outbox: first a batch left from an interrupted
   /// push, then the current rows in batches under the server's size limit.

@@ -65,6 +65,41 @@ class NoteService {
     }
   });
 
+  /// Gives notes the cards they make now, after a sync brought in changes to
+  /// their note types or to them that were made against another version of
+  /// the note type. [work] lists the notes by note type; null for all of
+  /// the type's notes.
+  Future<void> syncCards(Map<NoteTypeId, Set<NoteId>?> work) =>
+      _db.transaction(() async {
+        for (final MapEntry(key: typeId, value: only) in work.entries) {
+          final noteType = await _noteTypes.noteType(typeId);
+          if (noteType == null) continue; // deleted
+          final notes = [
+            for (final n in await _notes.notesOfType(typeId))
+              if (only == null || only.contains(n.id)) n,
+          ];
+          final cards = <NoteId, List<StudyCard>>{};
+          // Chunks stay under SQLite's limit on query variables.
+          for (var i = 0; i < notes.length; i += 5000) {
+            final ids = notes.skip(i).take(5000).map((n) => n.id);
+            for (final c in await _cards.cardsOfNotes(ids)) {
+              (cards[c.noteId] ??= []).add(c);
+            }
+          }
+          final add = <StudyCard>[];
+          final remove = <StudyCardId>[];
+          for (final note in notes) {
+            final (a, r) = _diff(note, noteType, cards[note.id] ?? [], null);
+            add.addAll(a);
+            remove.addAll(r);
+          }
+          if (add.isNotEmpty) await _cards.createCards(add);
+          for (final id in remove) {
+            await _cards.deleteCard(id);
+          }
+        }
+      });
+
   /// How many cards saving [noteType] would remove: those of templates it
   /// no longer has, and those its notes would no longer make.
   Future<int> cardsRemovedBy(NoteType noteType) async {
@@ -136,27 +171,44 @@ class NoteService {
   /// Adds the cards [note] makes and does not have, in [deckId] or else the
   /// deck of its other cards, then removes those it does not make.
   Future<void> _sync(Note note, NoteType noteType, DeckId? deckId) async {
-    final wanted = _wanted(note, noteType);
-    if (wanted.isEmpty) return;
     final existing = await _cards.cardsOfNote(note.id);
-    final have = {for (final c in existing) c.id};
+    final (add, remove) = _diff(note, noteType, existing, deckId);
     // New cards go first: a note whose cards are all removed is hidden.
-    if (deckId ?? existing.firstOrNull?.deckId case final deck?) {
-      for (final MapEntry(key: id, value: made) in wanted.entries) {
-        if (have.contains(id)) continue;
-        await _cards.createCard(
-          StudyCard(
-            noteId: note.id,
-            templateId: made.template.id,
-            cloze: made.cloze,
-            deckId: deck,
-          ),
-        );
-      }
+    if (add.isNotEmpty) await _cards.createCards(add);
+    for (final id in remove) {
+      await _cards.deleteCard(id);
     }
-    for (final card in existing) {
-      if (!wanted.containsKey(card.id)) await _cards.deleteCard(card.id);
-    }
+  }
+
+  /// The cards [note] makes and doesn't have among [existing], in [deckId]
+  /// or else the deck of its other cards, and those it has and doesn't
+  /// make. A note that makes none keeps its cards.
+  (List<StudyCard>, List<StudyCardId>) _diff(
+    Note note,
+    NoteType noteType,
+    List<StudyCard> existing,
+    DeckId? deckId,
+  ) {
+    final wanted = _wanted(note, noteType);
+    if (wanted.isEmpty) return (const [], const []);
+    final have = {for (final c in existing) c.id};
+    return (
+      [
+        if (deckId ?? existing.firstOrNull?.deckId case final deck?)
+          for (final MapEntry(key: id, value: made) in wanted.entries)
+            if (!have.contains(id))
+              StudyCard(
+                noteId: note.id,
+                templateId: made.template.id,
+                cloze: made.cloze,
+                deckId: deck,
+              ),
+      ],
+      [
+        for (final card in existing)
+          if (!wanted.containsKey(card.id)) card.id,
+      ],
+    );
   }
 
   static String _comparable(String value) => MarkKinds.builtIn
