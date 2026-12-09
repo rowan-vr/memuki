@@ -19,6 +19,8 @@ analyzer:
     - "**/*.freezed.dart"
     - lib/l10n/generated/**
     - test/storage/generated_migrations/*/generated/**
+    - android/**
+    - ios/**
 
 linter:
   rules:
