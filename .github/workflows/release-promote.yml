@@ -93,6 +93,9 @@ jobs:
     uses: ./.github/workflows/release-client.yml
     with:
       tag: ${{ needs.promote.outputs.tag }}
+    # The Android and iOS jobs read the app-stores-production environment's
+    # secrets, which a called workflow only gets when the caller passes them.
+    secrets: inherit
     permissions:
       contents: write
 
