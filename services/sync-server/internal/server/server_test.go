@@ -79,3 +79,42 @@ func TestUnknownRouteAndMethod(t *testing.T) {
 		t.Errorf("POST /v1/info: status %d, want 405", rec.Code)
 	}
 }
+
+func TestProtocolHeader(t *testing.T) {
+	h := New(unreachable(t), nil, Options{})
+	for _, tc := range []struct {
+		path, header string
+		want426      bool
+	}{
+		{"/v1/auth/methods", "", true},
+		{"/v1/auth/methods", "2", true},
+		{"/v1/auth/methods", "one", true},
+		{"/v1/auth/methods", "1", false},
+		{"/v1/info", "", false},
+		{"/account", "", false},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		if tc.header != "" {
+			req.Header.Set(ProtocolHeader, tc.header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Code == http.StatusUpgradeRequired; got != tc.want426 {
+			t.Errorf("%s with %q: status %d, want 426: %v", tc.path, tc.header, rec.Code, tc.want426)
+			continue
+		}
+		if !tc.want426 {
+			continue
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/x-protobuf" {
+			t.Errorf("%s with %q: content type %q", tc.path, tc.header, got)
+		}
+		var info syncpb.ServerInfo
+		if err := proto.Unmarshal(rec.Body.Bytes(), &info); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(info.GetProtocolVersions(), ProtocolVersions) {
+			t.Errorf("%s with %q: protocol versions %v", tc.path, tc.header, info.GetProtocolVersions())
+		}
+	}
+}

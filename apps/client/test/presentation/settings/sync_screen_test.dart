@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -15,9 +16,11 @@ import 'package:memuki/storage/repositories/repositories.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/batches.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/info.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
+import 'package:memuki/sync/sync_engine.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../helpers/pump_app.dart';
@@ -286,6 +289,51 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final (version, serverOlder, title, detail) in [
+    (
+      SyncApi.protocolVersion + 1,
+      false,
+      'Update Memuki to keep syncing',
+      'Update Memuki',
+    ),
+    (
+      SyncApi.protocolVersion - 1,
+      true,
+      'The sync server needs an update',
+      'Server needs an update',
+    ),
+  ]) {
+    syncTest('warns when app and server protocol versions differ: $title', (
+      tester,
+    ) async {
+      final upgrade = ServerInfo(protocolVersions: [version]);
+      final fake = await _openSync(
+        tester,
+        signedIn: true,
+        setUp: (fake) => fake
+          ..fail = SyncProtocolMismatch(serverOlder: serverOlder)
+          ..handler = (_) async =>
+              http.Response.bytes(upgrade.writeToBuffer(), 426),
+      );
+      // The account didn't load, so the page waits for sync to say why.
+      expect(find.text('This device'), findsNothing);
+      await ProviderScope.containerOf(tester.element(find.byType(SyncScreen)))
+          .read(syncEngineProvider.notifier)
+          .syncNow();
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Sync unavailable'), findsOneWidget);
+      expect(find.text(detail), findsOneWidget);
+
+      // Once the server accepts the app again (here: can't be reached).
+      fake.handler = null;
+      await _tap(tester, find.widgetWithText(Button, 'Refresh'));
+      expect(find.text(title), findsNothing);
+      expect(find.text('Sync unavailable'), findsNothing);
+      expect(find.text('This device'), findsOneWidget);
+    });
+  }
 
   syncTest('signs in with a passkey', (tester) async {
     final fake = await _openSync(tester);

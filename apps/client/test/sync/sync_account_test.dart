@@ -15,6 +15,7 @@ import 'package:memuki/storage/device_preferences.dart';
 import 'package:memuki/storage/providers.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
+import 'package:memuki/sync/proto/memuki/sync/v1/info.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
@@ -403,6 +404,33 @@ void main() {
       await sync().methods(server),
       isA<AuthMethods>().having((m) => m.passkeys, 'passkeys', true),
     );
+  });
+
+  test('states its protocol version, and says which side is too old', () async {
+    Future<Object?> mismatch(List<int> body) async {
+      String? sent;
+      final api = SyncApi(
+        server,
+        client: MockClient((req) async {
+          sent = req.headers['Memuki-Protocol'];
+          return http.Response.bytes(body, 426);
+        }),
+      );
+      try {
+        await api.methods();
+      } on SyncProtocolMismatch catch (e) {
+        expect(sent, '${SyncApi.protocolVersion}');
+        expect(e.status, 426);
+        return e.serverOlder;
+      }
+      return null;
+    }
+
+    final older = ServerInfo(protocolVersions: [SyncApi.protocolVersion - 1]);
+    final newer = ServerInfo(protocolVersions: [SyncApi.protocolVersion + 1]);
+    expect(await mismatch(older.writeToBuffer()), isTrue);
+    expect(await mismatch(newer.writeToBuffer()), isFalse);
+    expect(await mismatch(utf8.encode('upgrade')), isFalse);
   });
 
   test('the server defaults to memuki.app', () {
