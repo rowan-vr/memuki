@@ -8570,12 +8570,22 @@ class $SyncStateTable extends SyncState
         type: DriftSqlType.blob,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _epochMeta = const VerificationMeta('epoch');
+  @override
+  late final GeneratedColumn<int> epoch = GeneratedColumn<int>(
+    'epoch',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     collectionId,
     lastSeq,
     pendingBatchId,
     pendingData,
+    epoch,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8613,6 +8623,12 @@ class $SyncStateTable extends SyncState
         ),
       );
     }
+    if (data.containsKey('epoch')) {
+      context.handle(
+        _epochMeta,
+        epoch.isAcceptableOrUnknown(data['epoch']!, _epochMeta),
+      );
+    }
     return context;
   }
 
@@ -8640,6 +8656,10 @@ class $SyncStateTable extends SyncState
         DriftSqlType.blob,
         data['${effectivePrefix}pending_data'],
       ),
+      epoch: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}epoch'],
+      ),
     );
   }
 
@@ -8663,11 +8683,17 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
   /// only once.
   final String? pendingBatchId;
   final Uint8List? pendingData;
+
+  /// The server collection's creation time ([lastSeq] counts its batches);
+  /// null until known. A different one means the collection was deleted
+  /// from the server and started again.
+  final int? epoch;
   const SyncStateRow({
     required this.collectionId,
     required this.lastSeq,
     this.pendingBatchId,
     this.pendingData,
+    this.epoch,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8684,6 +8710,9 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     if (!nullToAbsent || pendingData != null) {
       map['pending_data'] = Variable<Uint8List>(pendingData);
     }
+    if (!nullToAbsent || epoch != null) {
+      map['epoch'] = Variable<int>(epoch);
+    }
     return map;
   }
 
@@ -8697,6 +8726,9 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       pendingData: pendingData == null && nullToAbsent
           ? const Value.absent()
           : Value(pendingData),
+      epoch: epoch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(epoch),
     );
   }
 
@@ -8710,6 +8742,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       lastSeq: serializer.fromJson<int>(json['lastSeq']),
       pendingBatchId: serializer.fromJson<String?>(json['pendingBatchId']),
       pendingData: serializer.fromJson<Uint8List?>(json['pendingData']),
+      epoch: serializer.fromJson<int?>(json['epoch']),
     );
   }
   @override
@@ -8720,6 +8753,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       'lastSeq': serializer.toJson<int>(lastSeq),
       'pendingBatchId': serializer.toJson<String?>(pendingBatchId),
       'pendingData': serializer.toJson<Uint8List?>(pendingData),
+      'epoch': serializer.toJson<int?>(epoch),
     };
   }
 
@@ -8728,6 +8762,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     int? lastSeq,
     Value<String?> pendingBatchId = const Value.absent(),
     Value<Uint8List?> pendingData = const Value.absent(),
+    Value<int?> epoch = const Value.absent(),
   }) => SyncStateRow(
     collectionId: collectionId ?? this.collectionId,
     lastSeq: lastSeq ?? this.lastSeq,
@@ -8735,6 +8770,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
         ? pendingBatchId.value
         : this.pendingBatchId,
     pendingData: pendingData.present ? pendingData.value : this.pendingData,
+    epoch: epoch.present ? epoch.value : this.epoch,
   );
   SyncStateRow copyWithCompanion(SyncStateCompanion data) {
     return SyncStateRow(
@@ -8748,6 +8784,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       pendingData: data.pendingData.present
           ? data.pendingData.value
           : this.pendingData,
+      epoch: data.epoch.present ? data.epoch.value : this.epoch,
     );
   }
 
@@ -8757,7 +8794,8 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           ..write('collectionId: $collectionId, ')
           ..write('lastSeq: $lastSeq, ')
           ..write('pendingBatchId: $pendingBatchId, ')
-          ..write('pendingData: $pendingData')
+          ..write('pendingData: $pendingData, ')
+          ..write('epoch: $epoch')
           ..write(')'))
         .toString();
   }
@@ -8768,6 +8806,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     lastSeq,
     pendingBatchId,
     $driftBlobEquality.hash(pendingData),
+    epoch,
   );
   @override
   bool operator ==(Object other) =>
@@ -8776,7 +8815,8 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           other.collectionId == this.collectionId &&
           other.lastSeq == this.lastSeq &&
           other.pendingBatchId == this.pendingBatchId &&
-          $driftBlobEquality.equals(other.pendingData, this.pendingData));
+          $driftBlobEquality.equals(other.pendingData, this.pendingData) &&
+          other.epoch == this.epoch);
 }
 
 class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
@@ -8784,12 +8824,14 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   final Value<int> lastSeq;
   final Value<String?> pendingBatchId;
   final Value<Uint8List?> pendingData;
+  final Value<int?> epoch;
   final Value<int> rowid;
   const SyncStateCompanion({
     this.collectionId = const Value.absent(),
     this.lastSeq = const Value.absent(),
     this.pendingBatchId = const Value.absent(),
     this.pendingData = const Value.absent(),
+    this.epoch = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncStateCompanion.insert({
@@ -8797,6 +8839,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     this.lastSeq = const Value.absent(),
     this.pendingBatchId = const Value.absent(),
     this.pendingData = const Value.absent(),
+    this.epoch = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : collectionId = Value(collectionId);
   static Insertable<SyncStateRow> custom({
@@ -8804,6 +8847,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Expression<int>? lastSeq,
     Expression<String>? pendingBatchId,
     Expression<Uint8List>? pendingData,
+    Expression<int>? epoch,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8811,6 +8855,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       if (lastSeq != null) 'last_seq': lastSeq,
       if (pendingBatchId != null) 'pending_batch_id': pendingBatchId,
       if (pendingData != null) 'pending_data': pendingData,
+      if (epoch != null) 'epoch': epoch,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8820,6 +8865,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Value<int>? lastSeq,
     Value<String?>? pendingBatchId,
     Value<Uint8List?>? pendingData,
+    Value<int?>? epoch,
     Value<int>? rowid,
   }) {
     return SyncStateCompanion(
@@ -8827,6 +8873,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       lastSeq: lastSeq ?? this.lastSeq,
       pendingBatchId: pendingBatchId ?? this.pendingBatchId,
       pendingData: pendingData ?? this.pendingData,
+      epoch: epoch ?? this.epoch,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8848,6 +8895,9 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     if (pendingData.present) {
       map['pending_data'] = Variable<Uint8List>(pendingData.value);
     }
+    if (epoch.present) {
+      map['epoch'] = Variable<int>(epoch.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8861,6 +8911,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
           ..write('lastSeq: $lastSeq, ')
           ..write('pendingBatchId: $pendingBatchId, ')
           ..write('pendingData: $pendingData, ')
+          ..write('epoch: $epoch, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -18007,6 +18058,7 @@ typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
   Value<int> lastSeq,
   Value<String?> pendingBatchId,
   Value<Uint8List?> pendingData,
+  Value<int?> epoch,
   Value<int> rowid,
 });
 typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
@@ -18014,6 +18066,7 @@ typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
   Value<int> lastSeq,
   Value<String?> pendingBatchId,
   Value<Uint8List?> pendingData,
+  Value<int?> epoch,
   Value<int> rowid,
 });
 
@@ -18046,6 +18099,11 @@ class $$SyncStateTableFilterComposer
     column: $table.pendingData,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$SyncStateTableOrderingComposer
@@ -18074,6 +18132,11 @@ class $$SyncStateTableOrderingComposer
 
   ColumnOrderings<Uint8List> get pendingData => $composableBuilder(
     column: $table.pendingData,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get epoch => $composableBuilder(
+    column: $table.epoch,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -18105,6 +18168,9 @@ class $$SyncStateTableAnnotationComposer
     column: $table.pendingData,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get epoch =>
+      $composableBuilder(column: $table.epoch, builder: (column) => column);
 }
 
 class $$SyncStateTableTableManager
@@ -18142,12 +18208,14 @@ class $$SyncStateTableTableManager
                 Value<int> lastSeq = const Value.absent(),
                 Value<String?> pendingBatchId = const Value.absent(),
                 Value<Uint8List?> pendingData = const Value.absent(),
+                Value<int?> epoch = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncStateCompanion(
                 collectionId: collectionId,
                 lastSeq: lastSeq,
                 pendingBatchId: pendingBatchId,
                 pendingData: pendingData,
+                epoch: epoch,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18156,12 +18224,14 @@ class $$SyncStateTableTableManager
                 Value<int> lastSeq = const Value.absent(),
                 Value<String?> pendingBatchId = const Value.absent(),
                 Value<Uint8List?> pendingData = const Value.absent(),
+                Value<int?> epoch = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncStateCompanion.insert(
                 collectionId: collectionId,
                 lastSeq: lastSeq,
                 pendingBatchId: pendingBatchId,
                 pendingData: pendingData,
+                epoch: epoch,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -105,10 +105,46 @@ const Collection$json = {
     {'1': 'seq', '3': 2, '4': 1, '5': 4, '10': 'seq'},
     {'1': 'bytes', '3': 3, '4': 1, '5': 4, '10': 'bytes'},
     {'1': 'wrapped_key', '3': 4, '4': 1, '5': 12, '10': 'wrappedKey'},
+    {'1': 'snapshot_seq', '3': 5, '4': 1, '5': 4, '10': 'snapshotSeq'},
+    {'1': 'snapshot_bytes', '3': 6, '4': 1, '5': 4, '10': 'snapshotBytes'},
+    {'1': 'epoch', '3': 7, '4': 1, '5': 3, '10': 'epoch'},
   ],
 };
 
 /// Descriptor for `Collection`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List collectionDescriptor = $convert.base64Decode(
     'CgpDb2xsZWN0aW9uEg4KAmlkGAEgASgJUgJpZBIQCgNzZXEYAiABKARSA3NlcRIUCgVieXRlcx'
-    'gDIAEoBFIFYnl0ZXMSHwoLd3JhcHBlZF9rZXkYBCABKAxSCndyYXBwZWRLZXk=');
+    'gDIAEoBFIFYnl0ZXMSHwoLd3JhcHBlZF9rZXkYBCABKAxSCndyYXBwZWRLZXkSIQoMc25hcHNo'
+    'b3Rfc2VxGAUgASgEUgtzbmFwc2hvdFNlcRIlCg5zbmFwc2hvdF9ieXRlcxgGIAEoBFINc25hcH'
+    'Nob3RCeXRlcxIUCgVlcG9jaBgHIAEoA1IFZXBvY2g=');
+
+@$core.Deprecated('Use snapshotCommitDescriptor instead')
+const SnapshotCommit$json = {
+  '1': 'SnapshotCommit',
+  '2': [
+    {'1': 'upload_id', '3': 1, '4': 1, '5': 9, '10': 'uploadId'},
+    {'1': 'seq', '3': 2, '4': 1, '5': 4, '10': 'seq'},
+    {'1': 'chunks', '3': 3, '4': 1, '5': 13, '10': 'chunks'},
+  ],
+};
+
+/// Descriptor for `SnapshotCommit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List snapshotCommitDescriptor = $convert.base64Decode(
+    'Cg5TbmFwc2hvdENvbW1pdBIbCgl1cGxvYWRfaWQYASABKAlSCHVwbG9hZElkEhAKA3NlcRgCIA'
+    'EoBFIDc2VxEhYKBmNodW5rcxgDIAEoDVIGY2h1bmtz');
+
+@$core.Deprecated('Use snapshotDescriptor instead')
+const Snapshot$json = {
+  '1': 'Snapshot',
+  '2': [
+    {'1': 'upload_id', '3': 1, '4': 1, '5': 9, '10': 'uploadId'},
+    {'1': 'seq', '3': 2, '4': 1, '5': 4, '10': 'seq'},
+    {'1': 'chunks', '3': 3, '4': 1, '5': 13, '10': 'chunks'},
+    {'1': 'bytes', '3': 4, '4': 1, '5': 4, '10': 'bytes'},
+  ],
+};
+
+/// Descriptor for `Snapshot`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List snapshotDescriptor = $convert.base64Decode(
+    'CghTbmFwc2hvdBIbCgl1cGxvYWRfaWQYASABKAlSCHVwbG9hZElkEhAKA3NlcRgCIAEoBFIDc2'
+    'VxEhYKBmNodW5rcxgDIAEoDVIGY2h1bmtzEhQKBWJ5dGVzGAQgASgEUgVieXRlcw==');

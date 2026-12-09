@@ -19,6 +19,96 @@ func (s *server) routeBatches(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/collections/{id}/batches", s.authed(s.push))
 	mux.HandleFunc("GET /v1/collections/{id}/batches", s.authed(s.pull))
 	mux.HandleFunc("DELETE /v1/collections/{id}", s.authed(s.deleteCollection))
+	mux.HandleFunc("GET /v1/collections/{id}/snapshot", s.authed(s.snapshot))
+	mux.HandleFunc("POST /v1/collections/{id}/snapshot", s.authed(s.commitSnapshot))
+	mux.HandleFunc("GET /v1/collections/{id}/snapshot/{upload}/{index}", s.authed(s.chunk))
+	mux.HandleFunc("PUT /v1/collections/{id}/snapshot/{upload}/{index}", s.authed(s.putChunk))
+}
+
+// maxChunks bounds a snapshot to 4 GiB of 1 MiB chunks.
+const maxChunks = 4096
+
+// chunkPath parses a snapshot chunk's collection, upload and index.
+func chunkPath(r *http.Request) (collection, upload uuid.UUID, index int, ok bool) {
+	collection, err1 := uuid.Parse(r.PathValue("id"))
+	upload, err2 := uuid.Parse(r.PathValue("upload"))
+	index, err3 := strconv.Atoi(r.PathValue("index"))
+	return collection, upload, index, err1 == nil && err2 == nil && err3 == nil && index >= 0 && index < maxChunks
+}
+
+func (s *server) putChunk(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	collection, upload, index, ok := chunkPath(r)
+	if !ok {
+		http.Error(w, "no such collection", http.StatusNotFound)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, batches.MaxBatch))
+	if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
+		http.Error(w, "chunk too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	if err != nil || len(data) == 0 {
+		http.Error(w, "malformed request", http.StatusBadRequest)
+		return
+	}
+	if err := s.batches.PutChunk(r.Context(), c.Account(), c.Device, collection.String(), upload.String(), index, data); err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) commitSnapshot(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	collection, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "no such collection", http.StatusNotFound)
+		return
+	}
+	var req syncpb.SnapshotCommit
+	if !readProto(w, r, &req) {
+		return
+	}
+	upload, err := uuid.Parse(req.GetUploadId())
+	if err != nil || req.GetSeq() == 0 || req.GetChunks() == 0 || req.GetChunks() > maxChunks {
+		http.Error(w, "malformed request", http.StatusBadRequest)
+		return
+	}
+	err = s.batches.CommitSnapshot(r.Context(), c.Account(), c.Device, collection.String(), upload.String(),
+		int64(req.GetSeq()), int(req.GetChunks()))
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) snapshot(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	collection, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "no such collection", http.StatusNotFound)
+		return
+	}
+	snap, err := s.batches.Snapshot(r.Context(), c.Account(), c.Device, collection.String())
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	writeProto(w, &syncpb.Snapshot{UploadId: snap.UploadID, Seq: uint64(snap.Seq), Chunks: uint32(snap.Chunks), Bytes: uint64(snap.Bytes)})
+}
+
+func (s *server) chunk(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	collection, upload, index, ok := chunkPath(r)
+	if !ok {
+		http.Error(w, "no such snapshot", http.StatusNotFound)
+		return
+	}
+	data, err := s.batches.Chunk(r.Context(), c.Account(), c.Device, collection.String(), upload.String(), index)
+	if err != nil {
+		batchError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(data)
 }
 
 // batchError answers the store's errors that are the client's to handle.
@@ -31,6 +121,10 @@ func batchError(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, "sign in again", http.StatusUnauthorized)
 	case errors.Is(err, batches.ErrQuota):
 		http.Error(w, "storage quota reached", http.StatusInsufficientStorage)
+	case errors.Is(err, batches.ErrCompacted):
+		http.Error(w, "replaced by a snapshot", http.StatusGone)
+	case errors.Is(err, batches.ErrStale):
+		http.Error(w, "snapshot incomplete or out of date", http.StatusConflict)
 	default:
 		internalError(w, r, err)
 	}
@@ -102,7 +196,9 @@ func (s *server) collections(w http.ResponseWriter, r *http.Request, c *auth.Cla
 	}
 	res := &syncpb.CollectionList{}
 	for _, col := range list {
-		res.Collections = append(res.Collections, &syncpb.Collection{Id: col.ID, Seq: uint64(col.Seq), Bytes: uint64(col.Bytes), WrappedKey: col.WrappedKey})
+		res.Collections = append(res.Collections, &syncpb.Collection{Id: col.ID, Seq: uint64(col.Seq), Bytes: uint64(col.Bytes), WrappedKey: col.WrappedKey,
+			SnapshotSeq: uint64(col.SnapshotSeq), SnapshotBytes: uint64(col.SnapshotBytes),
+			Epoch: col.Created.UnixMicro()})
 	}
 	writeProto(w, res)
 }

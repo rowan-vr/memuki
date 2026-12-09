@@ -24,7 +24,9 @@ message PushResponse {
 
 // `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
 // BatchPage of the batches after seq (0 for all), oldest first. A collection
-// nobody has pushed to yet answers 404.
+// nobody has pushed to yet answers 404. Answers 410 when seq is older than the
+// collection's snapshot, which replaced the batches up to its seq: get the
+// snapshot, then pull after its seq.
 message BatchPage {
   repeated Batch batches = 1;
   // Whether more batches follow; pull again after the last one's seq.
@@ -46,9 +48,42 @@ message Collection {
   string id = 1;
   // The sequence number of the latest batch.
   uint64 seq = 2;
-  // The size of the collection's batches.
+  // The size of the collection's batches and snapshot.
   uint64 bytes = 3;
   // The collection's key, wrapped by the account's data key; empty until a
   // device sets it (PUT /v1/collections/{id}/key).
   bytes wrapped_key = 4;
+  // The batch the latest snapshot is taken at, and its size; 0 without one.
+  uint64 snapshot_seq = 5;
+  uint64 snapshot_bytes = 6;
+  // When the server created the collection, in microseconds since the Unix
+  // epoch. It changes when the collection is deleted from the server and
+  // pushed again, which tells a device to upload all of it again.
+  int64 epoch = 7;
+}
+
+// A snapshot is a SyncBatch of every row of a collection as of batch seq,
+// encrypted by the client and cut into chunks of at most 1 MiB. Upload each
+// chunk with `PUT /v1/collections/{id}/snapshot/{upload_id}/{index}` (the raw
+// bytes; uploading index 0 drops an unfinished upload), then commit it with
+// `POST /v1/collections/{id}/snapshot` and a SnapshotCommit. Committing
+// replaces the previous snapshot and deletes the batches up to seq. It answers
+// 409 when chunks are missing or seq is not newer than the current snapshot.
+// A chunk answers 507 when it would take the account over its quota.
+message SnapshotCommit {
+  // A UUID made by the client for this upload.
+  string upload_id = 1;
+  // The last batch the snapshot includes; at most the collection's seq.
+  uint64 seq = 2;
+  uint32 chunks = 3;
+}
+
+// `GET /v1/collections/{id}/snapshot` answers the current snapshot, or 404
+// without one. Its chunks are at `GET /v1/collections/{id}/snapshot/
+// {upload_id}/{index}`; they answer 404 once a newer snapshot replaced it.
+message Snapshot {
+  string upload_id = 1;
+  uint64 seq = 2;
+  uint32 chunks = 3;
+  uint64 bytes = 4;
 }

@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:http/http.dart' as http;
 import 'package:protobuf/protobuf.dart';
 
@@ -25,6 +26,9 @@ class SyncApiException implements Exception {
   /// Whether the server refused because of the account's state: the sign-in
   /// is used by another account, or it is the account's only method.
   bool get conflict => status == 409;
+
+  /// Whether a snapshot replaced the batches asked for.
+  bool get gone => status == 410;
 
   @override
   String toString() => 'SyncApiException($status): $message';
@@ -235,6 +239,61 @@ class SyncApi {
     accessToken: access,
   );
 
+  /// [collection]'s current snapshot; 404 without one.
+  Future<Snapshot> snapshot(String access, String collection) => _call(
+    'GET',
+    '/v1/collections/${Uri.encodeComponent(collection)}/snapshot',
+    null,
+    Snapshot.fromBuffer,
+    accessToken: access,
+  );
+
+  /// Chunk [index] of snapshot [upload]; 404 once a newer one replaced it.
+  Future<List<int>> snapshotChunk(
+    String access,
+    String collection,
+    String upload,
+    int index,
+  ) => _call(
+    'GET',
+    '/v1/collections/${Uri.encodeComponent(collection)}/snapshot/$upload/$index',
+    null,
+    (bytes) => bytes,
+    accessToken: access,
+  );
+
+  /// Uploads chunk [index] of snapshot [upload].
+  Future<void> putSnapshotChunk(
+    String access,
+    String collection,
+    String upload,
+    int index,
+    List<int> data,
+  ) => _call(
+    'PUT',
+    '/v1/collections/${Uri.encodeComponent(collection)}/snapshot/$upload/$index',
+    null,
+    (_) {},
+    accessToken: access,
+    raw: data,
+  );
+
+  /// Makes snapshot [upload] [collection]'s snapshot at batch [seq]; 409 when
+  /// a chunk is missing or a newer snapshot exists.
+  Future<void> commitSnapshot(
+    String access,
+    String collection,
+    String upload,
+    int seq,
+    int chunks,
+  ) => _call(
+    'POST',
+    '/v1/collections/${Uri.encodeComponent(collection)}/snapshot',
+    SnapshotCommit(uploadId: upload, seq: Int64(seq), chunks: chunks),
+    (_) {},
+    accessToken: access,
+  );
+
   /// Names this device, with its name encrypted.
   Future<void> nameDevice(String access, List<int> name) => _call(
     'PUT',
@@ -300,11 +359,15 @@ class SyncApi {
     GeneratedMessage? body,
     T Function(List<int>) parse, {
     String? accessToken,
+    List<int>? raw,
   }) async {
     final request = http.Request(method, server.resolve(path));
     if (body != null) {
       request.headers['Content-Type'] = 'application/x-protobuf';
       request.bodyBytes = body.writeToBuffer();
+    } else if (raw != null) {
+      request.headers['Content-Type'] = 'application/octet-stream';
+      request.bodyBytes = raw;
     }
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';

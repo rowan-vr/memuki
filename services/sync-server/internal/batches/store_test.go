@@ -241,3 +241,89 @@ func TestDatabaseFailures(t *testing.T) {
 		t.Error("usage")
 	}
 }
+
+func mustOK(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSnapshot(t *testing.T) {
+	s, _, me := setup(t, 1)
+	col := uuid.NewString()
+	for _, d := range []string{"aaaa", "bbbb", "cccc"} {
+		push(t, s, me, col, uuid.NewString(), []byte(d))
+	}
+	if _, err := s.Snapshot(ctx, me.Account, me.Device, col); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("before any snapshot: %v", err)
+	}
+	// An unfinished upload is dropped when the next one starts.
+	abandoned, upload := uuid.NewString(), uuid.NewString()
+	mustOK(t, s.PutChunk(ctx, me.Account, me.Device, col, abandoned, 0, []byte("zzzzzzzzzz")))
+	mustOK(t, s.PutChunk(ctx, me.Account, me.Device, col, upload, 0, []byte("ss")))
+	if err := s.CommitSnapshot(ctx, me.Account, me.Device, col, upload, 2, 2); !errors.Is(err, ErrStale) {
+		t.Errorf("commit with a chunk missing: %v", err)
+	}
+	mustOK(t, s.PutChunk(ctx, me.Account, me.Device, col, upload, 1, []byte("s")))
+	if err := s.CommitSnapshot(ctx, me.Account, me.Device, col, upload, 4, 2); !errors.Is(err, ErrStale) {
+		t.Errorf("commit past the latest batch: %v", err)
+	}
+	mustOK(t, s.CommitSnapshot(ctx, me.Account, me.Device, col, upload, 2, 2))
+	if err := s.CommitSnapshot(ctx, me.Account, me.Device, col, upload, 2, 2); !errors.Is(err, ErrStale) {
+		t.Errorf("commit at the same seq again: %v", err)
+	}
+
+	if _, _, err := s.Pull(ctx, me.Account, me.Device, col, 1); !errors.Is(err, ErrCompacted) {
+		t.Errorf("pull behind the snapshot: %v", err)
+	}
+	page, more, err := s.Pull(ctx, me.Account, me.Device, col, 2)
+	if err != nil || more || len(page) != 1 || page[0].Seq != 3 {
+		t.Errorf("pull after the snapshot: %v %v %v", page, more, err)
+	}
+	snap, err := s.Snapshot(ctx, me.Account, me.Device, col)
+	if err != nil || snap != (Snapshot{UploadID: upload, Seq: 2, Bytes: 3, Chunks: 2}) {
+		t.Errorf("snapshot: %+v %v", snap, err)
+	}
+	if d, err := s.Chunk(ctx, me.Account, me.Device, col, upload, 1); err != nil || string(d) != "s" {
+		t.Errorf("chunk: %q %v", d, err)
+	}
+	if _, err := s.Chunk(ctx, me.Account, me.Device, col, abandoned, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("chunk of the dropped upload: %v", err)
+	}
+	cols, err := s.Collections(ctx, me.Account, me.Device)
+	mustOK(t, err)
+	if c := cols[0]; c.Bytes != 4+3 || c.SnapshotSeq != 2 || c.SnapshotBytes != 3 {
+		t.Errorf("collection: %+v", c)
+	}
+
+	// A newer snapshot replaces the old one and its chunks.
+	next := uuid.NewString()
+	mustOK(t, s.PutChunk(ctx, me.Account, me.Device, col, next, 0, []byte("tttt")))
+	mustOK(t, s.CommitSnapshot(ctx, me.Account, me.Device, col, next, 3, 1))
+	if _, err := s.Chunk(ctx, me.Account, me.Device, col, upload, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("chunk of the replaced snapshot: %v", err)
+	}
+	if used, _, _ := s.Usage(ctx, me.Account); used != 4 {
+		t.Errorf("usage after the second snapshot: %d", used)
+	}
+
+	// Chunks being uploaded count towards the quota.
+	if err := s.PutChunk(ctx, me.Account, me.Device, col, uuid.NewString(), 0, make([]byte, 1<<20)); !errors.Is(err, ErrQuota) {
+		t.Errorf("chunk over the quota: %v", err)
+	}
+
+	other := signUp(t, s.db)
+	if _, err := s.Snapshot(ctx, other.Account, other.Device, col); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another account's snapshot: %v", err)
+	}
+	if err := s.PutChunk(ctx, other.Account, other.Device, col, uuid.NewString(), 0, []byte("x")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("chunk to another account's collection: %v", err)
+	}
+	if err := s.CommitSnapshot(ctx, other.Account, other.Device, col, next, 3, 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("commit to another account's collection: %v", err)
+	}
+	if _, err := s.Chunk(ctx, other.Account, other.Device, col, next, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another account's chunk: %v", err)
+	}
+}

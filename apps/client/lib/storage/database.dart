@@ -85,7 +85,7 @@ class MemukiDatabase extends _$MemukiDatabase {
   HlcClock get clock => _clock;
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   /// Opens the database now rather than on the first query, creating or
   /// upgrading the schema. Throws [DatabaseTooNewException] or
@@ -169,6 +169,7 @@ class MemukiDatabase extends _$MemukiDatabase {
           from11To12: _from11To12,
           from12To13: _from12To13,
           from13To14: _from13To14,
+          from14To15: _from14To15,
         ),
       );
 
@@ -569,6 +570,9 @@ class MemukiDatabase extends _$MemukiDatabase {
   /// Adds how far each collection is synced.
   Future<void> _from13To14(Migrator m, Schema14 schema) =>
       m.createTable(schema.syncState);
+
+  Future<void> _from14To15(Migrator m, Schema15 schema) =>
+      m.addColumn(schema.syncState, schema.syncState.epoch);
 
   /// Rebuilds the search index from every live field value. An upgrade that
   /// rebuilds `note_fields`, which can change its rowids, calls this after.

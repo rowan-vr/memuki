@@ -34,6 +34,27 @@ class BatchServer {
 
   static const pageSize = 2;
 
+  /// Reports the batches as large, so devices upload snapshots.
+  var bigBatches = false;
+
+  /// Answers snapshot commits as if another device's got there first.
+  var staleCommits = false;
+
+  final snapshots = <String, Snapshot>{};
+  final chunks = <String, Map<int, List<int>>>{};
+
+  /// Batches up to here were replaced by the collection's snapshot.
+  final compacted = <String, int>{};
+  final epochs = <String, int>{};
+  var _nextEpoch = 1;
+
+  /// Deletes [collection] from the server, like the account page does.
+  void delete(String collection) {
+    for (final m in [batches, keys, snapshots, compacted, epochs]) {
+      m.remove(collection);
+    }
+  }
+
   Future<http.Response> handle(http.Request request) async {
     http.Response proto(GeneratedMessage m) =>
         http.Response.bytes(m.writeToBuffer(), 200);
@@ -57,23 +78,53 @@ class BatchServer {
         CollectionList(
           collections: [
             for (final MapEntry(:key, :value) in batches.entries)
-              Collection(id: key, seq: Int64(value.length)),
+              Collection(
+                id: key,
+                seq: Int64(value.length),
+                bytes: Int64(
+                  (snapshots[key]?.bytes.toInt() ?? 0) +
+                      (bigBatches && value.length > (compacted[key] ?? 0)
+                          ? 6 << 20
+                          : 0),
+                ),
+                snapshotSeq: snapshots[key]?.seq,
+                snapshotBytes: snapshots[key]?.bytes,
+                epoch: Int64(epochs.putIfAbsent(key, () => _nextEpoch++)),
+              ),
           ],
         ),
       ),
       ('PUT', _) when path.endsWith('/key') => proto(
+        // Setting a key claims the collection, as on the server.
         CollectionKey(
-          wrappedKey: keys.putIfAbsent(
-            id!,
-            () => CollectionKey.fromBuffer(request.bodyBytes).wrappedKey,
-          ),
+          wrappedKey: keys.putIfAbsent(id!, () {
+            batches.putIfAbsent(id, () => []);
+            return CollectionKey.fromBuffer(request.bodyBytes).wrappedKey;
+          }),
         ),
       ),
       ('POST', _) when path.endsWith('/batches') => _push(id!, request),
+      ('PUT', _) when path.contains('/snapshot/') => () {
+        final [..., upload, index] = path.split('/');
+        (chunks[upload] ??= {})[int.parse(index)] = request.bodyBytes;
+        return http.Response('', 204);
+      }(),
+      ('POST', _) when path.endsWith('/snapshot') => _commit(id!, request),
+      ('GET', _) when path.endsWith('/snapshot') => switch (snapshots[id]) {
+        null => http.Response('no snapshot', 404),
+        final snap => proto(snap),
+      },
+      ('GET', _) when path.contains('/snapshot/') => () {
+        final [..., upload, index] = path.split('/');
+        return http.Response.bytes(chunks[upload]![int.parse(index)]!, 200);
+      }(),
       ('GET', _) when path.endsWith('/batches') => switch (batches[id]) {
         null => http.Response('no such collection', 404),
         final list => () {
           final after = int.parse(request.url.queryParameters['after']!);
+          if (after < (compacted[id] ?? 0)) {
+            return http.Response('replaced by a snapshot', 410);
+          }
           final rest = list.skip(after).toList();
           return proto(
             BatchPage(
@@ -85,6 +136,22 @@ class BatchServer {
       },
       _ => http.Response('not found', 404),
     };
+  }
+
+  http.Response _commit(String collection, http.Request request) {
+    final commit = SnapshotCommit.fromBuffer(request.bodyBytes);
+    final parts = chunks[commit.uploadId] ?? {};
+    if (staleCommits || parts.length != commit.chunks) {
+      return http.Response('snapshot incomplete or out of date', 409);
+    }
+    compacted[collection] = commit.seq.toInt();
+    snapshots[collection] = Snapshot(
+      uploadId: commit.uploadId,
+      seq: commit.seq,
+      chunks: commit.chunks,
+      bytes: Int64(parts.values.fold(0, (a, b) => a + b.length)),
+    );
+    return http.Response('', 204);
   }
 
   http.Response _push(String collection, http.Request request) {
@@ -251,5 +318,79 @@ void main() {
     await pumpEventQueue();
     expect(a.container.read(syncEngineProvider).outgoing, isTrue);
     expect(a.container.read(syncEngineProvider).pending, isTrue);
+  });
+
+  test('a device uploads a snapshot once its batches grow large, and a new '
+      'device starts from it', () async {
+    server.bigBatches = true;
+    final a = device('a');
+    final seeded = await a.repos.seedCollection();
+    final notes = [for (var i = 0; i < 3; i++) await seeded.addNote('n$i')];
+    await sync(a.container);
+    expect(a.container.read(syncEngineProvider).error, isNull);
+    expect(server.compacted['${seeded.id}'], 1);
+    final later = await seeded.addNote('after the snapshot');
+    await sync(a.container);
+    expect(server.compacted['${seeded.id}'], 2);
+
+    final b = device('b');
+    await sync(b.container);
+    expect(b.container.read(syncEngineProvider).error, isNull);
+    for (final (note, card) in [...notes, later]) {
+      expect((await b.repos.notes.note(note.id))?.fields, note.fields);
+      expect(await b.repos.cards.schedulingState(card.id), isNotNull);
+    }
+    expect((await SyncStore(b.repos.db).state(seeded.id))?.lastSeq, 2);
+    expect(server.batches['${seeded.id}'], hasLength(2));
+  });
+
+  test('a snapshot another device beat is dropped without an error', () async {
+    server
+      ..bigBatches = true
+      ..staleCommits = true;
+    final a = device('a');
+    final seeded = await a.repos.seedCollection();
+    await seeded.addNote('hello');
+    await sync(a.container);
+    expect(a.container.read(syncEngineProvider).error, isNull);
+    expect(server.snapshots, isEmpty);
+  });
+
+  test('a collection deleted from the server is uploaded again, and other '
+      'devices pull it all again', () async {
+    final a = device('a');
+    final seeded = await a.repos.seedCollection();
+    final notes = [for (var i = 0; i < 3; i++) await seeded.addNote('n$i')];
+    await sync(a.container);
+    final b = device('b');
+    await sync(b.container);
+    final before = server.batches['${seeded.id}']!.length;
+
+    server.delete('${seeded.id}');
+    await sync(a.container);
+    expect(a.container.read(syncEngineProvider).error, isNull);
+    expect(server.batches['${seeded.id}'], isNotEmpty);
+    // More pushes take the new copy past B's old sequence number.
+    for (var i = 0; i < 4; i++) {
+      await seeded.addNote('more $i');
+      await sync(a.container);
+    }
+    expect(server.batches['${seeded.id}']!.length, greaterThan(before));
+    // Nothing starts over a second time.
+    final pushed = server.batches['${seeded.id}']!.length;
+    await sync(a.container);
+    expect(server.batches['${seeded.id}'], hasLength(pushed));
+
+    final late = await seeded.addNote('late');
+    await sync(a.container);
+    await sync(b.container);
+    expect(b.container.read(syncEngineProvider).error, isNull);
+    for (final (note, _) in [...notes, late]) {
+      expect((await b.repos.notes.note(note.id))?.fields, note.fields);
+    }
+    final settled = server.batches['${seeded.id}']!.length;
+    await sync(b.container);
+    await sync(a.container);
+    expect(server.batches['${seeded.id}'], hasLength(settled));
   });
 }

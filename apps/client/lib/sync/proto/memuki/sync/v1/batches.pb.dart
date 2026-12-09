@@ -156,7 +156,9 @@ class PushResponse extends $pb.GeneratedMessage {
 
 /// `GET /v1/collections/{collection_id}/batches?after=<seq>` answers a
 /// BatchPage of the batches after seq (0 for all), oldest first. A collection
-/// nobody has pushed to yet answers 404.
+/// nobody has pushed to yet answers 404. Answers 410 when seq is older than the
+/// collection's snapshot, which replaced the batches up to its seq: get the
+/// snapshot, then pull after its seq.
 class BatchPage extends $pb.GeneratedMessage {
   factory BatchPage({
     $core.Iterable<Batch>? batches,
@@ -360,12 +362,18 @@ class Collection extends $pb.GeneratedMessage {
     $fixnum.Int64? seq,
     $fixnum.Int64? bytes,
     $core.List<$core.int>? wrappedKey,
+    $fixnum.Int64? snapshotSeq,
+    $fixnum.Int64? snapshotBytes,
+    $fixnum.Int64? epoch,
   }) {
     final result = Collection._();
     if (id != null) result.id = id;
     if (seq != null) result.seq = seq;
     if (bytes != null) result.bytes = bytes;
     if (wrappedKey != null) result.wrappedKey = wrappedKey;
+    if (snapshotSeq != null) result.snapshotSeq = snapshotSeq;
+    if (snapshotBytes != null) result.snapshotBytes = snapshotBytes;
+    if (epoch != null) result.epoch = epoch;
     return result;
   }
 
@@ -389,6 +397,13 @@ class Collection extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'wrappedKey', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'snapshotSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        6, _omitFieldNames ? '' : 'snapshotBytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aInt64(7, _omitFieldNames ? '' : 'epoch')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -430,7 +445,7 @@ class Collection extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearSeq() => $_clearField(2);
 
-  /// The size of the collection's batches.
+  /// The size of the collection's batches and snapshot.
   @$pb.TagNumber(3)
   $fixnum.Int64 get bytes => $_getI64(2);
   @$pb.TagNumber(3)
@@ -450,6 +465,225 @@ class Collection extends $pb.GeneratedMessage {
   $core.bool hasWrappedKey() => $_has(3);
   @$pb.TagNumber(4)
   void clearWrappedKey() => $_clearField(4);
+
+  /// The batch the latest snapshot is taken at, and its size; 0 without one.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get snapshotSeq => $_getI64(4);
+  @$pb.TagNumber(5)
+  set snapshotSeq($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSnapshotSeq() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSnapshotSeq() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get snapshotBytes => $_getI64(5);
+  @$pb.TagNumber(6)
+  set snapshotBytes($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSnapshotBytes() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSnapshotBytes() => $_clearField(6);
+
+  /// When the server created the collection, in microseconds since the Unix
+  /// epoch. It changes when the collection is deleted from the server and
+  /// pushed again, which tells a device to upload all of it again.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get epoch => $_getI64(6);
+  @$pb.TagNumber(7)
+  set epoch($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEpoch() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEpoch() => $_clearField(7);
+}
+
+/// A snapshot is a SyncBatch of every row of a collection as of batch seq,
+/// encrypted by the client and cut into chunks of at most 1 MiB. Upload each
+/// chunk with `PUT /v1/collections/{id}/snapshot/{upload_id}/{index}` (the raw
+/// bytes; uploading index 0 drops an unfinished upload), then commit it with
+/// `POST /v1/collections/{id}/snapshot` and a SnapshotCommit. Committing
+/// replaces the previous snapshot and deletes the batches up to seq. It answers
+/// 409 when chunks are missing or seq is not newer than the current snapshot.
+/// A chunk answers 507 when it would take the account over its quota.
+class SnapshotCommit extends $pb.GeneratedMessage {
+  factory SnapshotCommit({
+    $core.String? uploadId,
+    $fixnum.Int64? seq,
+    $core.int? chunks,
+  }) {
+    final result = SnapshotCommit._();
+    if (uploadId != null) result.uploadId = uploadId;
+    if (seq != null) result.seq = seq;
+    if (chunks != null) result.chunks = chunks;
+    return result;
+  }
+
+  SnapshotCommit._();
+
+  factory SnapshotCommit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SnapshotCommit()..mergeFromBuffer(data, registry);
+  factory SnapshotCommit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SnapshotCommit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SnapshotCommit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: SnapshotCommit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'uploadId')
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'seq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aI(3, _omitFieldNames ? '' : 'chunks', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SnapshotCommit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SnapshotCommit copyWith(void Function(SnapshotCommit) updates) =>
+      super.copyWith((message) => updates(message as SnapshotCommit))
+          as SnapshotCommit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SnapshotCommit() / SnapshotCommit.new instead')
+  static SnapshotCommit create() => SnapshotCommit._();
+  static $pb.GeneratedMessage $_createMessage() => SnapshotCommit._();
+  @$core.override
+  SnapshotCommit createEmptyInstance() => SnapshotCommit._();
+  @$core.pragma('dart2js:noInline')
+  static SnapshotCommit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SnapshotCommit>(
+          SnapshotCommit.$_createMessage);
+  static SnapshotCommit? _defaultInstance;
+
+  /// A UUID made by the client for this upload.
+  @$pb.TagNumber(1)
+  $core.String get uploadId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set uploadId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUploadId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUploadId() => $_clearField(1);
+
+  /// The last batch the snapshot includes; at most the collection's seq.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get seq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set seq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSeq() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get chunks => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set chunks($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChunks() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChunks() => $_clearField(3);
+}
+
+/// `GET /v1/collections/{id}/snapshot` answers the current snapshot, or 404
+/// without one. Its chunks are at `GET /v1/collections/{id}/snapshot/
+/// {upload_id}/{index}`; they answer 404 once a newer snapshot replaced it.
+class Snapshot extends $pb.GeneratedMessage {
+  factory Snapshot({
+    $core.String? uploadId,
+    $fixnum.Int64? seq,
+    $core.int? chunks,
+    $fixnum.Int64? bytes,
+  }) {
+    final result = Snapshot._();
+    if (uploadId != null) result.uploadId = uploadId;
+    if (seq != null) result.seq = seq;
+    if (chunks != null) result.chunks = chunks;
+    if (bytes != null) result.bytes = bytes;
+    return result;
+  }
+
+  Snapshot._();
+
+  factory Snapshot.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Snapshot()..mergeFromBuffer(data, registry);
+  factory Snapshot.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Snapshot()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Snapshot',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: Snapshot.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'uploadId')
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'seq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aI(3, _omitFieldNames ? '' : 'chunks', fieldType: $pb.PbFieldType.OU3)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'bytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Snapshot clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Snapshot copyWith(void Function(Snapshot) updates) =>
+      super.copyWith((message) => updates(message as Snapshot)) as Snapshot;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Snapshot() / Snapshot.new instead')
+  static Snapshot create() => Snapshot._();
+  static $pb.GeneratedMessage $_createMessage() => Snapshot._();
+  @$core.override
+  Snapshot createEmptyInstance() => Snapshot._();
+  @$core.pragma('dart2js:noInline')
+  static Snapshot getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Snapshot>(Snapshot.$_createMessage);
+  static Snapshot? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get uploadId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set uploadId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUploadId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUploadId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get seq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set seq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSeq() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get chunks => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set chunks($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChunks() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChunks() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get bytes => $_getI64(3);
+  @$pb.TagNumber(4)
+  set bytes($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBytes() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBytes() => $_clearField(4);
 }
 
 const $core.bool _omitFieldNames =
