@@ -321,9 +321,23 @@ A template is content in the same format, whose marks place fields:
   - another signed-in device, which approves the new one by QR code or a short code and passes the key over;
   - a recovery key of 24 words, made for every account when it is created. Its words are derived into a wrapping key with Argon2id, and only the wrapped key is uploaded. The device keeps the words in the OS keychain, shows them again after the system unlock, and can replace them.
 - Sign in with Apple and generic OIDC have no slot of their own. The app shows a warning when an account has only one way to unlock, and the recovery key is offered only then. On Apple devices, a passkey synced by iCloud Keychain unlocks every device of the account.
-- **Passkeys on Linux:** Flutter has no system passkey API on Linux, so the app opens a WebAuthn page served by the sync server in the system browser and receives the result through a loopback redirect, as with OAuth.
-- **Management:** Settings in the app manage sign-in methods, devices, key slots, the recovery key, and account deletion. A small web page served by the sync server (server-rendered, with script only for WebAuthn) manages sign-in methods and devices and deletes the account; it holds no keys, so it shows devices by date rather than name and points to the app for export.
+- **Passkeys on Linux:** Flutter has no system passkey API on Linux, so the app opens a WebAuthn page served by the sync server in the system browser and receives the result through a loopback redirect, as with OAuth. Native passkeys on iOS work only for domains listed in the app's associated domains, so self-hosted servers use the same browser flow on iOS; on Android a self-hosted server serves its own `assetlinks.json`.
+- **Management:** Settings in the app manage sign-in methods, devices, key slots, the recovery key, and account deletion. A small web page served by the sync server at `sync.memuki.app/account` (server-rendered, with script only for WebAuthn) manages sign-in methods and devices and deletes the account; it holds no keys, so it shows devices by date rather than name and points to the app for export.
 - **Deletion** is immediate: the account, sign-in methods, change batches, snapshots, media, and wrapped keys are removed from the server. Devices keep their local data and stop syncing. Leftover slots in Google Drive or OneDrive open nothing once the encrypted data is gone; the app removes them when it next signs in to that provider. Server backups keep the encrypted data until they expire.
+
+## Domains
+
+- **memuki.org:** the project: open-source information and documentation.
+- **memuki.net:** the community network and the front door: downloads, store links, the share place, and links to shared decks, which open the app where it is installed. The app ID `net.memuki.memuki` is verified on this domain.
+- **memuki.app:** the application: the web client at the root, the sync API and account page at `sync.memuki.app`, and later the classroom at `classroom.memuki.app`.
+- **Passkeys** use the relying party ID `memuki.app`, so one passkey works in the native apps, the web client, and the WebAuthn page on `sync.memuki.app`. It cannot change once passkeys are registered.
+- Every page under `memuki.app` can request a passkey assertion, including its PRF secret, so no code or markup from users runs in that origin or its subdomains. Showing user data is fine; running it is not:
+  - Card content is rendered natively from Memuki templates (D2), never as HTML.
+  - User media is decoded in the app. It is not served from the origin or opened as a document, and `blob:` URLs are used only as media sources with an explicit type.
+  - No frames embed user-supplied URLs.
+  - No third-party scripts run. The content security policy allows only the app's own scripts and WebAssembly, with no inline script and no plugins.
+  - No wildcard DNS records; a record is removed together with the service it points to.
+- Content users share with each other, such as the share place and its previews, lives on `memuki.net`.
 
 ## Localization
 
@@ -433,6 +447,8 @@ memuki/
 | D56 | Sync protocol messages in `contracts/sync` are defined in Protobuf | Decided | 6 |
 | D57 | Sign-in with passkeys, Sign in with Apple, Google, Microsoft, and generic OIDC, several per account; the server stores no email or name | Decided | 6 |
 | D58 | Account deletion is immediate, from the app or the account web page | Decided | 6 |
+| D59 | Domains by role: memuki.org for the project, memuki.net for the community and downloads, memuki.app for the application and sync | Decided | 6 |
+| D60 | Passkey relying party ID `memuki.app`; no user code or markup runs in its origin or subdomains | Decided | 6 |
 
 ## Open questions
 
