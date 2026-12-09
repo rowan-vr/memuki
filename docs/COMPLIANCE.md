@@ -48,6 +48,7 @@ Only what ships to users must satisfy the policy. [`.ort.yml`](../.ort.yml) excl
 - Pub `dev_dependencies`: code generators, linters, and test packages.
 - `build` scope in `compliance/bundled`: tools used only while building.
 - `provided` scope in `compliance/bundled`: system libraries loaded at runtime but not distributed, such as GStreamer and GTK on Linux.
+- `apps/client/Gemfile` and `Gemfile.lock`: fastlane and its gems, which sign and upload store builds in CI. The pull request licence check skips them too.
 
 The sync server's Go modules (`services/sync-server/go.sum`) are compiled into the server binary that self-hosters run, so they are distributed like the client's pub packages. Tools run with `go run` or `go tool`, such as the protocol code generators, are not part of the binary.
 

@@ -4,6 +4,10 @@
 # Every resolution and curation names one package and says why. Never add a
 # pattern that matches more than one package.
 excludes:
+  paths:
+    - pattern: "apps/client/Gemfile*"
+      reason: "BUILD_TOOL_OF"
+      comment: "fastlane, which signs and uploads store builds in CI. Not part of any build output."
   scopes:
     - pattern: "dev_dependencies"
       reason: "DEV_DEPENDENCY_OF"
