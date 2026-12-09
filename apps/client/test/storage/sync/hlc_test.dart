@@ -112,17 +112,18 @@ void main() {
       expect(next.counter, 1);
     });
 
-    test('rejects a timestamp too far ahead of the wall clock', () {
-      final before = clock.tick();
+    test('moves only maxSkew ahead for a timestamp too far ahead', () {
       final limit = now.add(HlcClock.maxSkew).millisecondsSinceEpoch;
-      expect(
-        () => clock.receive(Hlc(limit + 1, 0, _other)),
-        throwsA(isA<ClockSkewException>()),
-      );
-      expect(clock.last, before);
-
-      clock.receive(Hlc(limit, 0, _other));
+      clock.receive(Hlc(limit + 3600000, 5, _other));
       expect(clock.last.millis, limit);
+    });
+
+    test('adds the offset to the wall clock', () {
+      clock.offset = const Duration(hours: -2);
+      expect(
+        clock.tick().millis,
+        now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
+      );
     });
   });
 }
