@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -180,6 +181,88 @@ func TestSize(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 bytes", 1023: "1023 bytes", 1024: "1.0 KB", 5 << 30: "5.0 GB", 3 << 50: "3072.0 TB"} {
 		if got := size(n); got != want {
 			t.Errorf("size(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func rawCall(h http.Handler, method, path, token string, body []byte) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestSnapshotOverAPI(t *testing.T) {
+	h := testServer(t, Options{DevSignIn: true})
+	me := devSignIn(t, h).GetAccessToken()
+	col := uuid.NewString()
+	base := "/v1/collections/" + col
+	for _, d := range []string{"one", "two", "six"} {
+		decode(t, pushBatch(t, h, me, col, []byte(d)), &syncpb.PushResponse{})
+	}
+	if code := call(t, h, "GET", base+"/snapshot", me, nil).Code; code != http.StatusNotFound {
+		t.Errorf("snapshot before any: status %d", code)
+	}
+
+	upload := uuid.NewString()
+	for i, part := range []string{"sna", "p"} {
+		if code := rawCall(h, "PUT", base+"/snapshot/"+upload+"/"+strconv.Itoa(i), me, []byte(part)).Code; code != http.StatusNoContent {
+			t.Fatalf("chunk %d: status %d", i, code)
+		}
+	}
+	commit := &syncpb.SnapshotCommit{UploadId: upload, Seq: 2, Chunks: 2}
+	if code := call(t, h, "POST", base+"/snapshot", me, commit).Code; code != http.StatusNoContent {
+		t.Fatalf("commit: status %d", code)
+	}
+	if code := call(t, h, "POST", base+"/snapshot", me, commit).Code; code != http.StatusConflict {
+		t.Errorf("commit again: status %d", code)
+	}
+
+	list := decode(t, call(t, h, "GET", "/v1/collections", me, nil), &syncpb.CollectionList{})
+	if c := list.GetCollections()[0]; c.GetSnapshotSeq() != 2 || c.GetSnapshotBytes() != 4 || c.GetBytes() != 3+4 || c.GetEpoch() == 0 {
+		t.Errorf("collection: %v", c)
+	}
+	if code := call(t, h, "GET", base+"/batches?after=0", me, nil).Code; code != http.StatusGone {
+		t.Errorf("pull behind the snapshot: status %d", code)
+	}
+	snap := decode(t, call(t, h, "GET", base+"/snapshot", me, nil), &syncpb.Snapshot{})
+	if snap.GetUploadId() != upload || snap.GetSeq() != 2 || snap.GetChunks() != 2 || snap.GetBytes() != 4 {
+		t.Errorf("snapshot: %v", snap)
+	}
+	if rec := call(t, h, "GET", base+"/snapshot/"+upload+"/1", me, nil); rec.Code != http.StatusOK || rec.Body.String() != "p" {
+		t.Errorf("chunk: status %d, %q", rec.Code, rec.Body.String())
+	}
+
+	cases := []struct {
+		name, method, path string
+		body               []byte
+		want               int
+	}{
+		{"chunk to a bad collection ID", "PUT", "/v1/collections/nope/snapshot/" + upload + "/0", []byte("x"), http.StatusNotFound},
+		{"chunk with a bad upload ID", "PUT", base + "/snapshot/nope/0", []byte("x"), http.StatusNotFound},
+		{"chunk with a negative index", "PUT", base + "/snapshot/" + upload + "/-1", []byte("x"), http.StatusNotFound},
+		{"chunk past the last index", "PUT", base + "/snapshot/" + upload + "/4096", []byte("x"), http.StatusNotFound},
+		{"empty chunk", "PUT", base + "/snapshot/" + uuid.NewString() + "/0", nil, http.StatusBadRequest},
+		{"chunk over 1 MiB", "PUT", base + "/snapshot/" + uuid.NewString() + "/0", make([]byte, batches.MaxBatch+1), http.StatusRequestEntityTooLarge},
+		{"chunk that isn't there", "GET", base + "/snapshot/" + upload + "/2", nil, http.StatusNotFound},
+		{"snapshot of a bad collection ID", "GET", "/v1/collections/nope/snapshot", nil, http.StatusNotFound},
+		{"commit to a bad collection ID", "POST", "/v1/collections/nope/snapshot", nil, http.StatusNotFound},
+		{"malformed commit", "POST", base + "/snapshot", []byte("\xff\xff"), http.StatusBadRequest},
+	}
+	for _, c := range cases {
+		if code := rawCall(h, c.method, c.path, me, c.body).Code; code != c.want {
+			t.Errorf("%s: status %d, want %d", c.name, code, c.want)
+		}
+	}
+	for name, bad := range map[string]*syncpb.SnapshotCommit{
+		"bad upload ID": {UploadId: "nope", Seq: 3, Chunks: 1},
+		"no seq":        {UploadId: upload, Chunks: 1},
+		"no chunks":     {UploadId: upload, Seq: 3},
+		"too many":      {UploadId: upload, Seq: 3, Chunks: 5000},
+	} {
+		if code := call(t, h, "POST", base+"/snapshot", me, bad).Code; code != http.StatusBadRequest {
+			t.Errorf("commit with %s: status %d", name, code)
 		}
 	}
 }

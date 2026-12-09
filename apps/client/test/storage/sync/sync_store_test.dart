@@ -184,6 +184,44 @@ void main() {
     expect(left.map((r) => r.table), ['note_fields']);
   });
 
+  test('a snapshot holds every row, tombstones included, and recreates the '
+      'collection on another device', () async {
+    final (kept, _) = await seeded.addNote('kept');
+    final (gone, _) = await seeded.addNote('gone');
+    await a.notes.deleteNote(gone.id);
+    await storeA.clearPushed(await storeA.outboxRows(seeded.id));
+
+    final rows = await storeA.allRows(seeded.id);
+    expect(
+      rows.where((r) => r.table == 'notes').map((r) => r.deleted),
+      unorderedEquals([false, true]),
+    );
+    await storeB.apply(seeded.id, 7, rows);
+    expect((await b.notes.note(kept.id))?.fields, kept.fields);
+    expect(await count(b.db, 'SELECT * FROM notes WHERE deleted = 1'), 1);
+    expect((await storeB.state(seeded.id))!.lastSeq, 7);
+  });
+
+  test(
+    'starting over queues every row and forgets how far it synced',
+    () async {
+      await seeded.addNote('hello');
+      await sendToB(5);
+      await storeA.setPending(seeded.id, null, null);
+      await storeA.advance(seeded.id, 1);
+      await storeA.setEpoch(seeded.id, 42);
+      expect((await storeA.state(seeded.id))!.epoch, 42);
+      expect(await storeA.outboxRows(seeded.id), isEmpty);
+
+      await storeA.reset(seeded.id);
+      expect(await storeA.state(seeded.id), isNull);
+      expect(
+        (await storeA.outboxRows(seeded.id)).length,
+        (await storeA.allRows(seeded.id)).length,
+      );
+    },
+  );
+
   test('drops a never-synced collection without tombstones', () async {
     expect(await storeA.hasNotes(seeded.id), isFalse);
     await seeded.addNote('hello');
