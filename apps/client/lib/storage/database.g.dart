@@ -8065,7 +8065,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
   /// restarts.
   final Hlc? lastHlc;
 
-  /// [HlcClock.offset] in milliseconds: how far the device clock is behind
+  /// `HlcClock.offset` in milliseconds: how far the device clock is behind
   /// the sync server's, when sync found them too far apart.
   final int clockOffset;
   const DeviceRow({
