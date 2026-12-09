@@ -112,11 +112,71 @@ jobs:
 
       - run: flutter build linux --release
 
+  # A debug APK to sideload from the run's artifacts, for trying a branch
+  # on a phone.
+  build-android:
+    name: Android build
+    needs: [changes, check]
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - run: flutter build apk --debug
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memuki-debug-apk
+          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+
+  # Unsigned: checks the iOS project builds. preview.yml puts a branch on
+  # TestFlight.
+  build-ios:
+    name: iOS build
+    needs: [changes, check]
+    if: needs.changes.outputs.client == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - run: flutter build ios --release --no-codesign
+
   # Single required check for branch protection. Passes when the client jobs
   # succeeded or were skipped because no client files changed.
   gate:
     name: Client CI
-    needs: [changes, check, build-linux]
+    needs: [changes, check, build-linux, build-android, build-ios]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -127,6 +187,8 @@ jobs:
           echo "changes: ${{ needs.changes.result }}"
           echo "check: ${{ needs.check.result }}"
           echo "build-linux: ${{ needs.build-linux.result }}"
+          echo "build-android: ${{ needs.build-android.result }}"
+          echo "build-ios: ${{ needs.build-ios.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
             exit 1
           fi

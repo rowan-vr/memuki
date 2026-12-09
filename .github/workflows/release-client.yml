@@ -1,12 +1,11 @@
 name: Release client
 
 # Builds the client for a client-v* release and attaches the builds to its
-# GitHub release. Called by release.yml and release-promote.yml when they
-# create the release, or run by hand for an existing tag. The version comes
-# from the tag; the build number is the number of commits up to it, so it goes
-# up with every release on main. See docs/VERSIONING.md.
-#
-# Linux only for now; other platforms join the matrix when the app supports them.
+# GitHub release, and uploads Android and iOS builds to Play and TestFlight.
+# Called by release.yml and release-promote.yml when they create the release,
+# or run by hand for an existing tag. The version comes from the tag; the
+# build number is the minutes since 2020, so it goes up with every build on
+# any branch, as the stores require. See docs/VERSIONING.md.
 
 on:
   workflow_call:
@@ -62,11 +61,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Read the version and count the build number
+      - name: Read the version and the build number
         id: version
         run: |
           echo "name=${TAG#client-v}" >> "$GITHUB_OUTPUT"
-          echo "build=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          case "$TAG" in
+            *-dev.*) echo channel=dev ;;
+            *-beta.*) echo channel=beta ;;
+            *-rc.*) echo channel=rc ;;
+            *) echo channel=release ;;
+          esac >> "$GITHUB_OUTPUT"
+          echo "build=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_OUTPUT"
 
       - name: Read pinned Flutter version
         id: fvm
@@ -90,8 +95,9 @@ jobs:
 
       - run: |
           flutter build linux --release --build-name "$NAME" --build-number "$BUILD" \
-            --dart-define=MEMUKI_VERSION="$NAME"
+            --dart-define=MEMUKI_VERSION="$NAME" --dart-define=MEMUKI_CHANNEL="$CHANNEL"
         env:
+          CHANNEL: ${{ steps.version.outputs.channel }}
           NAME: ${{ steps.version.outputs.name }}
           BUILD: ${{ steps.version.outputs.build }}
 
@@ -105,3 +111,164 @@ jobs:
           cd "$RUNNER_TEMP"
           sha256sum "$name" > "$name.sha256"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$name" "$name.sha256"
+
+  # dev goes to the internal track, beta and rc to closed testing (alpha), and
+  # a release to production as a draft, promoted by hand in Play Console.
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    environment: app-stores-production
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        working-directory: .
+        run: |
+          [[ "$TAG" =~ ^client-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Not a client tag: $TAG"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the version and the build number
+        id: version
+        run: |
+          echo "name=${TAG#client-v}" >> "$GITHUB_OUTPUT"
+          case "$TAG" in
+            *-dev.*) echo channel=dev ;;
+            *-beta.*) echo channel=beta ;;
+            *-rc.*) echo channel=rc ;;
+            *) echo channel=release ;;
+          esac >> "$GITHUB_OUTPUT"
+          echo "build=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/client
+          bundler-cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build the app bundle
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          MEMUKI_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          MEMUKI_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          MEMUKI_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          export MEMUKI_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          base64 -d <<< "$UPLOAD_KEYSTORE" > "$MEMUKI_UPLOAD_KEYSTORE"
+          flutter build appbundle --release --build-name "$NAME" --build-number "$BUILD" \
+            --dart-define=MEMUKI_VERSION="$NAME" --dart-define=MEMUKI_CHANNEL="$CHANNEL"
+          rm "$MEMUKI_UPLOAD_KEYSTORE"
+
+      - name: Upload to Play
+        env:
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          case "$CHANNEL" in
+            dev) args=(track:internal) ;;
+            beta|rc) args=(track:alpha) ;;
+            release) args=(track:production status:draft) ;;
+          esac
+          bundle exec fastlane android upload "${args[@]}"
+
+  # dev goes to the internal Dev group, beta and rc to Dev and the external
+  # Beta group. A release is only uploaded, for submitting by hand in App
+  # Store Connect.
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    environment: app-stores-production
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        working-directory: .
+        run: |
+          [[ "$TAG" =~ ^client-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Not a client tag: $TAG"; exit 1; }
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the version and the build number
+        id: version
+        run: |
+          echo "name=${TAG#client-v}" >> "$GITHUB_OUTPUT"
+          case "$TAG" in
+            *-dev.*) echo channel=dev ;;
+            *-beta.*) echo channel=beta ;;
+            *-rc.*) echo channel=rc ;;
+            *) echo channel=release ;;
+          esac >> "$GITHUB_OUTPUT"
+          echo "build=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Read pinned Flutter version
+        id: fvm
+        working-directory: .
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/client
+          bundler-cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Write the Xcode configuration
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+        # iOS takes only X.Y.Z; MEMUKI_VERSION keeps the whole version.
+        run: |
+          flutter build ios --release --config-only --build-name "${NAME%%-*}" --build-number "$BUILD" \
+            --dart-define=MEMUKI_VERSION="$NAME" --dart-define=MEMUKI_CHANNEL="$CHANNEL"
+
+      - name: Sign and upload to TestFlight
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          case "$CHANNEL" in
+            dev) args=(groups:Dev) ;;
+            beta|rc) args=(groups:Dev,Beta external:true) ;;
+            release) args=() ;;
+          esac
+          bundle exec fastlane ios upload "${args[@]}" changelog:"Memuki $NAME"

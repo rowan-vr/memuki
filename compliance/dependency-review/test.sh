@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Self-check of check-licences.sh: allowed licences in any case and simple
-# expressions pass, unknown ones warn, others fail.
+# expressions pass, unknown ones warn, others fail, build tools are skipped.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 check=compliance/dependency-review/check-licences.sh
@@ -19,4 +19,6 @@ for licence in '"gpl-3.0-only"' '"mit and gpl-2.0-only"'; do
 done
 echo '[{"change_type":"removed","ecosystem":"pub","name":"p","version":"1","license":"gpl-3.0-only"}]' > "$tmp/c.json"
 "$check" "$tmp/c.json" > /dev/null || { echo "expected a removed package to be ignored"; exit 1; }
+echo '[{"change_type":"added","manifest":"apps/client/Gemfile.lock","ecosystem":"rubygems","name":"p","version":"1","license":"Ruby"}]' > "$tmp/c.json"
+"$check" "$tmp/c.json" > /dev/null || { echo "expected a build-tool package to be skipped"; exit 1; }
 echo "check-licences.sh: all cases behave"

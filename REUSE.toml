@@ -19,9 +19,16 @@ precedence = "override"
 SPDX-FileCopyrightText = "2014 The Flutter Authors"
 SPDX-License-Identifier = "BSD-3-Clause"
 
+# Android and iOS runners from the Flutter app template.
+[[annotations]]
+path = ["apps/client/android/**", "apps/client/ios/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2014 The Flutter Authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
 # Created from the Flutter app template and since modified in Memuki.
 [[annotations]]
-path = ["apps/client/linux/CMakeLists.txt", "apps/client/linux/runner/**"]
+path = ["apps/client/linux/CMakeLists.txt", "apps/client/linux/runner/**", "apps/client/android/app/src/main/AndroidManifest.xml", "apps/client/ios/Runner/Info.plist"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2014 The Flutter Authors", "Memuki contributors <https://github.com/rowan-vr/memuki>"]
 SPDX-License-Identifier = "BSD-3-Clause AND AGPL-3.0-or-later"

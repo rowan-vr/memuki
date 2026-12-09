@@ -1,6 +1,7 @@
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../core/channel.dart';
 
 import 'database.dart';
 import 'history_replay.dart';
@@ -16,10 +17,10 @@ MemukiDatabase openAppDatabase({ReplayHistory? replayHistory}) =>
       driftDatabase(
         name: 'memuki',
         native: const DriftNativeOptions(
-          databaseDirectory: getApplicationSupportDirectory,
+          databaseDirectory: appSupportDirectory,
         ),
       ),
       // Web storage is set up in Phase 12.
-      backupDirectory: kIsWeb ? null : getApplicationSupportDirectory,
+      backupDirectory: kIsWeb ? null : appSupportDirectory,
       replayHistory: replayHistory,
     );

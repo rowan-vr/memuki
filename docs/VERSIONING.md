@@ -6,7 +6,7 @@ Each component Memuki ships has its own version and release. Components never ch
 
 | Component | Directory | Tag | Release workflow | Published as |
 |---|---|---|---|---|
-| Client | `apps/client` | `client-v1.2.3` | [`release-client.yml`](../.github/workflows/release-client.yml) | Linux x64 build attached to the GitHub release |
+| Client | `apps/client` | `client-v1.2.3` | [`release-client.yml`](../.github/workflows/release-client.yml) | Linux x64 build attached to the GitHub release; Android and iOS builds uploaded to Play and TestFlight |
 | Sync server | `services/sync-server` | `sync-v1.2.3` | [`release-sync.yml`](../.github/workflows/release-sync.yml) | Image `ghcr.io/rowan-vr/memuki-sync:1.2.3` |
 
 A new component, such as the catalog service planned for sharing, gets its own tag prefix (`catalog-v`), an entry in [`versions.sh`](../.github/scripts/versions.sh), and a `release-<name>.yml` workflow.
@@ -23,7 +23,7 @@ Before 1.0, versions are `0.MINOR.PATCH`, and a minor release may also contain b
 
 Pre-releases add `-dev.N`, `-beta.N`, or `-rc.N`, and are marked as pre-releases on GitHub.
 
-Versions come from git tags and branches only; no file in the repository holds one. `release-client.yml` passes the version from the tag to the build, and the build number, which app stores require to go up with each release, is the number of commits up to it.
+Versions come from git tags and branches only; no file in the repository holds one. `release-client.yml` passes the version from the tag to the build, and the build number is the number of minutes since 2020-01-01 UTC at build time. App stores require a build number that goes up with every upload and is never reused, across every branch; a commit count would repeat between `main` and a release branch. iOS takes only `X.Y.Z` as the version, so its builds drop the pre-release suffix, and the build number tells them apart. Every build also gets `--dart-define=MEMUKI_CHANNEL=<channel>`.
 
 ## Channels
 
@@ -55,6 +55,30 @@ The **Release promote** workflow, run from the Actions tab with a component and 
 Each promoted version is released and deployed right away, with its builds, image, and SBOMs.
 
 After that, each push to the release branch that changes the component releases the next number of its current stage: `beta.2`, `rc.2`. After a release, pushes release nothing until the next promotion to `release`.
+
+### Mobile stores
+
+Android and iOS builds use one app identity, `net.memuki.memuki`, so installing one channel replaces another. Dev and preview builds keep their data in a folder of their own (`lib/core/channel.dart`), so their migrations never touch the database beta and release use.
+
+| Channel | Play | TestFlight |
+|---|---|---|
+| Dev | internal testing track | internal group Dev |
+| Beta, RC | closed testing track (`alpha`) | internal group Dev and external group Beta |
+| Release | production track, as a draft to promote by hand | uploaded only, to submit for review by hand |
+| Preview | none: each Client CI run attaches a debug APK | internal group Preview |
+
+Flutter builds the app, and [fastlane](../apps/client/fastlane/Fastfile) signs and uploads it. iOS uses Xcode's cloud-managed signing with the App Store Connect API key, so no certificate or profile is stored. fastlane gives each build to its groups, so automatic distribution stays off on every group.
+
+The **Preview build** workflow ([`preview.yml`](../.github/workflows/preview.yml)), run from the Actions tab on a branch, puts that branch on TestFlight to try iOS changes before they merge.
+
+The secrets are kept in two GitHub environments:
+
+| Environment | Deployment branches | Secrets |
+|---|---|---|
+| `app-stores-production` | `main`, `release/**` | `ANDROID_UPLOAD_KEYSTORE` (base64), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY` (the `.p8` contents), `APPLE_TEAM_ID` |
+| `app-stores-preview` | any branch, with a maintainer as required reviewer | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`, `APPLE_TEAM_ID` |
+
+Play App Signing holds the app signing key; the keystore is the upload key. Play accepts API uploads only after the first app bundle has been uploaded in Play Console by hand.
 
 ### Fixes on a release branch
 

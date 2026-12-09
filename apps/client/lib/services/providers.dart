@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../core/channel.dart';
 
 import '../domain/collection.dart';
 import '../domain/ids.dart';
@@ -19,7 +20,7 @@ final storageUsageServiceProvider = Provider(
   (ref) => StorageUsageService(
     ref.watch(databaseProvider),
     ref.watch(mediaRepositoryProvider),
-    getApplicationSupportDirectory,
+    appSupportDirectory,
   ),
 );
 

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/channel.dart';
 import '../storage/providers.dart';
 import 'oauth.dart';
 import 'proto/memuki/sync/v1/accounts.pb.dart';
@@ -23,11 +24,11 @@ final defaultSyncServer = Uri.parse('https://sync.memuki.app');
 const _serverKey = 'sync.server';
 const _accountKey = 'sync.account';
 const _deviceKey = 'sync.device';
-const _refreshKey = 'sync.refreshToken';
+const _refreshKey = '${channelPrefix}sync.refreshToken';
 const _methodKey = 'sync.method';
 const _signedInKey = 'sync.signedInAt';
-const _dataKeyKey = 'sync.dataKey';
-const _recoveryKey = 'sync.recoveryWords';
+const _dataKeyKey = '${channelPrefix}sync.dataKey';
+const _recoveryKey = '${channelPrefix}sync.recoveryWords';
 
 /// Where this device stands with the account's encryption.
 enum SyncKeyState {

@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import '../../core/channel.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../services/backup_service.dart';
@@ -38,7 +39,7 @@ Future<bool> backUp(BuildContext context, WidgetRef ref) async {
   final target = p.join(folder, 'memuki-backup-$stamp.$backupExtension');
   final db = ref.read(databaseProvider);
   final summary = await _busy(context, l10n.backupWorking, (progress) async {
-    final support = await getApplicationSupportDirectory();
+    final support = await appSupportDirectory();
     return createBackup(
       db,
       mediaRoot: p.join(support.path, 'media'),
@@ -67,7 +68,7 @@ Future<void> restoreBackup(BuildContext context, WidgetRef ref) async {
   );
   final path = files.firstOrNull?.path;
   if (path == null || !context.mounted) return;
-  final support = (await getApplicationSupportDirectory()).path;
+  final support = (await appSupportDirectory()).path;
   final schema = ref.read(databaseProvider).schemaVersion;
   if (!context.mounted) return;
   final summary = await _busy(

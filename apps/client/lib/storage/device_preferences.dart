@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/channel.dart';
+
 /// Settings that belong to this device and are not synced, such as its
 /// appearance. Read synchronously, so they are available before the database
 /// opens.
@@ -24,11 +26,11 @@ class SharedDevicePreferences implements DevicePreferences {
       );
 
   @override
-  String? getString(String key) => _prefs.getString(key);
+  String? getString(String key) => _prefs.getString('$channelPrefix$key');
 
   @override
   Future<void> setString(String key, String value) =>
-      _prefs.setString(key, value);
+      _prefs.setString('$channelPrefix$key', value);
 }
 
 /// [DevicePreferences] held in memory only, for tests and as a fallback when
