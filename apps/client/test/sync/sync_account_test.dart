@@ -59,6 +59,9 @@ class FakeServer {
   final collectionKeys = <String, List<int>>{};
   List<int> deviceName = const [];
 
+  /// The enrollment in progress.
+  List<int>? enrollment;
+
   /// Another device sets the account up between this one's GET and POST.
   var setUpElsewhere = false;
 
@@ -160,6 +163,18 @@ class FakeServer {
           ),
         ),
       ),
+      'PUT /v1/enrollment' => () {
+        enrollment = Enrollment.fromBuffer(request.bodyBytes).sealed;
+        return http.Response('', 204);
+      }(),
+      'GET /v1/enrollment' => switch (enrollment) {
+        final e? => proto(Enrollment(sealed: e)),
+        null => http.Response('no enrollment in progress', 404),
+      },
+      'DELETE /v1/enrollment' => () {
+        enrollment = null;
+        return http.Response('', 204);
+      }(),
       'PUT /v1/devices/current/name' => () {
         deviceName = DeviceName.fromBuffer(request.bodyBytes).name;
         return http.Response('', 204);
@@ -559,6 +574,49 @@ void main() {
       cancelBrowserSignIn();
       await expectLater(signIn, throwsA(isA<SignInCancelled>()));
       expect(account(), isNull);
+    });
+
+    test('an unlocked device enrolls another with a code', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      final collectionKey = await sync().collectionKey('c');
+      final code = await sync().startEnrollment();
+      expect(await sync().enrollmentWaiting(), isTrue);
+
+      newDevice();
+      await sync().signIn(server, dex);
+      expect(await sync().keyState(), SyncKeyState.locked);
+      await expectLater(
+        sync().unlockWithCode('nonsense'),
+        throwsA(isA<WrongEnrollmentCode>()),
+      );
+      await expectLater(
+        sync().unlockWithCode(newEnrollmentCode()),
+        throwsA(isA<WrongEnrollmentCode>()),
+      );
+      await sync().unlockWithCode(code.toLowerCase());
+      expect(await sync().keyState(), SyncKeyState.unlocked);
+      expect(await sync().collectionKey('c'), collectionKey);
+      // Used up: the first device sees it gone.
+      expect(fake.enrollment, isNull);
+      expect(await sync().enrollmentWaiting(), isFalse);
+      await expectLater(
+        sync().unlockWithCode(code),
+        throwsA(isA<NoEnrollment>()),
+      );
+    });
+
+    test('a closed enrollment unlocks nothing', () async {
+      await sync().signIn(server, dex);
+      await sync().keyState();
+      final code = await sync().startEnrollment();
+      await sync().endEnrollment();
+      newDevice();
+      await sync().signIn(server, dex);
+      await expectLater(
+        sync().unlockWithCode(code),
+        throwsA(isA<NoEnrollment>()),
+      );
     });
   });
 }

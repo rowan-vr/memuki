@@ -320,6 +320,70 @@ class DeviceName extends $pb.GeneratedMessage {
   void clearName() => $_clearField(1);
 }
 
+/// PUT /v1/enrollment: an unlocked device enrolls another device of the
+/// account. It seals the data key with a short code it shows; the user types
+/// the code on the other device, which gets this with GET /v1/enrollment and
+/// opens it. An account has one enrollment at a time, for five minutes (404
+/// after that, or when there is none). DELETE /v1/enrollment ends it: once
+/// used, or when the unlocked device stops showing the code.
+class Enrollment extends $pb.GeneratedMessage {
+  factory Enrollment({
+    $core.List<$core.int>? sealed,
+  }) {
+    final result = Enrollment._();
+    if (sealed != null) result.sealed = sealed;
+    return result;
+  }
+
+  Enrollment._();
+
+  factory Enrollment.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Enrollment()..mergeFromBuffer(data, registry);
+  factory Enrollment.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Enrollment()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Enrollment',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: Enrollment.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'sealed', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Enrollment clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Enrollment copyWith(void Function(Enrollment) updates) =>
+      super.copyWith((message) => updates(message as Enrollment)) as Enrollment;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Enrollment() / Enrollment.new instead')
+  static Enrollment create() => Enrollment._();
+  static $pb.GeneratedMessage $_createMessage() => Enrollment._();
+  @$core.override
+  Enrollment createEmptyInstance() => Enrollment._();
+  @$core.pragma('dart2js:noInline')
+  static Enrollment getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Enrollment>(Enrollment.$_createMessage);
+  static Enrollment? _defaultInstance;
+
+  /// The data key sealed with a key derived from the code, in the client's
+  /// format.
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get sealed => $_getN(0);
+  @$pb.TagNumber(1)
+  set sealed($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSealed() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSealed() => $_clearField(1);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

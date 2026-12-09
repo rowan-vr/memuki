@@ -50,6 +50,17 @@ class PasskeyCantUnlock implements Exception {
   const PasskeyCantUnlock();
 }
 
+/// A code that isn't the one the other device shows.
+class WrongEnrollmentCode implements Exception {
+  const WrongEnrollmentCode();
+}
+
+/// No other device is showing a code: it was closed, or five minutes
+/// passed.
+class NoEnrollment implements Exception {
+  const NoEnrollment();
+}
+
 /// A passkey and its PRF output, from a ceremony in the browser.
 typedef _Prf = ({Uint8List passkey, Uint8List output});
 
@@ -527,6 +538,55 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
         .read(secureStorageProvider)
         .write(key: _recoveryKey, value: words.join(' '));
     return words;
+  }
+
+  /// Lets another device of the account unlock with the code this answers,
+  /// for five minutes. Needs this device unlocked.
+  Future<String> startEnrollment() async {
+    final dataKey = await _storedDataKey();
+    if (dataKey == null) throw StateError('sync is locked on this device');
+    final code = newEnrollmentCode();
+    final sealed = await wrapForEnrollment(dataKey, code, state!.accountId);
+    await _authed((api, access) => api.startEnrollment(access, sealed));
+    return code;
+  }
+
+  /// Whether the code this device shows still waits to be used.
+  Future<bool> enrollmentWaiting() async {
+    try {
+      await _authed((api, access) => api.enrollment(access));
+      return true;
+    } on SyncApiException catch (e) {
+      if (e.notFound) return false;
+      rethrow;
+    }
+  }
+
+  /// Stops showing a code: it no longer unlocks anything.
+  Future<void> endEnrollment() =>
+      _authed((api, access) => api.endEnrollment(access));
+
+  /// Unlocks this device with the code another device shows. Throws
+  /// [WrongEnrollmentCode] or [NoEnrollment].
+  Future<void> unlockWithCode(String text) async {
+    final code = enrollmentCode(text);
+    if (code == null) throw const WrongEnrollmentCode();
+    final List<int> sealed;
+    try {
+      sealed = await _authed((api, access) => api.enrollment(access));
+    } on SyncApiException catch (e) {
+      if (e.notFound) throw const NoEnrollment();
+      rethrow;
+    }
+    final Uint8List dataKey;
+    try {
+      dataKey = await unwrapEnrollment(sealed, code, state!.accountId);
+    } on SealException {
+      throw const WrongEnrollmentCode();
+    }
+    await _keep(dataKey, null);
+    // Used: the other device sees it gone and says so.
+    await _authed((api, access) => api.endEnrollment(access));
   }
 
   /// [collection]'s key, made and stored on the server (wrapped) by the

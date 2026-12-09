@@ -213,6 +213,10 @@ func (s *Store) Cleanup(ctx context.Context) (devices, tokens int64, err error) 
 	}
 	tokens = tag.RowsAffected()
 	_, err = s.db.Exec(ctx, `DELETE FROM webauthn_sessions WHERE created_at <= now() - $1::interval`, ChallengeAge)
+	if err != nil {
+		return devices, tokens, err
+	}
+	_, err = s.db.Exec(ctx, `DELETE FROM enrollments WHERE created_at <= now() - $1::interval`, EnrollmentAge)
 	return devices, tokens, err
 }
 

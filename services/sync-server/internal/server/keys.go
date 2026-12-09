@@ -25,6 +25,9 @@ func (s *server) routeKeys(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /v1/keys/passkey", s.authed(s.setPasskeySlot))
 	mux.HandleFunc("PUT /v1/collections/{id}/key", s.authed(s.setCollectionKey))
 	mux.HandleFunc("PUT /v1/devices/current/name", s.authed(s.nameDevice))
+	mux.HandleFunc("PUT /v1/enrollment", s.authed(s.startEnrollment))
+	mux.HandleFunc("GET /v1/enrollment", s.authed(s.enrollment))
+	mux.HandleFunc("DELETE /v1/enrollment", s.authed(s.endEnrollment))
 }
 
 func (s *server) keySlots(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
@@ -156,4 +159,61 @@ func (s *server) nameDevice(w http.ResponseWriter, r *http.Request, c *auth.Clai
 	default:
 		internalError(w, r, err)
 	}
+}
+
+// signedIn answers 401 when the device has been signed out since its token
+// was issued.
+func (s *server) signedIn(w http.ResponseWriter, r *http.Request, c *auth.Claims) bool {
+	_, err := s.accounts.Verified(r.Context(), c.Account(), c.Device)
+	switch {
+	case errors.Is(err, accounts.ErrNotFound):
+		http.Error(w, "sign in again", http.StatusUnauthorized)
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		return true
+	}
+	return false
+}
+
+func (s *server) startEnrollment(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	var req syncpb.Enrollment
+	if !readProto(w, r, &req) || !s.signedIn(w, r, c) {
+		return
+	}
+	if n := len(req.GetSealed()); n == 0 || n > maxWrapped {
+		http.Error(w, "malformed request", http.StatusBadRequest)
+		return
+	}
+	if err := s.accounts.StartEnrollment(r.Context(), c.Account(), req.GetSealed()); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) enrollment(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	if !s.signedIn(w, r, c) {
+		return
+	}
+	sealed, err := s.accounts.Enrollment(r.Context(), c.Account())
+	switch {
+	case errors.Is(err, accounts.ErrNotFound):
+		http.Error(w, "no enrollment in progress", http.StatusNotFound)
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		writeProto(w, &syncpb.Enrollment{Sealed: sealed})
+	}
+}
+
+func (s *server) endEnrollment(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
+	if !s.signedIn(w, r, c) {
+		return
+	}
+	if err := s.accounts.EndEnrollment(r.Context(), c.Account()); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

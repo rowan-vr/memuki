@@ -83,3 +83,15 @@ const DeviceName$json = {
 /// Descriptor for `DeviceName`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deviceNameDescriptor =
     $convert.base64Decode('CgpEZXZpY2VOYW1lEhIKBG5hbWUYASABKAxSBG5hbWU=');
+
+@$core.Deprecated('Use enrollmentDescriptor instead')
+const Enrollment$json = {
+  '1': 'Enrollment',
+  '2': [
+    {'1': 'sealed', '3': 1, '4': 1, '5': 12, '10': 'sealed'},
+  ],
+};
+
+/// Descriptor for `Enrollment`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enrollmentDescriptor =
+    $convert.base64Decode('CgpFbnJvbGxtZW50EhYKBnNlYWxlZBgBIAEoDFIGc2VhbGVk');

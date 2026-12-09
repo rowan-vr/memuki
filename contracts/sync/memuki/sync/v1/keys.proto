@@ -53,3 +53,15 @@ message CollectionKey {
 message DeviceName {
   bytes name = 1;
 }
+
+// PUT /v1/enrollment: an unlocked device enrolls another device of the
+// account. It seals the data key with a short code it shows; the user types
+// the code on the other device, which gets this with GET /v1/enrollment and
+// opens it. An account has one enrollment at a time, for five minutes (404
+// after that, or when there is none). DELETE /v1/enrollment ends it: once
+// used, or when the unlocked device stops showing the code.
+message Enrollment {
+  // The data key sealed with a key derived from the code, in the client's
+  // format.
+  bytes sealed = 1;
+}

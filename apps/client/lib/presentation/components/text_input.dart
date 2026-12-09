@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
@@ -21,7 +22,15 @@ class TextInput extends StatelessWidget {
     this.onClear,
     this.clearLabel,
     this.shortcut,
+    this.inputFormatters,
+    this.style,
   });
+
+  /// Rewrites the text as it is typed, such as a code's capitals and dashes.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// The text's style; the body style when null.
+  final TextStyle? style;
 
   final TextEditingController controller;
   final String label;
@@ -51,7 +60,8 @@ class TextInput extends StatelessWidget {
     focusNode: focusNode,
     onChanged: onChanged,
     onSubmitted: onSubmitted,
-    style: context.type.body,
+    inputFormatters: inputFormatters,
+    style: style ?? context.type.body,
     decoration: InputDecoration(
       labelText: icon == null ? label : null,
       hintText: icon == null ? hint : label,

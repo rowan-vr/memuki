@@ -258,6 +258,58 @@ func (x *DeviceName) GetName() []byte {
 	return nil
 }
 
+// PUT /v1/enrollment: an unlocked device enrolls another device of the
+// account. It seals the data key with a short code it shows; the user types
+// the code on the other device, which gets this with GET /v1/enrollment and
+// opens it. An account has one enrollment at a time, for five minutes (404
+// after that, or when there is none). DELETE /v1/enrollment ends it: once
+// used, or when the unlocked device stops showing the code.
+type Enrollment struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The data key sealed with a key derived from the code, in the client's
+	// format.
+	Sealed        []byte `protobuf:"bytes,1,opt,name=sealed,proto3" json:"sealed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Enrollment) Reset() {
+	*x = Enrollment{}
+	mi := &file_memuki_sync_v1_keys_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Enrollment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Enrollment) ProtoMessage() {}
+
+func (x *Enrollment) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_keys_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Enrollment.ProtoReflect.Descriptor instead.
+func (*Enrollment) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_keys_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Enrollment) GetSealed() []byte {
+	if x != nil {
+		return x.Sealed
+	}
+	return nil
+}
+
 var File_memuki_sync_v1_keys_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_keys_proto_rawDesc = "" +
@@ -278,7 +330,10 @@ const file_memuki_sync_v1_keys_proto_rawDesc = "" +
 	"wrappedKey\" \n" +
 	"\n" +
 	"DeviceName\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\fR\x04nameBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
+	"\x04name\x18\x01 \x01(\fR\x04name\"$\n" +
+	"\n" +
+	"Enrollment\x12\x16\n" +
+	"\x06sealed\x18\x01 \x01(\fR\x06sealedBAZ?github.com/rowan-vr/memuki/services/sync-server/internal/syncpbb\x06proto3"
 
 var (
 	file_memuki_sync_v1_keys_proto_rawDescOnce sync.Once
@@ -292,16 +347,17 @@ func file_memuki_sync_v1_keys_proto_rawDescGZIP() []byte {
 	return file_memuki_sync_v1_keys_proto_rawDescData
 }
 
-var file_memuki_sync_v1_keys_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_memuki_sync_v1_keys_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_memuki_sync_v1_keys_proto_goTypes = []any{
 	(*KeySlot)(nil),               // 0: memuki.sync.v1.KeySlot
 	(*KeySlotList)(nil),           // 1: memuki.sync.v1.KeySlotList
 	(*CollectionKey)(nil),         // 2: memuki.sync.v1.CollectionKey
 	(*DeviceName)(nil),            // 3: memuki.sync.v1.DeviceName
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*Enrollment)(nil),            // 4: memuki.sync.v1.Enrollment
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_memuki_sync_v1_keys_proto_depIdxs = []int32{
-	4, // 0: memuki.sync.v1.KeySlot.created_at:type_name -> google.protobuf.Timestamp
+	5, // 0: memuki.sync.v1.KeySlot.created_at:type_name -> google.protobuf.Timestamp
 	0, // 1: memuki.sync.v1.KeySlotList.slots:type_name -> memuki.sync.v1.KeySlot
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
@@ -321,7 +377,7 @@ func file_memuki_sync_v1_keys_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_memuki_sync_v1_keys_proto_rawDesc), len(file_memuki_sync_v1_keys_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
