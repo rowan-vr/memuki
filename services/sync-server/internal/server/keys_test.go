@@ -112,3 +112,48 @@ func TestPasskeySlotOverAPI(t *testing.T) {
 		t.Errorf("slot outlived its passkey: %v", got)
 	}
 }
+
+func TestEnrollmentOverAPI(t *testing.T) {
+	h, pool := testServerPool(t, Options{DevSignIn: true})
+	session := devSignIn(t, h)
+	me := session.GetAccessToken()
+	if rec := call(t, h, "GET", "/v1/enrollment", me, nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("before: %d", rec.Code)
+	}
+	for _, sealed := range []string{"e1", "e2"} { // the second replaces the first
+		if rec := call(t, h, "PUT", "/v1/enrollment", me, &syncpb.Enrollment{Sealed: []byte(sealed)}); rec.Code != http.StatusNoContent {
+			t.Fatalf("start: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if got := decode(t, call(t, h, "GET", "/v1/enrollment", me, nil), &syncpb.Enrollment{}); string(got.GetSealed()) != "e2" {
+		t.Errorf("sealed %q", got.GetSealed())
+	}
+	// Another account sees none.
+	other := devSignIn(t, h).GetAccessToken()
+	if rec := call(t, h, "GET", "/v1/enrollment", other, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("other account: %d", rec.Code)
+	}
+	if rec := call(t, h, "PUT", "/v1/enrollment", me, &syncpb.Enrollment{}); rec.Code != http.StatusBadRequest {
+		t.Errorf("empty: %d", rec.Code)
+	}
+	// Five minutes on, it is gone.
+	if _, err := pool.Exec(t.Context(), `UPDATE enrollments SET created_at = now() - interval '6 minutes' WHERE account_id = $1`,
+		session.GetAccountId()); err != nil {
+		t.Fatal(err)
+	}
+	if rec := call(t, h, "GET", "/v1/enrollment", me, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("expired: %d", rec.Code)
+	}
+	call(t, h, "PUT", "/v1/enrollment", me, &syncpb.Enrollment{Sealed: []byte("e3")})
+	if rec := call(t, h, "DELETE", "/v1/enrollment", me, nil); rec.Code != http.StatusNoContent {
+		t.Errorf("end: %d", rec.Code)
+	}
+	if rec := call(t, h, "GET", "/v1/enrollment", me, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("after end: %d", rec.Code)
+	}
+	// A signed-out device can't reach it.
+	call(t, h, "POST", "/v1/auth/signout", me, nil)
+	if rec := call(t, h, "GET", "/v1/enrollment", me, nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", rec.Code)
+	}
+}

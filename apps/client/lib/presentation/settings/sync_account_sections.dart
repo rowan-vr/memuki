@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
@@ -12,6 +14,7 @@ import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
 import '../../sync/proto/memuki/sync/v1/keys.pb.dart';
 import '../../sync/sync_account.dart';
 import '../../sync/sync_api.dart';
+import '../../sync/sync_keys.dart';
 import '../components/animations.dart';
 import '../components/buttons.dart';
 import '../components/dialogs.dart';
@@ -49,15 +52,15 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
   SyncKeyState? _keys;
   Map<String, String> _names = const {};
   final _recovery = TextEditingController();
-  bool _wrongRecovery = false;
   bool _unlocking = false;
   KeySlotList? _slots;
   bool _hasWords = false;
-  bool _passkeyCantUnlock = false;
 
-  /// Whether the locked panel shows the recovery key field rather than the
-  /// ways to unlock.
-  bool _enteringWords = false;
+  /// Why the last attempt to unlock didn't, for the locked panel.
+  String? _unlockError;
+
+  /// What the locked panel asks to type, or null for the ways to unlock.
+  _Typed? _entering;
 
   SyncAccountNotifier get _sync => ref.read(syncAccountProvider.notifier);
 
@@ -100,19 +103,29 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     }
   });
 
-  Future<void> _unlock() async {
+  /// Runs one way to unlock, then shows the account, or why it didn't.
+  Future<void> _tryUnlock(Future<void> Function() unlock) async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _unlocking = true;
-      _wrongRecovery = false;
+      _unlockError = null;
     });
     try {
       await _attempt(() async {
         try {
-          await _sync.unlock(_recovery.text);
+          await unlock();
           _recovery.clear();
           await _reload();
-        } on WrongRecoveryKey {
-          if (mounted) setState(() => _wrongRecovery = true);
+        } on Exception catch (e) {
+          final error = switch (e) {
+            WrongRecoveryKey() => l10n.syncWrongRecoveryKey,
+            PasskeyCantUnlock() => l10n.syncPasskeyCantUnlock,
+            WrongEnrollmentCode() => l10n.syncWrongEnrollmentCode,
+            NoEnrollment() => l10n.syncNoEnrollment,
+            _ => null,
+          };
+          if (error == null) rethrow;
+          if (mounted) setState(() => _unlockError = error);
         }
       });
     } finally {
@@ -120,30 +133,31 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     }
   }
 
-  void _enterWords(bool entering) => setState(() {
-    _enteringWords = entering;
-    _wrongRecovery = false;
-    _passkeyCantUnlock = false;
+  void _enter(_Typed? typed) => setState(() {
+    _entering = typed;
+    _unlockError = null;
+    _recovery.clear();
   });
 
-  Future<void> _unlockWithPasskey() async {
-    setState(() {
-      _unlocking = true;
-      _passkeyCantUnlock = false;
-    });
-    try {
-      await _attempt(() async {
-        try {
-          await _sync.unlockWithPasskey();
-          await _reload();
-        } on PasskeyCantUnlock {
-          if (mounted) setState(() => _passkeyCantUnlock = true);
-        }
-      });
-    } finally {
-      if (mounted) setState(() => _unlocking = false);
-    }
-  }
+  Future<void> _submitTyped(_Typed typed) => _tryUnlock(
+    () => switch (typed) {
+      _Typed.recoveryKey => _sync.unlock(_recovery.text),
+      _Typed.code => _sync.unlockWithCode(_recovery.text),
+    },
+  );
+
+  /// Shows a code for another device to unlock with, until it has or the
+  /// code expires.
+  Future<void> _enroll() => _attempt(() async {
+    final code = await _sync.startEnrollment();
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    await showDetails(
+      context,
+      title: l10n.syncEnrollTitle,
+      body: _EnrollmentCode(code: code, sync: _sync),
+    );
+  });
 
   Future<void> _addPasskeySlot() => _attempt(() async {
     final l10n = AppLocalizations.of(context);
@@ -425,6 +439,19 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
             children: [
               // Every kind of method, with whether it is set up.
               ListRow(
+                leading: Padding(
+                  padding: const EdgeInsets.all(Spacing.sm),
+                  child: Icon(MemukiIcons.otherDevice, color: muted),
+                ),
+                title: l10n.syncOtherDevice,
+                subtitle: l10n.syncOtherDeviceDetail,
+                trailing: Button(
+                  label: l10n.syncEnroll,
+                  kind: ButtonKind.secondary,
+                  onPressed: _enroll,
+                ),
+              ),
+              ListRow(
                 leading: IconBadge(
                   icon: MemukiIcons.recoveryKey,
                   tone: context.colors.good,
@@ -576,8 +603,15 @@ extension on _SyncAccountSectionsState {
   /// this device can't read the account's data.
   Widget _locked(AppLocalizations l10n) {
     final passkeySlot = _slots?.slots.any((k) => k.kind == 'passkey') ?? false;
+    final otherDevice =
+        _devices?.devices.any(
+          (d) => !d.current && d.kind == DeviceKind.DEVICE_KIND_APP,
+        ) ??
+        false;
     // With only the recovery key, there is nothing to choose between.
-    final words = _enteringWords || !passkeySlot;
+    final typed =
+        _entering ?? (passkeySlot || otherDevice ? null : _Typed.recoveryKey);
+    final error = _unlockError;
     return Entrance(
       index: 1,
       child: Padding(
@@ -589,34 +623,88 @@ extension on _SyncAccountSectionsState {
               Text(l10n.syncLockedTitle, style: context.type.title),
               const SizedBox(height: Spacing.sm),
               Text(
-                words ? l10n.syncLockedBody : l10n.syncLockedChoose,
+                switch (typed) {
+                  null => l10n.syncLockedChoose,
+                  _Typed.recoveryKey => l10n.syncLockedBody,
+                  _Typed.code => l10n.syncLockedCodeBody,
+                },
                 style: context.type.body.copyWith(
                   color: context.colors.textMuted,
                 ),
               ),
               const SizedBox(height: Spacing.lg),
-              if (!words) ...[
+              if (typed == null) ...[
                 // One button per way this account can unlock, best first.
-                Button(
-                  label: l10n.syncUseYourPasskey,
-                  icon: MemukiIcons.passkey,
-                  expand: true,
-                  onPressed: _unlocking ? null : _unlockWithPasskey,
-                ),
-                const SizedBox(height: Spacing.sm),
+                if (passkeySlot) ...[
+                  Button(
+                    label: l10n.syncUseYourPasskey,
+                    icon: MemukiIcons.passkey,
+                    expand: true,
+                    onPressed: _unlocking
+                        ? null
+                        : () => _tryUnlock(_sync.unlockWithPasskey),
+                  ),
+                  const SizedBox(height: Spacing.sm),
+                ],
+                if (otherDevice) ...[
+                  Button(
+                    label: l10n.syncUseOtherDevice,
+                    icon: MemukiIcons.otherDevice,
+                    kind: passkeySlot
+                        ? ButtonKind.secondary
+                        : ButtonKind.primary,
+                    expand: true,
+                    onPressed: _unlocking ? null : () => _enter(_Typed.code),
+                  ),
+                  const SizedBox(height: Spacing.sm),
+                ],
                 Button(
                   label: l10n.syncEnterRecoveryKey,
                   icon: MemukiIcons.recoveryKey,
                   kind: ButtonKind.secondary,
                   expand: true,
-                  onPressed: _unlocking ? null : () => _enterWords(true),
+                  onPressed: _unlocking
+                      ? null
+                      : () => _enter(_Typed.recoveryKey),
                 ),
+                if (error != null) ...[
+                  const SizedBox(height: Spacing.sm),
+                  Text(
+                    error,
+                    style: context.type.caption.copyWith(
+                      color: context.colors.danger,
+                    ),
+                  ),
+                ],
               ] else ...[
                 TextInput(
                   controller: _recovery,
-                  label: l10n.syncRecoveryKeyField,
-                  error: _wrongRecovery ? l10n.syncWrongRecoveryKey : null,
-                  onSubmitted: (_) => _unlock(),
+                  label: typed == _Typed.code
+                      ? l10n.syncEnrollmentCodeField
+                      : l10n.syncRecoveryKeyField,
+                  error: error,
+                  onSubmitted: (_) => _submitTyped(typed),
+                  // shortcut: the cursor jumps to the end after each edit;
+                  // keep its place if mid-code edits turn out to matter.
+                  inputFormatters: typed == _Typed.code
+                      ? [
+                          TextInputFormatter.withFunction((_, value) {
+                            final text = formatEnrollmentCode(value.text);
+                            return TextEditingValue(
+                              text: text,
+                              selection: TextSelection.collapsed(
+                                offset: text.length,
+                              ),
+                            );
+                          }),
+                        ]
+                      : null,
+                  style: typed == _Typed.code
+                      ? context.type.body.copyWith(
+                          letterSpacing: 2,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        )
+                      : null,
                 ),
                 const SizedBox(height: Spacing.md),
                 Wrap(
@@ -624,31 +712,129 @@ extension on _SyncAccountSectionsState {
                   spacing: Spacing.sm,
                   runSpacing: Spacing.sm,
                   children: [
-                    if (passkeySlot)
+                    if (passkeySlot || otherDevice)
                       QuietButton(
                         label: l10n.syncBack,
-                        onPressed: () => _enterWords(false),
+                        onPressed: () => _enter(null),
                       ),
                     Button(
                       label: l10n.syncUnlock,
-                      onPressed: _unlocking ? null : _unlock,
+                      onPressed: _unlocking ? null : () => _submitTyped(typed),
                     ),
                   ],
-                ),
-              ],
-              if (_passkeyCantUnlock) ...[
-                const SizedBox(height: Spacing.sm),
-                Text(
-                  l10n.syncPasskeyCantUnlock,
-                  style: context.type.caption.copyWith(
-                    color: context.colors.danger,
-                  ),
                 ),
               ],
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// What the locked panel asks to type.
+enum _Typed { recoveryKey, code }
+
+/// An enrollment code, large, with the time left. It checks every few
+/// seconds whether the other device used it, and ends the enrollment when
+/// closed so the code stops working.
+class _EnrollmentCode extends StatefulWidget {
+  const _EnrollmentCode({required this.code, required this.sync});
+
+  final String code;
+  final SyncAccountNotifier sync;
+
+  @override
+  State<_EnrollmentCode> createState() => _EnrollmentCodeState();
+}
+
+class _EnrollmentCodeState extends State<_EnrollmentCode> {
+  static const _lifetime = Duration(minutes: 5);
+
+  /// Allows for the server's clock and the requests' time.
+  static const _margin = Duration(seconds: 10);
+  late final _expires = DateTime.now().add(_lifetime);
+  late final Timer _tick;
+  var _used = false;
+  var _checks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _check());
+  }
+
+  Future<void> _check() async {
+    if (_used || _expired) return;
+    setState(() {}); // the time left
+    if (++_checks % 3 != 0) return;
+    try {
+      final waiting = await widget.sync.enrollmentWaiting();
+      // Gone well before it expires: the other device used it.
+      final early = _expires.difference(DateTime.now()) > _margin;
+      if (!waiting && mounted && early) setState(() => _used = true);
+    } on Exception catch (e) {
+      _log.info('enrollment check failed: $e');
+    }
+  }
+
+  bool get _expired => !DateTime.now().isBefore(_expires);
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    if (!_used) {
+      unawaited(
+        widget.sync.endEnrollment().catchError(
+          (Object e) => _log.info('enrollment not ended: $e'),
+        ),
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final muted = context.type.body.copyWith(color: context.colors.textMuted);
+    final left = _expires.difference(DateTime.now());
+    final seconds = left.inSeconds.clamp(0, _lifetime.inSeconds);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l10n.syncEnrollBody, style: muted),
+        const SizedBox(height: Spacing.lg),
+        Center(
+          child: SelectableText(
+            widget.code,
+            style: context.type.display.copyWith(
+              letterSpacing: 2,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: _used || _expired
+                  ? context.colors.textFaint
+                  : context.colors.text,
+            ),
+          ),
+        ),
+        const SizedBox(height: Spacing.md),
+        Center(
+          child: Text(
+            _used
+                ? l10n.syncEnrollDone
+                : _expired
+                ? l10n.syncEnrollExpired
+                : l10n.syncEnrollExpiresIn(
+                    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+                  ),
+            style: _used
+                ? context.type.bodyStrong.copyWith(
+                    color: context.colors.good.base,
+                  )
+                : muted,
+          ),
+        ),
+      ],
     );
   }
 }

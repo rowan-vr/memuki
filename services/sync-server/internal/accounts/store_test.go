@@ -162,6 +162,13 @@ func TestCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	backdate(t, pool, oldWeb.Device, "created_at")
+	if err := s.StartEnrollment(ctx, app.Account, []byte("sealed")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE enrollments SET created_at = now() - interval '6 minutes' WHERE account_id = $1`,
+		app.Account); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE refresh_tokens SET used_at = now() - interval '31 days'
 		WHERE device_id = $1 AND used_at IS NOT NULL`, app.Device); err != nil {
 		t.Fatal(err)
@@ -186,6 +193,13 @@ func TestCleanup(t *testing.T) {
 	}
 	if _, err := s.Refresh(ctx, next.Refresh); err != nil {
 		t.Errorf("current token removed by cleanup: %v", err)
+	}
+	var enrollments int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM enrollments WHERE account_id = $1`, app.Account).Scan(&enrollments); err != nil {
+		t.Fatal(err)
+	}
+	if enrollments != 0 {
+		t.Error("expired enrollment kept")
 	}
 }
 

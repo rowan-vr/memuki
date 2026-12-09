@@ -165,6 +165,27 @@ class SyncApi {
     accessToken: access,
   );
 
+  /// Holds the data key, sealed with an enrollment code, for five minutes.
+  Future<void> startEnrollment(String access, List<int> sealed) => _call(
+    'PUT',
+    '/v1/enrollment',
+    Enrollment(sealed: sealed),
+    (_) {},
+    accessToken: access,
+  );
+
+  /// The enrollment in progress; 404 when there is none.
+  Future<List<int>> enrollment(String access) async => (await _call(
+    'GET',
+    '/v1/enrollment',
+    null,
+    Enrollment.fromBuffer,
+    accessToken: access,
+  )).sealed;
+
+  Future<void> endEnrollment(String access) =>
+      _call('DELETE', '/v1/enrollment', null, (_) {}, accessToken: access);
+
   /// Sets [collection]'s wrapped key unless it has one, and answers the one
   /// it has.
   Future<List<int>> setCollectionKey(

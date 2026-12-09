@@ -147,11 +147,88 @@ Future<Uint8List> unwrapWithRecovery(List<int> slot, Uint8List entropy) async {
   return open(wrapping, slot.sublist(17), recoverySlotContext);
 }
 
-Future<List<int>> _recoveryKey(Uint8List entropy, List<int> salt) async =>
+Future<List<int>> _recoveryKey(List<int> secret, List<int> salt) async =>
     (await _argon2.deriveKey(
-      secretKey: SecretKey(entropy),
+      secretKey: SecretKey(secret),
       nonce: salt,
     )).extractBytes();
+
+/// Crockford's base32: no I, L, O, or U, so a code reads back unambiguously.
+const _codeAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/// A new code to enroll another device: 12 characters (60 random bits),
+/// shown as `XXXX-XXXX-XXXX`. With Argon2id, that is beyond guessing for the
+/// server, which holds what it opens for five minutes.
+String newEnrollmentCode() {
+  final chars = [
+    for (var i = 0; i < 12; i++) _codeAlphabet[_random.nextInt(32)],
+  ].join();
+  return '${chars.substring(0, 4)}-${chars.substring(4, 8)}-'
+      '${chars.substring(8)}';
+}
+
+/// [text] as an enrollment code without separators, or null when it can't
+/// be one. Case, spaces, and dashes don't matter; O, I, and L read as 0, 1,
+/// and 1, as in Crockford's base32.
+String? enrollmentCode(String text) {
+  final code = text
+      .toUpperCase()
+      .replaceAll(RegExp('[^0-9A-Z]'), '')
+      .replaceAll('O', '0')
+      .replaceAll(RegExp('[IL]'), '1');
+  if (code.length != 12 ||
+      code.split('').any((c) => !_codeAlphabet.contains(c))) {
+    return null;
+  }
+  return code;
+}
+
+/// [text] as typed so far, shown as `XXXX-XXXX-XXXX`: capitals, O, I, and L
+/// read as 0, 1, and 1, other characters dropped, at most 12. A dash comes
+/// once the next group starts, so backspace can delete it.
+String formatEnrollmentCode(String text) {
+  final chars = text
+      .toUpperCase()
+      .replaceAll('O', '0')
+      .replaceAll(RegExp('[IL]'), '1')
+      .split('')
+      .where(_codeAlphabet.contains)
+      .take(12)
+      .join();
+  return [
+    for (var i = 0; i < chars.length; i += 4)
+      chars.substring(i, (i + 4).clamp(0, chars.length)),
+  ].join('-');
+}
+
+String _enrollmentContext(String account) => 'memuki enrollment $account';
+
+/// The data key sealed with an enrollment code, for the server to hold:
+/// `version (1) | Argon2id salt (16) | sealed data key`.
+Future<Uint8List> wrapForEnrollment(
+  List<int> dataKey,
+  String code,
+  String account,
+) async {
+  final salt = randomBytes(16);
+  final key = await _recoveryKey(utf8.encode(enrollmentCode(code)!), salt);
+  return Uint8List.fromList([
+    _version,
+    ...salt,
+    ...await seal(key, dataKey, _enrollmentContext(account)),
+  ]);
+}
+
+/// The data key in an enrollment. Throws [SealException] for another code.
+Future<Uint8List> unwrapEnrollment(
+  List<int> sealed,
+  String code,
+  String account,
+) async {
+  if (sealed.length < 17 || sealed[0] != _version) throw const SealException();
+  final key = await _recoveryKey(utf8.encode(code), sealed.sublist(1, 17));
+  return open(key, sealed.sublist(17), _enrollmentContext(account));
+}
 
 /// A one-off key pair for the server's passkey page to seal a passkey's PRF
 /// output to, so the output reaches only this app.

@@ -2925,6 +2925,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncManage => 'Manage';
 
   @override
+  String get syncOtherDevice => 'Another device';
+
+  @override
+  String get syncOtherDeviceDetail =>
+      'Show a code here to unlock sync on a new device.';
+
+  @override
+  String get syncEnroll => 'Enroll';
+
+  @override
+  String get syncEnrollTitle => 'Enroll other device';
+
+  @override
+  String get syncEnrollBody =>
+      'On the new device, sign in, choose Use another device, and type this code. Keep this open until it\'s unlocked.';
+
+  @override
+  String get syncEnrollDone => 'The other device is unlocked';
+
+  @override
+  String get syncEnrollExpired =>
+      'This code expired. Close and enroll again for a new one.';
+
+  @override
+  String get syncUseOtherDevice => 'Use another device';
+
+  @override
+  String get syncLockedCodeBody =>
+      'On a device that\'s already unlocked, open Settings → Sync and choose Enroll under Recovery methods. Type the code it shows.';
+
+  @override
+  String get syncEnrollmentCodeField => 'Code from your other device';
+
+  @override
+  String get syncWrongEnrollmentCode =>
+      'That isn\'t the code your other device shows. Check it and try again.';
+
+  @override
+  String get syncNoEnrollment =>
+      'No device is showing a code right now. Choose Enroll on your other device first; a code works for five minutes.';
+
+  @override
+  String syncEnrollExpiresIn(String time) {
+    return 'Expires in $time';
+  }
+
+  @override
   String get syncStorage => 'Storage';
 
   @override

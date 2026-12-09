@@ -4348,6 +4348,84 @@ abstract class AppLocalizations {
   /// **'Manage'**
   String get syncManage;
 
+  /// Sync page: recovery method that unlocks a new device with a code from this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device'**
+  String get syncOtherDevice;
+
+  /// Sync page: under the other device recovery method.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a code here to unlock sync on a new device.'**
+  String get syncOtherDeviceDetail;
+
+  /// Sync page: button that shows a code for another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll'**
+  String get syncEnroll;
+
+  /// Sync page: title of the dialog with the code for another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll other device'**
+  String get syncEnrollTitle;
+
+  /// Sync page: how to use the enrollment code.
+  ///
+  /// In en, this message translates to:
+  /// **'On the new device, sign in, choose Use another device, and type this code. Keep this open until it\'s unlocked.'**
+  String get syncEnrollBody;
+
+  /// Sync page: the other device used the code.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is unlocked'**
+  String get syncEnrollDone;
+
+  /// Sync page: the enrollment code is older than five minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'This code expired. Close and enroll again for a new one.'**
+  String get syncEnrollExpired;
+
+  /// Sync page: unlocks this device with a code shown on another one.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another device'**
+  String get syncUseOtherDevice;
+
+  /// Sync page: how to get an enrollment code.
+  ///
+  /// In en, this message translates to:
+  /// **'On a device that\'s already unlocked, open Settings → Sync and choose Enroll under Recovery methods. Type the code it shows.'**
+  String get syncLockedCodeBody;
+
+  /// Sync page: label of the field for the enrollment code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from your other device'**
+  String get syncEnrollmentCodeField;
+
+  /// Sync page: the typed enrollment code is wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t the code your other device shows. Check it and try again.'**
+  String get syncWrongEnrollmentCode;
+
+  /// Sync page: there is no enrollment in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'No device is showing a code right now. Choose Enroll on your other device first; a code works for five minutes.'**
+  String get syncNoEnrollment;
+
+  /// Sync page: time left on the enrollment code, as m:ss.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}'**
+  String syncEnrollExpiresIn(String time);
+
   /// Sync page: heading over storage used.
   ///
   /// In en, this message translates to:

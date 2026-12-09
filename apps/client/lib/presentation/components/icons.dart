@@ -75,4 +75,5 @@ abstract final class MemukiIcons {
   static const replaceKey = LucideIcons.rotateCcwKey;
   static const passkey = LucideIcons.fingerprintPattern;
   static const download = LucideIcons.download;
+  static const otherDevice = LucideIcons.monitorSmartphone;
 }

@@ -90,3 +90,32 @@ func (s *Store) NameDevice(ctx context.Context, account, device string, name []b
 	}
 	return err
 }
+
+// EnrollmentAge is how long a code shown to enroll another device works.
+const EnrollmentAge = 5 * time.Minute
+
+// StartEnrollment stores the data key sealed for another device to pick up,
+// replacing any enrollment in progress.
+func (s *Store) StartEnrollment(ctx context.Context, account string, sealed []byte) error {
+	_, err := s.db.Exec(ctx, `INSERT INTO enrollments (account_id, sealed) VALUES ($1, $2)
+		ON CONFLICT (account_id) DO UPDATE SET sealed = excluded.sealed, created_at = now()`, account, sealed)
+	return err
+}
+
+// Enrollment returns the account's enrollment in progress. ErrNotFound means
+// there is none, or it is older than EnrollmentAge.
+func (s *Store) Enrollment(ctx context.Context, account string) ([]byte, error) {
+	var sealed []byte
+	err := s.db.QueryRow(ctx, `SELECT sealed FROM enrollments
+		WHERE account_id = $1 AND created_at > now() - $2::interval`, account, EnrollmentAge).Scan(&sealed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return sealed, err
+}
+
+// EndEnrollment removes the account's enrollment: used, or cancelled.
+func (s *Store) EndEnrollment(ctx context.Context, account string) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM enrollments WHERE account_id = $1`, account)
+	return err
+}
