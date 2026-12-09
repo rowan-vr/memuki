@@ -492,7 +492,7 @@ Third-party dictionary databases are not synced. Each device installs packages i
 
 ## Phase 7 — Conflict Resolution and Reliability
 
-**Status:** Not started
+**Status:** In progress
 
 **Goal:** Trustworthy sync under network failures and concurrent changes.
 
@@ -514,9 +514,13 @@ Third-party dictionary databases are not synced. Each device installs packages i
 
 | Decision | Direction | Status |
 |---|---|---|
-| Conflict policy per entity type | Builds on Phase 1 merge granularity | Open |
-| Conditions for manual conflict resolution | — | Open |
-| Parent cycles from concurrent moves | Two devices can each move a deck or tag under the other. After a merge, a cycle is broken deterministically: the node in the cycle whose parent change has the highest HLC becomes a root | Proposed |
+| Conflict policy per entity type | Last-writer-wins by HLC: per field value on notes, per row elsewhere; review events and preset versions are only added. After a pull, sync repairs what concurrent changes break (below) and pushes the repairs; every device makes the same repair | Decided |
+| Conditions for manual conflict resolution | None: conflicts always resolve automatically. Revisit if lost edits are reported | Decided |
+| Parent cycles from concurrent moves | Two devices can each move a deck or tag under the other. After a pull, each cycle is broken by making the member whose row has the highest HLC a root | Decided |
+| Name clashes from concurrent edits | Sibling tags with the same name (ignoring case) merge into the oldest ID. Fields or card templates of a note type with the same name: the newer IDs are renamed "Name (2)"; fields at the same position are renumbered in ID order. Different media files with the same name: the one changed later is renamed "name-2.ext", and the field values its device last wrote follow it. Same-named decks are kept, as decks may share names | Decided |
+| Cards after note type changes | After a pull that changes a note type or notes, notes get the cards their note type makes now, by the same rules as saving a note type | Decided |
+| Device clock drift | When the device clock is more than a minute off the server's `Date` header, the clock adds the difference, unpushed timestamps move by it, review times use it, and the app warns that sync is unreliable. Received timestamps move the clock at most a minute ahead | Decided |
+| Review replay order | By review time, then event ID, with each event's recorded UTC offset and the collection's study day start, so every device rebuilds the same state | Decided |
 
 ### Test scenarios
 
