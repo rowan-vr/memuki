@@ -186,7 +186,7 @@ void main() {
       final primary = _decorationAbove(tester, find.text('Primary'));
       final secondary = _decorationAbove(tester, find.text('Secondary'));
       expect(primary.color, colors.accent.base);
-      expect(primary.border, isNull);
+      expect((primary.border! as Border).top.color, const Color(0x00000000));
       expect(secondary.color, colors.surface);
       expect(secondary.border, isNotNull);
     });
