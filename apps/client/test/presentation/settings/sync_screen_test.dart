@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memuki/presentation/components/buttons.dart';
 import 'package:memuki/presentation/settings/sync_screen.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
@@ -51,6 +52,11 @@ class FakeSync extends SyncAccountNotifier {
 
   @override
   SyncAccount? build() => signedIn ? _account('Dex') : null;
+
+  /// Sync's own requests, as when the server can't be reached.
+  @override
+  Future<T> authed<T>(Future<T> Function(SyncApi api, String access) call) =>
+      _do('authed', () => throw const SyncApiException(null, 'offline'));
 
   Future<T> _do<T>(String call, T Function() result) async {
     calls.add(call);
@@ -242,6 +248,19 @@ void main() {
     await _tap(tester, find.text('Sign out').first);
     expect(fake.calls, contains('signOut'));
     expect(find.text('Sign in to your memuki.app account'), findsOneWidget);
+  });
+
+  syncTest('shows how sync went, and syncs on request', (tester) async {
+    final fake = await _openSync(tester, signedIn: true);
+    expect(find.text('Not synced yet'), findsOneWidget);
+
+    // The server can't be reached here.
+    await _tap(tester, find.widgetWithText(Button, 'Sync now'));
+    expect(fake.calls, contains('authed'));
+    expect(
+      find.text("Couldn't sync. Memuki tries again shortly."),
+      findsOneWidget,
+    );
   });
 
   syncTest('signs in with a passkey', (tester) async {

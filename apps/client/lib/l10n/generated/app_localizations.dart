@@ -4635,6 +4635,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a new passkey in your browser'**
   String get syncAddPasskeyDetail;
+
+  /// Sync page: heading of the section with the sync status.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncStatus;
+
+  /// Sync page: button that syncs right away.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// Sync page: status while a sync runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncSyncing;
+
+  /// Sync page: status before the first sync on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncNotYet;
+
+  /// Sync page: status after a sync worked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced at {time}'**
+  String syncLastSynced(String time);
+
+  /// Sync progress: asking the server what changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for changes'**
+  String get syncChecking;
+
+  /// Sync progress: batches of changes downloaded out of the total.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {done} / {total}'**
+  String syncDownloading(int done, int total);
+
+  /// Sync progress: batches of changes uploaded out of the total.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading {done} / {total}'**
+  String syncUploading(int done, int total);
+
+  /// Sync progress: working out when downloaded cards are due.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating schedules'**
+  String get syncScheduling;
+
+  /// Sync page: status after a sync failed; it is retried automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sync. Memuki tries again shortly.'**
+  String get syncFailed;
 }
 
 class _AppLocalizationsDelegate

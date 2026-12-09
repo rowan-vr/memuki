@@ -31,7 +31,14 @@ final reviewedTodayProvider = StreamProvider.autoDispose
       // Watch everything before the first await: the Ref may be disposed after.
       final stats = ref.watch(statsRepositoryProvider);
       final collection = (await ref.watch(collectionsProvider.future))
-          .firstWhere((c) => c.id == collectionId);
+          .where((c) => c.id == collectionId)
+          .firstOrNull;
+      // Gone, such as a new device's starting collection that sync replaced:
+      // Home switches to another one.
+      if (collection == null) {
+        yield 0;
+        return;
+      }
       yield* stats.watchReviewedToday(collection);
     });
 

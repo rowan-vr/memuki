@@ -6,7 +6,7 @@ import 'hlc.dart';
 /// For each synced table: SQL for an entity's outbox key and its collection,
 /// over the table aliased as `src`. Composite keys concatenate their parts'
 /// bytes.
-const _syncedTables = <String, ({String key, String collection})>{
+const syncedTables = <String, ({String key, String collection})>{
   'collections': (key: 'src.id', collection: 'src.id'),
   'decks': (key: 'src.id', collection: 'src.collection_id'),
   'tags': (key: 'src.id', collection: 'src.collection_id'),
@@ -63,7 +63,7 @@ class ChangeRecorder {
       'ON CONFLICT (entity_table, entity_key) DO UPDATE SET hlc = excluded.hlc';
 
   static final _stampedRows = [
-    for (final MapEntry(key: table, value: sql) in _syncedTables.entries)
+    for (final MapEntry(key: table, value: sql) in syncedTables.entries)
       "SELECT ${sql.collection}, '$table', ${sql.key}, src.hlc "
           'FROM $table src WHERE src.hlc = ?1',
   ];

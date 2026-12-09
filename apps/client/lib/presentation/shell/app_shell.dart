@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../sync/sync_account.dart';
+import '../../sync/sync_engine.dart';
 import '../components/animations.dart';
 import '../components/icons.dart';
 import '../components/navigation.dart';
 import '../developer/developer_tools_provider.dart';
+import '../settings/sync_account_sections.dart';
 import '../theme/breakpoints.dart';
 
 /// The app frame around the top-level destinations.
@@ -16,7 +19,8 @@ import '../theme/breakpoints.dart';
 /// windows.
 ///
 /// The Developer destination is shown only when developer tools are
-/// available. Its label is not localized.
+/// available. Its label is not localized. The rail ends with a Sync now
+/// button while signed in to sync with changes to push or pull.
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -35,6 +39,11 @@ class AppShell extends ConsumerWidget {
       if (ref.watch(developerToolsProvider))
         const NavDestination(icon: MemukiIcons.developer, label: 'Developer'),
     ];
+    final sync = ref.watch(syncEngineProvider);
+    // Signed in, with changes to push or pull (or a sync running).
+    final showSync =
+        ref.watch(syncAccountProvider) != null &&
+        (sync.pending || sync.running);
     final selected = navigationShell.currentIndex;
     final page = SwitchTransition(value: selected, child: navigationShell);
 
@@ -59,6 +68,14 @@ class AppShell extends ConsumerWidget {
             onSelected: _goBranch,
             extended: windowSize == WindowSize.expanded,
             title: l10n.appTitle,
+            action: showSync
+                ? NavDestination(
+                    icon: MemukiIcons.sync,
+                    label: sync.running ? l10n.syncSyncing : l10n.syncNow,
+                    detail: sync.running ? syncProgressText(l10n, sync) : null,
+                  )
+                : null,
+            onAction: ref.read(syncEngineProvider.notifier).syncNow,
           ),
           Expanded(child: page),
         ],

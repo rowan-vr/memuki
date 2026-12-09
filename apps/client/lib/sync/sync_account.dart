@@ -304,6 +304,10 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     }
   }
 
+  /// Runs [call] with an access token, as the other requests do.
+  Future<T> authed<T>(Future<T> Function(SyncApi api, String access) call) =>
+      _authed(call);
+
   Future<AccountInfo> account() =>
       _authed((api, access) => api.account(access));
 

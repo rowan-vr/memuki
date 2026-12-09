@@ -169,4 +169,38 @@ void main() {
     );
     expect(find.text('Memuki'), findsOneWidget);
   });
+
+  for (final extended in [false, true]) {
+    testWidgets('NavRail (extended: $extended) ends with an action and its '
+        'detail', (tester) async {
+      var taps = 0;
+      await _pump(
+        tester,
+        Row(
+          children: [
+            NavRail(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onSelected: (_) {},
+              extended: extended,
+              action: const NavDestination(
+                icon: MemukiIcons.sync,
+                label: 'Syncing…',
+                detail: '3 / 21',
+              ),
+              onAction: () => taps++,
+            ),
+          ],
+        ),
+      );
+      expect(find.text('3 / 21'), findsOneWidget);
+      // Pinned below the destinations.
+      expect(
+        tester.getTopLeft(find.text('Syncing…')).dy,
+        greaterThan(tester.getTopLeft(find.text('Decks')).dy),
+      );
+      await tester.tap(find.text('Syncing…'));
+      expect(taps, 1);
+    });
+  }
 }

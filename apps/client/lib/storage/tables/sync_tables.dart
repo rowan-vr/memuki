@@ -43,3 +43,21 @@ class Outbox extends Table {
   @override
   Set<Column> get primaryKey => {entityTable, entityKey};
 }
+
+/// How far each collection is synced. Not synced itself.
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  BlobColumn get collectionId => blob().map(collectionIdConverter)();
+
+  /// The sequence number of the last batch applied from the server.
+  IntColumn get lastSeq => integer().withDefault(const Constant(0))();
+
+  /// The batch being pushed, kept until the server confirms it so a retry
+  /// after a lost response sends the same batch ID, which the server stores
+  /// only once.
+  TextColumn get pendingBatchId => text().nullable()();
+  BlobColumn get pendingData => blob().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {collectionId};
+}

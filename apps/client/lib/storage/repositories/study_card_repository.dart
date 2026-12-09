@@ -361,6 +361,24 @@ class StudyCardRepository {
     return row == null ? null : _state(row);
   }
 
+  /// The scheduling states of every card in [collection], in one query.
+  Future<Map<StudyCardId, SchedulingState>> schedulingStatesIn(
+    CollectionId collection,
+  ) async {
+    final query = _db.select(_db.schedulingStates).join([
+      innerJoin(
+        _db.studyCards,
+        _db.studyCards.id.equalsExp(_db.schedulingStates.studyCardId),
+      ),
+    ])..where(_db.studyCards.collectionId.equalsValue(collection));
+    return {
+      for (final row in await query.get())
+        row.readTable(_db.schedulingStates).studyCardId: _state(
+          row.readTable(_db.schedulingStates),
+        ),
+    };
+  }
+
   /// Replaces a card's scheduling state. The state is a local cache of the
   /// review history and is not synced.
   Future<void> saveSchedulingState(SchedulingState state) =>

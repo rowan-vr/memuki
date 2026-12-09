@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package memuki.sync.v1;
+
+option go_package = "github.com/rowan-vr/memuki/services/sync-server/internal/syncpb";
+
+// The plaintext of a batch's data, which the client encrypts with the
+// collection's key. The server never sees it. A snapshot is the same message
+// with every current row of the collection.
+message SyncBatch {
+  repeated Row rows = 1;
+}
+
+// One synced row in its current state. A newer hlc replaces an older one; a
+// row with an equal or older hlc is ignored.
+message Row {
+  // The local table name, such as "notes".
+  string table = 1;
+  // The row's primary key; composite keys are their parts' bytes concatenated.
+  bytes key = 2;
+  // The HLC timestamp of the row's last change.
+  string hlc = 3;
+  bool deleted = 4;
+  // Every other column by name. A client ignores columns it does not know.
+  map<string, Value> columns = 5;
+}
+
+message Value {
+  oneof kind {
+    int64 integer = 1;
+    double real = 2;
+    string text = 3;
+    bytes blob = 4;
+    // Set for SQL NULL; its value is ignored.
+    bool null_value = 5;
+  }
+}

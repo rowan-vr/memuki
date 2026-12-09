@@ -14,6 +14,7 @@ import '../../sync/proto/memuki/sync/v1/accounts.pb.dart';
 import '../../sync/proto/memuki/sync/v1/keys.pb.dart';
 import '../../sync/sync_account.dart';
 import '../../sync/sync_api.dart';
+import '../../sync/sync_engine.dart';
 import '../../sync/sync_keys.dart';
 import '../components/animations.dart';
 import '../components/buttons.dart';
@@ -116,6 +117,7 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
           await unlock();
           _recovery.clear();
           await _reload();
+          unawaited(ref.read(syncEngineProvider.notifier).syncNow());
         } on Exception catch (e) {
           final error = switch (e) {
             WrongRecoveryKey() => l10n.syncWrongRecoveryKey,
@@ -414,8 +416,23 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     }
   });
 
+  /// Refreshes the account info, such as storage used, after a sync.
+  Future<void> _refreshInfo() async {
+    try {
+      final info = await _sync.account();
+      if (mounted) setState(() => _info = info);
+    } on SyncApiException catch (e) {
+      _log.info('account info not refreshed: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(syncEngineProvider, (before, now) {
+      if ((before?.running ?? false) && !now.running && now.error == null) {
+        _refreshInfo();
+      }
+    });
     final l10n = AppLocalizations.of(context);
     final info = _info;
     final devices = _devices;
@@ -433,6 +450,9 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: Spacing.xl),
+          SectionHeader(title: l10n.syncStatus),
+          const _SyncStatusRow(),
           const SizedBox(height: Spacing.xl),
           SectionHeader(title: l10n.syncRecoveryMethods),
           RowGroup(
@@ -868,6 +888,57 @@ class _SetUp extends StatelessWidget {
 
 /// A recovery key's words, numbered, in three columns read across,
 /// selectable for copying.
+/// What the running sync is doing, for the line under "Syncing…"; null
+/// when there is nothing to count yet.
+String? syncProgressText(AppLocalizations l10n, SyncStatus status) =>
+    switch (status.phase) {
+      SyncPhase.checking => l10n.syncChecking,
+      SyncPhase.downloading => l10n.syncDownloading(status.done, status.total),
+      SyncPhase.uploading when status.total > 0 => l10n.syncUploading(
+        status.done,
+        status.total,
+      ),
+      SyncPhase.uploading => null,
+      SyncPhase.scheduling => l10n.syncScheduling,
+    };
+
+/// How the last sync went, with a button to sync now.
+class _SyncStatusRow extends ConsumerWidget {
+  const _SyncStatusRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final status = ref.watch(syncEngineProvider);
+    final synced = status.lastSynced;
+    return RowGroup(
+      children: [
+        ListRow(
+          title: status.running
+              ? l10n.syncSyncing
+              : synced == null
+              ? l10n.syncNotYet
+              : l10n.syncLastSynced(
+                  DateFormat.jm(l10n.localeName).format(synced),
+                ),
+          subtitle: status.running
+              ? syncProgressText(l10n, status)
+              : status.error != null
+              ? l10n.syncFailed
+              : null,
+          trailing: Button(
+            label: l10n.syncNow,
+            kind: ButtonKind.secondary,
+            onPressed: status.running
+                ? null
+                : ref.read(syncEngineProvider.notifier).syncNow,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _RecoveryWords extends StatelessWidget {
   const _RecoveryWords({required this.words, required this.intro});
 

@@ -34,6 +34,8 @@ const recoverySlotContext = 'memuki recovery slot';
 String collectionKeyContext(String collection) =>
     'memuki collection key $collection';
 String deviceNameContext(String device) => 'memuki device name $device';
+String batchContext(String collection, String batch) =>
+    'memuki batch $collection $batch';
 
 /// A sealed value that can't be opened: the wrong key, another context, or
 /// damaged data.

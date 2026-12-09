@@ -39,7 +39,11 @@ final statsProvider = StreamProvider.autoDispose
       final repository = ref.watch(collectionRepositoryProvider);
       final stats = ref.watch(statsRepositoryProvider);
       final collection = (await ref.watch(collectionsProvider.future))
-          .firstWhere((c) => c.id == collectionId);
+          .where((c) => c.id == collectionId)
+          .firstOrNull;
+      // Gone (replaced by sync on a new device): stays loading until the
+      // screen moves to another collection.
+      if (collection == null) return;
       final decks = deckId == null
           ? null
           : await repository.deckSubtree(deckId);

@@ -3097,4 +3097,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncAddPasskeyDetail => 'Create a new passkey in your browser';
+
+  @override
+  String get syncStatus => 'Sync';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncSyncing => 'Syncing…';
+
+  @override
+  String get syncNotYet => 'Not synced yet';
+
+  @override
+  String syncLastSynced(String time) {
+    return 'Last synced at $time';
+  }
+
+  @override
+  String get syncChecking => 'Checking for changes';
+
+  @override
+  String syncDownloading(int done, int total) {
+    return 'Downloading $done / $total';
+  }
+
+  @override
+  String syncUploading(int done, int total) {
+    return 'Uploading $done / $total';
+  }
+
+  @override
+  String get syncScheduling => 'Updating schedules';
+
+  @override
+  String get syncFailed => 'Couldn\'t sync. Memuki tries again shortly.';
 }
