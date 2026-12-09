@@ -15,6 +15,7 @@ import '../storage/media/media_store.dart';
 import '../storage/providers.dart';
 import '../storage/sync/change_recorder.dart';
 import '../storage/sync/hlc.dart';
+import '../storage/sync/sync_repair.dart';
 import '../storage/sync/sync_store.dart';
 import 'proto/memuki/sync/v1/batches.pb.dart';
 import 'proto/memuki/sync/v1/rows.pb.dart' as pb;
@@ -373,12 +374,15 @@ class SyncEngine extends Notifier<SyncStatus> {
     }
     if (incoming > 0) _phase(SyncPhase.downloading, incoming);
     for (final id in remote) {
-      await _pull(
+      final collection = CollectionId.parse(id);
+      final pulled = await _pull(
         account,
         store,
-        CollectionId.parse(id),
+        collection,
         await account.collectionKey(id),
       );
+      // Before pushing, so the fixes go out in this sync.
+      if (pulled) await SyncRepair(db).run(collection);
     }
     if (drop.isNotEmpty) {
       for (final id in drop) {
@@ -727,12 +731,14 @@ class SyncEngine extends Notifier<SyncStatus> {
   }
 
   /// Applies [collection]'s batches newer than the last one applied.
-  Future<void> _pull(
+  /// Returns whether it applied any rows.
+  Future<bool> _pull(
     SyncAccountNotifier account,
     SyncStore store,
     CollectionId collection,
     Uint8List key,
   ) async {
+    var pulled = false;
     var after = (await store.state(collection))?.lastSeq ?? 0;
     while (true) {
       final BatchPage page;
@@ -741,9 +747,10 @@ class SyncEngine extends Notifier<SyncStatus> {
           (api, access) => api.pull(access, '$collection', after),
         );
       } on SyncApiException catch (e) {
-        if (e.notFound) return; // a key but no batches yet
+        if (e.notFound) return pulled; // a key but no batches yet
         if (!e.gone) rethrow;
         after = await _restore(account, collection, store, key, after);
+        pulled = true;
         continue;
       }
       for (final batch in page.batches) {
@@ -758,9 +765,10 @@ class SyncEngine extends Notifier<SyncStatus> {
           after,
           pb.SyncBatch.fromBuffer(plain).rows,
         );
+        pulled = true;
         _step();
       }
-      if (!page.more) return;
+      if (!page.more) return pulled;
     }
   }
 
