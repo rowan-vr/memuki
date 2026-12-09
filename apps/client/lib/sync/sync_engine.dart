@@ -13,6 +13,9 @@ import '../services/providers.dart';
 import '../storage/database.dart' show MediaAssetRow;
 import '../storage/media/media_store.dart';
 import '../storage/providers.dart';
+import '../storage/sync/change_recorder.dart';
+import '../storage/sync/hlc.dart';
+import '../storage/sync/sync_repair.dart';
 import '../storage/sync/sync_store.dart';
 import 'proto/memuki/sync/v1/batches.pb.dart';
 import 'proto/memuki/sync/v1/rows.pb.dart' as pb;
@@ -34,6 +37,7 @@ class SyncStatus {
     this.phase = SyncPhase.checking,
     this.done = 0,
     this.total = 0,
+    this.clockOffset = Duration.zero,
   });
 
   final bool running;
@@ -55,6 +59,13 @@ class SyncStatus {
   final int done;
   final int total;
 
+  /// How far the device clock is behind the server's, when sync found them
+  /// too far apart and corrects for it.
+  final Duration clockOffset;
+
+  /// The device clock is wrong enough that sync corrects for it.
+  bool get clockWrong => clockOffset.abs() > HlcClock.maxSkew;
+
   bool get pending => outgoing || incoming;
 
   SyncStatus copyWith({
@@ -66,6 +77,7 @@ class SyncStatus {
     SyncPhase? phase,
     int? done,
     int? total,
+    Duration? clockOffset,
   }) => SyncStatus(
     running: running ?? this.running,
     lastSynced: lastSynced ?? this.lastSynced,
@@ -75,6 +87,7 @@ class SyncStatus {
     phase: phase ?? this.phase,
     done: done ?? this.done,
     total: total ?? this.total,
+    clockOffset: clockOffset ?? this.clockOffset,
   );
 }
 
@@ -318,8 +331,24 @@ class SyncEngine extends Notifier<SyncStatus> {
     if (await account.keyState() == SyncKeyState.locked) {
       throw const SyncLocked();
     }
-    final store = SyncStore(ref.read(databaseProvider));
-    final list = await account.authed((api, access) => api.collections(access));
+    final db = ref.read(databaseProvider);
+    await db.ensureOpen(); // loads the clock
+    final store = SyncStore(db);
+    Duration? measured;
+    final list = await account.authed((api, access) async {
+      final list = await api.collections(access);
+      measured = api.clockOffset;
+      return list;
+    });
+    // Before anything is stamped or pulled, so both use the corrected clock.
+    if (measured case final offset?
+        when (offset - db.clock.offset).abs() > HlcClock.maxSkew) {
+      _log.warning('device clock is off from the server by $offset');
+      await ChangeRecorder(db).correctClock(offset);
+    }
+    if (ref.mounted && state.clockOffset != db.clock.offset) {
+      state = state.copyWith(clockOffset: db.clock.offset);
+    }
     await _resetLost(account, store, list.collections);
     final unsynced = ref.read(unsyncedCollectionsProvider);
     final remote = {
@@ -345,12 +374,26 @@ class SyncEngine extends Notifier<SyncStatus> {
     }
     if (incoming > 0) _phase(SyncPhase.downloading, incoming);
     for (final id in remote) {
-      await _pull(
+      final collection = CollectionId.parse(id);
+      final pulled = await _pull(
         account,
         store,
-        CollectionId.parse(id),
+        collection,
         await account.collectionKey(id),
       );
+      // Before pushing, so the fixes go out in this sync.
+      if (pulled.any) {
+        await SyncRepair(db).run(collection);
+        await ref
+            .read(noteServiceProvider)
+            .syncCards(
+              await store.notesToRecard(
+                collection,
+                pulled.rows,
+                all: pulled.restored,
+              ),
+            );
+      }
     }
     if (drop.isNotEmpty) {
       for (final id in drop) {
@@ -699,12 +742,19 @@ class SyncEngine extends Notifier<SyncStatus> {
   }
 
   /// Applies [collection]'s batches newer than the last one applied.
-  Future<void> _pull(
+  /// Returns whether it applied any rows, whether it restored a snapshot,
+  /// and the applied rows that can change which cards notes make.
+  Future<({bool any, bool restored, List<pb.Row> rows})> _pull(
     SyncAccountNotifier account,
     SyncStore store,
     CollectionId collection,
     Uint8List key,
   ) async {
+    var any = false;
+    var restored = false;
+    final rows = <pb.Row>[];
+    ({bool any, bool restored, List<pb.Row> rows}) result() =>
+        (any: any, restored: restored, rows: rows);
     var after = (await store.state(collection))?.lastSeq ?? 0;
     while (true) {
       final BatchPage page;
@@ -713,9 +763,10 @@ class SyncEngine extends Notifier<SyncStatus> {
           (api, access) => api.pull(access, '$collection', after),
         );
       } on SyncApiException catch (e) {
-        if (e.notFound) return; // a key but no batches yet
+        if (e.notFound) return result(); // a key but no batches yet
         if (!e.gone) rethrow;
         after = await _restore(account, collection, store, key, after);
+        any = restored = true;
         continue;
       }
       for (final batch in page.batches) {
@@ -725,16 +776,23 @@ class SyncEngine extends Notifier<SyncStatus> {
           batchContext('$collection', batch.batchId),
         );
         after = batch.seq.toInt();
-        await store.apply(
-          collection,
-          after,
-          pb.SyncBatch.fromBuffer(plain).rows,
-        );
+        final applied = pb.SyncBatch.fromBuffer(plain).rows;
+        await store.apply(collection, after, applied);
+        rows.addAll(applied.where((r) => _recardTables.contains(r.table)));
+        any = true;
         _step();
       }
-      if (!page.more) return;
+      if (!page.more) return result();
     }
   }
+
+  static const _recardTables = {
+    'note_types',
+    'field_definitions',
+    'study_card_templates',
+    'notes',
+    'note_fields',
+  };
 
   /// Pushes [collection]'s outbox: first a batch left from an interrupted
   /// push, then the current rows in batches under the server's size limit.

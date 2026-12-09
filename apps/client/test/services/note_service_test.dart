@@ -290,4 +290,51 @@ void main() {
       [a.id],
     );
   });
+
+  test('syncing cards gives notes the cards a pulled template makes, and '
+      'removes those of a pulled removal', () async {
+    final pair = note({word.id: '猫', meaning.id: 'cat'});
+    await service.createNote(pair, deck.id);
+    // Pulled: another device removed Recall and added Reading; applying rows
+    // changes the note type without its cards.
+    final reading = StudyCardTemplate(
+      id: StudyCardTemplateId.generate(),
+      name: 'Reading',
+      source: '{front | {field Word}}\n{back |}',
+    );
+    await repos.noteTypes.updateNoteType(
+      noteType.copyWith(templates: [recognition, reading]),
+    );
+
+    await service.syncCards({noteType.id: null});
+
+    final cards = await repos.cards.cardsOfNote(pair.id);
+    expect(
+      cards.map((c) => c.templateId),
+      unorderedEquals([recognition.id, reading.id]),
+    );
+    expect(cards.map((c) => c.deckId).toSet(), {deck.id});
+  });
+
+  test('syncing cards only touches the notes listed', () async {
+    final first = note({word.id: '猫', meaning.id: 'cat'});
+    final second = note({word.id: '犬', meaning.id: 'dog'});
+    await service.createNote(first, deck.id);
+    await service.createNote(second, deck.id);
+    final reading = StudyCardTemplate(
+      id: StudyCardTemplateId.generate(),
+      name: 'Reading',
+      source: '{front | {field Word}}\n{back |}',
+    );
+    await repos.noteTypes.updateNoteType(
+      noteType.copyWith(templates: [recognition, recall, reading]),
+    );
+
+    await service.syncCards({
+      noteType.id: {first.id},
+    });
+
+    expect(await repos.cards.cardsOfNote(first.id), hasLength(3));
+    expect(await repos.cards.cardsOfNote(second.id), hasLength(2));
+  });
 }

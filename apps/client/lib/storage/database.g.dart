@@ -7969,8 +7969,20 @@ class $DeviceTable extends Device with TableInfo<$DeviceTable, DeviceRow> {
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Hlc?>($DeviceTable.$converterlastHlcn);
+  static const VerificationMeta _clockOffsetMeta = const VerificationMeta(
+    'clockOffset',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, node, lastHlc];
+  late final GeneratedColumn<int> clockOffset = GeneratedColumn<int>(
+    'clock_offset',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, node, lastHlc, clockOffset];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7993,6 +8005,15 @@ class $DeviceTable extends Device with TableInfo<$DeviceTable, DeviceRow> {
       );
     } else if (isInserting) {
       context.missing(_nodeMeta);
+    }
+    if (data.containsKey('clock_offset')) {
+      context.handle(
+        _clockOffsetMeta,
+        clockOffset.isAcceptableOrUnknown(
+          data['clock_offset']!,
+          _clockOffsetMeta,
+        ),
+      );
     }
     return context;
   }
@@ -8017,6 +8038,10 @@ class $DeviceTable extends Device with TableInfo<$DeviceTable, DeviceRow> {
           data['${effectivePrefix}last_hlc'],
         ),
       ),
+      clockOffset: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clock_offset'],
+      )!,
     );
   }
 
@@ -8039,7 +8064,16 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
   /// The latest timestamp issued, so the clock never goes backwards across
   /// restarts.
   final Hlc? lastHlc;
-  const DeviceRow({required this.id, required this.node, this.lastHlc});
+
+  /// `HlcClock.offset` in milliseconds: how far the device clock is behind
+  /// the sync server's, when sync found them too far apart.
+  final int clockOffset;
+  const DeviceRow({
+    required this.id,
+    required this.node,
+    this.lastHlc,
+    required this.clockOffset,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -8050,6 +8084,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
         $DeviceTable.$converterlastHlcn.toSql(lastHlc),
       );
     }
+    map['clock_offset'] = Variable<int>(clockOffset);
     return map;
   }
 
@@ -8060,6 +8095,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       lastHlc: lastHlc == null && nullToAbsent
           ? const Value.absent()
           : Value(lastHlc),
+      clockOffset: Value(clockOffset),
     );
   }
 
@@ -8072,6 +8108,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       id: serializer.fromJson<int>(json['id']),
       node: serializer.fromJson<String>(json['node']),
       lastHlc: serializer.fromJson<Hlc?>(json['lastHlc']),
+      clockOffset: serializer.fromJson<int>(json['clockOffset']),
     );
   }
   @override
@@ -8081,6 +8118,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       'id': serializer.toJson<int>(id),
       'node': serializer.toJson<String>(node),
       'lastHlc': serializer.toJson<Hlc?>(lastHlc),
+      'clockOffset': serializer.toJson<int>(clockOffset),
     };
   }
 
@@ -8088,16 +8126,21 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     int? id,
     String? node,
     Value<Hlc?> lastHlc = const Value.absent(),
+    int? clockOffset,
   }) => DeviceRow(
     id: id ?? this.id,
     node: node ?? this.node,
     lastHlc: lastHlc.present ? lastHlc.value : this.lastHlc,
+    clockOffset: clockOffset ?? this.clockOffset,
   );
   DeviceRow copyWithCompanion(DeviceCompanion data) {
     return DeviceRow(
       id: data.id.present ? data.id.value : this.id,
       node: data.node.present ? data.node.value : this.node,
       lastHlc: data.lastHlc.present ? data.lastHlc.value : this.lastHlc,
+      clockOffset: data.clockOffset.present
+          ? data.clockOffset.value
+          : this.clockOffset,
     );
   }
 
@@ -8106,45 +8149,52 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     return (StringBuffer('DeviceRow(')
           ..write('id: $id, ')
           ..write('node: $node, ')
-          ..write('lastHlc: $lastHlc')
+          ..write('lastHlc: $lastHlc, ')
+          ..write('clockOffset: $clockOffset')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, node, lastHlc);
+  int get hashCode => Object.hash(id, node, lastHlc, clockOffset);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DeviceRow &&
           other.id == this.id &&
           other.node == this.node &&
-          other.lastHlc == this.lastHlc);
+          other.lastHlc == this.lastHlc &&
+          other.clockOffset == this.clockOffset);
 }
 
 class DeviceCompanion extends UpdateCompanion<DeviceRow> {
   final Value<int> id;
   final Value<String> node;
   final Value<Hlc?> lastHlc;
+  final Value<int> clockOffset;
   const DeviceCompanion({
     this.id = const Value.absent(),
     this.node = const Value.absent(),
     this.lastHlc = const Value.absent(),
+    this.clockOffset = const Value.absent(),
   });
   DeviceCompanion.insert({
     this.id = const Value.absent(),
     required String node,
     this.lastHlc = const Value.absent(),
+    this.clockOffset = const Value.absent(),
   }) : node = Value(node);
   static Insertable<DeviceRow> custom({
     Expression<int>? id,
     Expression<String>? node,
     Expression<String>? lastHlc,
+    Expression<int>? clockOffset,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (node != null) 'node': node,
       if (lastHlc != null) 'last_hlc': lastHlc,
+      if (clockOffset != null) 'clock_offset': clockOffset,
     });
   }
 
@@ -8152,11 +8202,13 @@ class DeviceCompanion extends UpdateCompanion<DeviceRow> {
     Value<int>? id,
     Value<String>? node,
     Value<Hlc?>? lastHlc,
+    Value<int>? clockOffset,
   }) {
     return DeviceCompanion(
       id: id ?? this.id,
       node: node ?? this.node,
       lastHlc: lastHlc ?? this.lastHlc,
+      clockOffset: clockOffset ?? this.clockOffset,
     );
   }
 
@@ -8174,6 +8226,9 @@ class DeviceCompanion extends UpdateCompanion<DeviceRow> {
         $DeviceTable.$converterlastHlcn.toSql(lastHlc.value),
       );
     }
+    if (clockOffset.present) {
+      map['clock_offset'] = Variable<int>(clockOffset.value);
+    }
     return map;
   }
 
@@ -8182,7 +8237,8 @@ class DeviceCompanion extends UpdateCompanion<DeviceRow> {
     return (StringBuffer('DeviceCompanion(')
           ..write('id: $id, ')
           ..write('node: $node, ')
-          ..write('lastHlc: $lastHlc')
+          ..write('lastHlc: $lastHlc, ')
+          ..write('clockOffset: $clockOffset')
           ..write(')'))
         .toString();
   }
@@ -17714,11 +17770,13 @@ typedef $$DeviceTableCreateCompanionBuilder = DeviceCompanion Function({
   Value<int> id,
   required String node,
   Value<Hlc?> lastHlc,
+  Value<int> clockOffset,
 });
 typedef $$DeviceTableUpdateCompanionBuilder = DeviceCompanion Function({
   Value<int> id,
   Value<String> node,
   Value<Hlc?> lastHlc,
+  Value<int> clockOffset,
 });
 
 class $$DeviceTableFilterComposer
@@ -17745,6 +17803,11 @@ class $$DeviceTableFilterComposer
         column: $table.lastHlc,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get clockOffset => $composableBuilder(
+    column: $table.clockOffset,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$DeviceTableOrderingComposer
@@ -17770,6 +17833,11 @@ class $$DeviceTableOrderingComposer
     column: $table.lastHlc,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get clockOffset => $composableBuilder(
+    column: $table.clockOffset,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DeviceTableAnnotationComposer
@@ -17789,6 +17857,11 @@ class $$DeviceTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Hlc?, String> get lastHlc =>
       $composableBuilder(column: $table.lastHlc, builder: (column) => column);
+
+  GeneratedColumn<int> get clockOffset => $composableBuilder(
+    column: $table.clockOffset,
+    builder: (column) => column,
+  );
 }
 
 class $$DeviceTableTableManager
@@ -17820,16 +17893,30 @@ class $$DeviceTableTableManager
               $$DeviceTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$DeviceTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            Value<String> node = const Value.absent(),
-            Value<Hlc?> lastHlc = const Value.absent(),
-          }) => DeviceCompanion(id: id, node: node, lastHlc: lastHlc),
-          createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            required String node,
-            Value<Hlc?> lastHlc = const Value.absent(),
-          }) => DeviceCompanion.insert(id: id, node: node, lastHlc: lastHlc),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> node = const Value.absent(),
+                Value<Hlc?> lastHlc = const Value.absent(),
+                Value<int> clockOffset = const Value.absent(),
+              }) => DeviceCompanion(
+                id: id,
+                node: node,
+                lastHlc: lastHlc,
+                clockOffset: clockOffset,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String node,
+                Value<Hlc?> lastHlc = const Value.absent(),
+                Value<int> clockOffset = const Value.absent(),
+              }) => DeviceCompanion.insert(
+                id: id,
+                node: node,
+                lastHlc: lastHlc,
+                clockOffset: clockOffset,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

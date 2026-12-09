@@ -3,6 +3,7 @@ import 'package:memuki/domain/ids.dart';
 import 'package:memuki/domain/review.dart';
 import 'package:memuki/scheduler/schedulers.dart';
 import 'package:memuki/services/review_service.dart';
+import 'package:memuki/storage/converters.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/sync/sync_store.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/rows.pb.dart' as pb;
@@ -231,6 +232,45 @@ void main() {
     expect(await storeA.collections(), isEmpty);
     expect(await count(a.db, 'SELECT * FROM notes'), 0);
     expect(await count(a.db, 'SELECT * FROM outbox'), 0);
+  });
+
+  group('notes to give cards after a pull', () {
+    test('a changed template means every note of its type', () async {
+      final template = seeded.noteType.templates.first.id;
+      final work = await storeA.notesToRecard(seeded.id, [
+        pb.Row(
+          table: 'study_card_templates',
+          key: studyCardTemplateIdConverter.toSql(template),
+        ),
+      ]);
+      expect(work, {seeded.noteType.id: null});
+    });
+
+    test('changed notes and field values mean those notes', () async {
+      final (first, _) = await seeded.addNote('猫');
+      final (second, _) = await seeded.addNote('犬');
+      final field = seeded.noteType.fields.first.id;
+      final work = await storeA.notesToRecard(seeded.id, [
+        pb.Row(table: 'notes', key: noteIdConverter.toSql(first.id)),
+        pb.Row(
+          table: 'note_fields',
+          key: [
+            ...noteIdConverter.toSql(second.id),
+            ...fieldDefinitionIdConverter.toSql(field),
+          ],
+        ),
+        pb.Row(table: 'decks', key: deckIdConverter.toSql(seeded.deck.id)),
+      ]);
+      expect(work, {
+        seeded.noteType.id: {first.id, second.id},
+      });
+    });
+
+    test('a restored snapshot means every note', () async {
+      expect(await storeA.notesToRecard(seeded.id, const [], all: true), {
+        seeded.noteType.id: null,
+      });
+    });
   });
 }
 

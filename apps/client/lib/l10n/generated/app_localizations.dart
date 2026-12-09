@@ -4917,6 +4917,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server needs an update'**
   String get syncServerOutdatedShort;
+
+  /// Sync page: warning when the device clock disagrees with the sync server's by an hour or more.
+  ///
+  /// In en, this message translates to:
+  /// **'Your device\'s clock is off by about {count, plural, =1{1 hour} other{{count} hours}}'**
+  String syncClockOffHours(int count);
+
+  /// Sync page: warning when the device clock disagrees with the sync server's by under an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Your device\'s clock is off by about {count, plural, =1{1 minute} other{{count} minutes}}'**
+  String syncClockOffMinutes(int count);
+
+  /// Sync page: explanation under the clock warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync corrects for it, but times Memuki shows may be off. Set the time in your system settings.'**
+  String get syncClockOffDetail;
+
+  /// Sync page: explanation under the clock warning when the difference looks like a wrong time zone (a whole number of hours or quarter hours).
+  ///
+  /// In en, this message translates to:
+  /// **'Sync corrects for it, but times Memuki shows may be off. Check the time zone in your system settings.'**
+  String get syncClockOffTimeZone;
+
+  /// Navigation rail: warning in place of the sync button when the device clock disagrees with the sync server's, so the order of changes may be wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync unreliable'**
+  String get syncUnreliable;
+
+  /// Navigation rail: second line of the Sync unreliable warning, an hour or more.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock is off by about {count, plural, =1{1 hour} other{{count} hours}}'**
+  String syncClockOffShortHours(int count);
+
+  /// Navigation rail: second line of the Sync unreliable warning, under an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock is off by about {count, plural, =1{1 minute} other{{count} minutes}}'**
+  String syncClockOffShortMinutes(int count);
 }
 
 class _AppLocalizationsDelegate
