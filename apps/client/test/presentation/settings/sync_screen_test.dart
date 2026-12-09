@@ -93,6 +93,25 @@ class FakeSync extends SyncAccountNotifier {
   Future<String?> deviceName(Device device) async => null;
 
   var slots = KeySlotList(slots: [KeySlot(kind: 'recovery')]);
+  final otherDevices = <Device>[];
+  var enrollmentIsWaiting = true;
+
+  @override
+  Future<String> startEnrollment() =>
+      _do('startEnrollment', () => 'ABCD-EFGH-JKMN');
+
+  @override
+  Future<bool> enrollmentWaiting() async => enrollmentIsWaiting;
+
+  @override
+  Future<void> endEnrollment() => _do('endEnrollment', () {});
+
+  @override
+  Future<void> unlockWithCode(String text) => _do('unlock code $text', () {
+    if (text == 'NNNN-NNNN-NNNN') throw const NoEnrollment();
+    if (text != 'ABCD-EFGH-JKMN') throw const WrongEnrollmentCode();
+    keys = SyncKeyState.unlocked;
+  });
   List<String>? words;
 
   @override
@@ -133,6 +152,7 @@ class FakeSync extends SyncAccountNotifier {
           kind: DeviceKind.DEVICE_KIND_WEB,
           lastSeenAt: _at(Duration.zero),
         ),
+        ...otherDevices,
       ],
     ),
   );
@@ -442,5 +462,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Finish signing in in your browser.'), findsNothing);
     expect(find.textContaining("didn't work"), findsNothing);
+  });
+
+  syncTest('shows a code for another device until it is used', (tester) async {
+    final fake = await _openSync(tester, signedIn: true);
+    await _tap(tester, find.text('Enroll'));
+    expect(fake.calls.last, 'startEnrollment');
+    expect(find.text('Enroll other device'), findsOne);
+    expect(find.text('ABCD-EFGH-JKMN'), findsOne);
+    expect(find.textContaining('Expires in'), findsOne);
+
+    fake.enrollmentIsWaiting = false;
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('The other device is unlocked'), findsOne);
+    await _tap(tester, find.text('Close'));
+    // Used: nothing left to end.
+    expect(fake.calls, isNot(contains('endEnrollment')));
+  });
+
+  syncTest('closing the code ends the enrollment', (tester) async {
+    final fake = await _openSync(tester, signedIn: true);
+    await _tap(tester, find.text('Enroll'));
+    await tester.pump(const Duration(seconds: 3));
+    await _tap(tester, find.text('Close'));
+    expect(fake.calls.last, 'endEnrollment');
+  });
+
+  syncTest('a locked device unlocks with a code from another', (tester) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      setUp: (f) => f
+        ..keys = SyncKeyState.locked
+        ..otherDevices.add(
+          Device(
+            id: 'laptop',
+            kind: DeviceKind.DEVICE_KIND_APP,
+            lastSeenAt: _at(Duration.zero),
+          ),
+        ),
+    );
+    // No passkey slot: another device is the main way.
+    expect(find.text('Use your passkey'), findsNothing);
+    await _tap(tester, find.text('Use another device'));
+    expect(find.text('Code from your other device'), findsOne);
+
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await _tap(tester, find.text('Unlock'));
+    expect(find.textContaining("isn't the code"), findsOne);
+    await tester.enterText(find.byType(TextField), 'nnnnnnnnnnnn');
+    await _tap(tester, find.text('Unlock'));
+    expect(find.textContaining('No device is showing a code'), findsOne);
+
+    await tester.enterText(find.byType(TextField), 'abcdefghjkmn');
+    await _tap(tester, find.text('Unlock'));
+    expect(fake.calls, contains('unlock code ABCD-EFGH-JKMN'));
+    expect(find.text('Recovery methods'), findsOne);
   });
 }

@@ -96,4 +96,44 @@ void main() {
       throwsA(isA<SealException>()),
     );
   });
+
+  test('enrollment codes read back however they are typed', () {
+    final code = newEnrollmentCode();
+    expect(code, matches(RegExp(r'^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$')));
+    expect(enrollmentCode(code), code.replaceAll('-', ''));
+    expect(enrollmentCode(' ${code.toLowerCase()} '), code.replaceAll('-', ''));
+    expect(enrollmentCode('OIL0-1111-2222'), '011011112222');
+    expect(enrollmentCode('ABCD-EFGH'), isNull);
+    expect(enrollmentCode('UUUU-UUUU-UUUU'), isNull);
+  });
+
+  test('a typed enrollment code is shown in capitals with dashes', () {
+    expect(formatEnrollmentCode(''), '');
+    expect(formatEnrollmentCode('e2ms'), 'E2MS');
+    expect(formatEnrollmentCode('e2mse'), 'E2MS-E');
+    // Backspace over a dash removes it rather than putting it back.
+    expect(formatEnrollmentCode('E2MS-'), 'E2MS');
+    expect(formatEnrollmentCode('oil u!'), '011');
+    expect(formatEnrollmentCode('e2msewgcd3pyXX'), 'E2MS-EWGC-D3PY');
+  });
+
+  test('an enrollment opens with its code and account only', () async {
+    final dataKey = newKey();
+    final code = newEnrollmentCode();
+    final sealed = await wrapForEnrollment(dataKey, code, 'account');
+    final typed = enrollmentCode(code)!;
+    expect(await unwrapEnrollment(sealed, typed, 'account'), dataKey);
+    await expectLater(
+      unwrapEnrollment(sealed, typed, 'other'),
+      throwsA(isA<SealException>()),
+    );
+    await expectLater(
+      unwrapEnrollment(sealed, enrollmentCode(newEnrollmentCode())!, 'account'),
+      throwsA(isA<SealException>()),
+    );
+    await expectLater(
+      unwrapEnrollment([9], typed, 'account'),
+      throwsA(isA<SealException>()),
+    );
+  });
 }
