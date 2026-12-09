@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -222,13 +223,14 @@ Future<FakeSync> _openSync(
   void Function(FakeSync)? setUp,
   MemukiDatabase? database,
   DevicePreferences? preferences,
+  List<Override> overrides = const [],
 }) async {
   final fake = FakeSync(signedIn: signedIn);
   setUp?.call(fake);
   if (verified) fake.info.verifiedUntil = _at(const Duration(minutes: 5));
   await tester.pumpApp(
     size: const Size(1280, 1800),
-    overrides: [syncAccountProvider.overrideWith(() => fake)],
+    overrides: [syncAccountProvider.overrideWith(() => fake), ...overrides],
     database: database,
     preferences: preferences,
   );
@@ -334,6 +336,21 @@ void main() {
       expect(find.text('This device'), findsOneWidget);
     });
   }
+
+  syncTest('warns while the device clock is corrected', (tester) async {
+    await _openSync(
+      tester,
+      signedIn: true,
+      overrides: [syncEngineProvider.overrideWith(_ClockOffEngine.new)],
+    );
+    expect(
+      find.text("Your device's clock is off by about 2 hours"),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Check the time zone'), findsOneWidget);
+    expect(find.text('Sync unreliable'), findsOneWidget);
+    expect(find.text('Clock is off by about 2 hours'), findsOneWidget);
+  });
 
   syncTest('signs in with a passkey', (tester) async {
     final fake = await _openSync(tester);
@@ -674,4 +691,13 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+/// Sync as it stands on a device whose clock is two hours fast.
+class _ClockOffEngine extends SyncEngine {
+  @override
+  SyncStatus build() => const SyncStatus(clockOffset: Duration(hours: -2));
+
+  @override
+  Future<void> syncNow() async {}
 }
