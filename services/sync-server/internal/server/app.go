@@ -149,9 +149,16 @@ func (s *server) checkProof(r *http.Request, proof *syncpb.ProviderProof) (prove
 	return proven{Identity: &identity}, err
 }
 
-// loopback reports whether u is an http address on this machine, the only
-// place an app's sign-in code may be sent.
-func loopback(u *url.URL) bool {
+// mobileRedirect is where the Android and iOS apps receive their sign-in
+// code: their own URL scheme, per RFC 8252 section 7.1.
+const mobileRedirect = "net.memuki.memuki:/callback"
+
+// appRedirectOK reports whether an app's sign-in code may be sent to u: an
+// http address on this machine, or the mobile apps' scheme.
+func appRedirectOK(u *url.URL) bool {
+	if u.String() == mobileRedirect {
+		return true
+	}
 	switch u.Hostname() {
 	case "127.0.0.1", "::1", "localhost":
 		return u.Scheme == "http" && u.Port() != "" && u.User == nil && u.Fragment == ""
@@ -160,8 +167,7 @@ func loopback(u *url.URL) bool {
 }
 
 // appBegin starts a browser sign-in for an app: the provider sends the
-// browser back to the callback, which passes a code to the app's loopback
-// redirect_uri.
+// browser back to the callback, which passes a code to the app's redirect_uri.
 func (s *server) appBegin(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("provider") == "passkey" {
 		s.appPasskeyPage(w, r)
@@ -170,7 +176,7 @@ func (s *server) appBegin(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	p := s.provider(r.PathValue("provider"))
 	redirect, err := url.Parse(q.Get("redirect_uri"))
-	if p == nil || err != nil || !loopback(redirect) || q.Get("state") == "" || len(q.Get("code_challenge")) != 43 {
+	if p == nil || err != nil || !appRedirectOK(redirect) || q.Get("state") == "" || len(q.Get("code_challenge")) != 43 {
 		http.NotFound(w, r)
 		return
 	}
@@ -181,7 +187,7 @@ func (s *server) appBegin(w http.ResponseWriter, r *http.Request) {
 }
 
 // appCallback keeps the verified identity for the app and sends the browser
-// to the app's loopback address with a code for it.
+// to the app's redirect address with a code for it.
 func (s *server) appCallback(w http.ResponseWriter, r *http.Request, p *oidc.Provider, identity oidc.Identity, start oidc.Start) {
 	data, _ := json.Marshal(appChallenge{Provider: p.ID, Identity: &identity, Challenge: start.App.Challenge})
 	code, err := s.accounts.SaveChallenge(r.Context(), data)

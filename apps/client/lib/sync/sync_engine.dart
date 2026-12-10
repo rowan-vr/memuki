@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
@@ -209,10 +210,25 @@ class SyncEngine extends Notifier<SyncStatus> {
       if (outgoing && !first) _schedule(_debounce);
       first = false;
     });
-    final check = Timer.periodic(_check, (_) => _checkIncoming());
+    var check = Timer.periodic(_check, (_) => _checkIncoming());
+    final lifecycle = AppLifecycleListener(
+      // Back in front: catch up now, then check every minute again.
+      onShow: () {
+        check.cancel();
+        check = Timer.periodic(_check, (_) => _checkIncoming());
+        _schedule(Duration.zero);
+      },
+      // Leaving: send what is waiting while the OS still lets the app run,
+      // and stop checking until it comes back.
+      onHide: () {
+        check.cancel();
+        if (state.outgoing) unawaited(syncNow());
+      },
+    );
     ref.onDispose(() {
       changes.cancel();
       check.cancel();
+      lifecycle.dispose();
       _timer?.cancel();
     });
     _schedule(Duration.zero);
