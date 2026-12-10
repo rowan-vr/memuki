@@ -13,10 +13,12 @@ import '../developer/developer_tools_provider.dart';
 import '../routing/router.dart';
 import '../settings/sync_account_sections.dart';
 import '../theme/breakpoints.dart';
+import 'native_tab_bar.dart';
 
 /// The app frame around the top-level destinations.
 ///
-/// Uses a [NavBar] along the bottom of compact windows, a [NavRail] on
+/// Uses a [NavBar] along the bottom of compact windows (the phone's own tab
+/// bar on Android and iOS, see [NativeTabBar]), a [NavRail] on
 /// medium windows, and an extended rail with the app's name on expanded
 /// windows.
 ///
@@ -58,6 +60,21 @@ class AppShell extends ConsumerWidget {
     final page = SwitchTransition(value: selected, child: navigationShell);
 
     final windowSize = WindowSize.of(context);
+    if (windowSize == WindowSize.compact && NativeTabBar.supported) {
+      return Scaffold(
+        body: NativeTabBar(
+          // Five at most, as the platforms' guidelines ask: Developer opens
+          // from a row in Settings instead, which stays selected for it.
+          tabs: [
+            for (final (i, name) in _nativeIcons.take(5).indexed)
+              (icon: name, label: destinations[i].label),
+          ],
+          selectedIndex: selected.clamp(0, 4),
+          onSelected: _goBranch,
+          child: page,
+        ),
+      );
+    }
     if (windowSize == WindowSize.compact) {
       return Scaffold(
         body: page,
@@ -112,6 +129,16 @@ class AppShell extends ConsumerWidget {
       ),
     );
   }
+
+  /// The destinations' icons on a [NativeTabBar], in branch order.
+  static const _nativeIcons = [
+    'home',
+    'decks',
+    'browse',
+    'stats',
+    'settings',
+    'developer',
+  ];
 
   /// Switches branch. Selecting the current destination again returns to the
   /// branch's initial location.

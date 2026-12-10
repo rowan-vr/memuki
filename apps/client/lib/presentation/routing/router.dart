@@ -23,6 +23,7 @@ import '../settings/shortcuts_screen.dart';
 import '../settings/storage_screen.dart';
 import '../settings/sync_screen.dart';
 import '../shell/app_shell.dart';
+import '../shell/native_tab_bar.dart';
 import '../stats/stats_screen.dart';
 import '../study/review_screen.dart';
 
@@ -32,7 +33,11 @@ part 'router.g.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = GoRouter(navigatorKey: rootNavigatorKey, routes: $appRoutes);
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    routes: $appRoutes,
+    observers: [ref.watch(coveringPagesProvider)],
+  );
   ref.onDispose(router.dispose);
   return router;
 });

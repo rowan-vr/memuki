@@ -14,11 +14,14 @@ import '../components/panel.dart';
 import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
+import '../developer/developer_tools_provider.dart';
 import '../import/anki_import_dialog.dart';
 import '../note_types/note_types_screen.dart';
 import '../presets/presets_screen.dart';
 import '../routing/router.dart';
+import '../shell/native_tab_bar.dart';
 import '../theme/app_theme.dart';
+import '../theme/breakpoints.dart';
 import '../theme/spacing.dart';
 import 'appearance_settings.dart';
 import 'backup_actions.dart';
@@ -198,6 +201,21 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // Phones' tab bars have no room for Developer (see AppShell).
+                if (ref.watch(developerToolsProvider) &&
+                    NativeTabBar.supported &&
+                    WindowSize.of(context) == WindowSize.compact) ...[
+                  const SizedBox(height: Spacing.xl),
+                  RowGroup(
+                    children: [
+                      ListRow(
+                        leading: Icon(MemukiIcons.developer, color: muted),
+                        title: 'Developer',
+                        onTap: () => const DeveloperRoute().go(context),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: Spacing.xl),
                 SelectableText(
                   l10n.settingsVersion(appVersion),

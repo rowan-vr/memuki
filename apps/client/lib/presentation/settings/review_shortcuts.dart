@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -156,6 +159,12 @@ class ReviewShortcuts {
 }
 
 /// The review keys for this device, saved in its preferences.
+/// Whether to show keys next to actions. Phones have no keyboard to press
+/// them on, so they don't.
+// shortcut: a phone with a keyboard attached sees no hints either; check
+// for one if anyone asks.
+final showShortcutKeys = kIsWeb || !(Platform.isAndroid || Platform.isIOS);
+
 final reviewShortcutsProvider =
     NotifierProvider<ReviewShortcutsNotifier, ReviewShortcuts>(
       ReviewShortcutsNotifier.new,

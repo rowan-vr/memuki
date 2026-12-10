@@ -23,6 +23,7 @@ import '../components/segmented_choice.dart';
 import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
 import '../theme/app_theme.dart';
+import '../theme/breakpoints.dart';
 import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -238,7 +239,12 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
       maxWidth: PageWidth.standard,
       title: l10n.navDecks,
       body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
+        // Phones need the width for deck names.
+        padding: EdgeInsets.all(
+          WindowSize.of(context) == WindowSize.compact
+              ? Spacing.md
+              : Spacing.lg,
+        ),
         children: [
           PageWidth(
             maxWidth: PageWidth.standard,
@@ -500,7 +506,7 @@ class _DeckRow extends StatelessWidget {
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: depth * Spacing.lg),
+          SizedBox(width: depth * Spacing.md),
           SizedBox.square(
             dimension: MediaQuery.textScalerOf(context).scale(28),
             child: switch (collapsed) {
@@ -658,7 +664,8 @@ class _Count extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: MediaQuery.textScalerOf(context).scale(40),
+    width: MediaQuery.textScalerOf(context)
+        .scale(WindowSize.of(context) == WindowSize.compact ? 32 : 40),
     child: Text(
       '$count',
       textAlign: TextAlign.end,
