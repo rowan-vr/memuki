@@ -47,11 +47,21 @@ func TestLoadWithoutFile(t *testing.T) {
 	}
 }
 
+func TestLoadIgnoresUnknownFields(t *testing.T) {
+	fake := oidctest.New(t, "client", "subject")
+	providers, err := Load(context.Background(), writeConfig(t, `{"gogle": {}, "oidc": [{"name": "IdP", "issuer": "`+fake.URL+`", "client_id": "client", "newer": "x"}]}`), "https://x")
+	if err != nil || len(providers) != 1 || providers[0].oauth.ClientID != "client" {
+		t.Errorf("providers = %v, err = %v", providers, err)
+	}
+	if _, err := Load(context.Background(), writeConfig(t, `{"oidc": "nope", "gogle": {}}`), "https://x"); err == nil {
+		t.Error("a wrong type after an unknown field was accepted")
+	}
+}
+
 func TestLoadRejectsBadConfig(t *testing.T) {
 	fake := oidctest.New(t, "client", "subject")
 	generic := `{"name": "IdP", "issuer": "` + fake.URL + `", "client_id": "client"}`
 	for name, tc := range map[string]struct{ json, publicURL, want string }{
-		"unknown field":       {`{"gogle": {}}`, "https://x", "unknown field"},
 		"no public URL":       {`{"oidc": [` + generic + `]}`, "", "MEMUKI_PUBLIC_URL"},
 		"no issuer":           {`{"oidc": [{"name": "IdP", "client_id": "c"}]}`, "https://x", "name and an issuer"},
 		"no client ID":        {`{"oidc": [{"name": "IdP", "issuer": "` + fake.URL + `"}]}`, "https://x", "client_id"},

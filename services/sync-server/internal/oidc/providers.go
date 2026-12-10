@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"regexp"
 	"slices"
@@ -112,7 +113,17 @@ func Load(ctx context.Context, path, publicURL string) ([]*Provider, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		// A field this version doesn't know, such as from a config written for
+		// a newer one, or a typo: warn and start without it. The strict decoder
+		// stops at the first, so only that one is named.
+		if !strings.HasPrefix(err.Error(), "json: unknown field") {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		slog.Warn("ignoring unknown field in the providers file", "file", path, "err", err)
+		cfg = fileConfig{}
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	if publicURL == "" {
 		return nil, errors.New("MEMUKI_PUBLIC_URL is not set; providers need it for their callback URL")
