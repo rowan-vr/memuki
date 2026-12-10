@@ -10,10 +10,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/channel.dart';
 import '../storage/providers.dart';
+import '../storage/sync/sync_store.dart';
 import 'oauth.dart';
 import 'proto/memuki/sync/v1/accounts.pb.dart';
 import 'proto/memuki/sync/v1/keys.pb.dart';
 import 'sync_api.dart';
+import 'sync_engine.dart';
 import 'sync_keys.dart';
 
 final _log = Logger('sync.account');
@@ -24,6 +26,9 @@ final defaultSyncServer = Uri.parse('https://sync.memuki.app');
 const _serverKey = 'sync.server';
 const _accountKey = 'sync.account';
 const _deviceKey = 'sync.device';
+
+/// The server and account this device's sync progress belongs to.
+const _syncedWithKey = 'sync.syncedWith';
 const _refreshKey = '${channelPrefix}sync.refreshToken';
 const _methodKey = 'sync.method';
 const _signedInKey = 'sync.signedInAt';
@@ -310,6 +315,18 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await prefs.setString(_methodKey, method);
     await prefs.setString(_signedInKey, now.toIso8601String());
     await prefs.setString(_accountKey, session.accountId);
+    // Another account or server (or one from before this was recorded): the
+    // progress kept from the last one would make its collections look
+    // deleted from this one, so every collection starts over and uploads.
+    final syncedWith = '$server ${session.accountId}';
+    if (prefs.getString(_syncedWithKey) != syncedWith) {
+      final store = SyncStore(ref.read(databaseProvider));
+      for (final collection in await store.collections()) {
+        await store.reset(collection);
+      }
+      await ref.read(unsyncedCollectionsProvider.notifier).clear();
+      await prefs.setString(_syncedWithKey, syncedWith);
+    }
     state = SyncAccount(
       server: server,
       accountId: session.accountId,

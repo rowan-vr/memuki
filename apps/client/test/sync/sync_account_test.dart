@@ -11,17 +11,22 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 import 'package:memuki/storage/providers.dart';
+import 'package:memuki/storage/sync/sync_store.dart';
 import 'package:memuki/sync/oauth.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/accounts.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/info.pb.dart';
 import 'package:memuki/sync/proto/memuki/sync/v1/keys.pb.dart';
 import 'package:memuki/sync/sync_account.dart';
 import 'package:memuki/sync/sync_api.dart';
+import 'package:memuki/sync/sync_engine.dart';
 import 'package:memuki/sync/sync_keys.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
+import '../helpers/test_database.dart';
 
 final server = Uri.parse('https://sync.test');
 const idp = 'https://idp.test';
@@ -86,13 +91,16 @@ class FakeServer {
   /// The server refuses the next passkey.
   var refusePasskey = false;
 
+  /// The account the next sign-in gets.
+  var accountId = 'account';
+
   Session session() => Session(
     accessToken: 'access-${++sessions}',
     accessExpiresAt: Timestamp.fromDateTime(
       DateTime.now().add(Duration(minutes: expired ? 0 : 5)),
     ),
     refreshToken: 'refresh-$sessions',
-    accountId: 'account',
+    accountId: accountId,
     deviceId: 'device',
   );
 
@@ -312,6 +320,7 @@ void main() {
   bool? passkeysAvailable;
   late FakeServer fake;
   late MemoryDevicePreferences prefs;
+  late MemukiDatabase db;
   late ProviderContainer container;
 
   SyncAccountNotifier sync() => container.read(syncAccountProvider.notifier);
@@ -320,6 +329,7 @@ void main() {
   ProviderContainer newContainer() => ProviderContainer(
     overrides: [
       devicePreferencesProvider.overrideWithValue(prefs),
+      databaseProvider.overrideWithValue(db),
       syncHttpClientProvider.overrideWithValue(MockClient(fake.handle)),
       openBrowserProvider.overrideWithValue(fake.open),
     ],
@@ -336,6 +346,8 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     fake = FakeServer();
     prefs = MemoryDevicePreferences();
+    db = openTestDatabase();
+    addTearDown(db.close);
     container = newContainer();
     addTearDown(() => container.dispose());
   });
@@ -358,6 +370,29 @@ void main() {
     addTearDown(restarted.dispose);
     expect(restarted.read(syncAccountProvider)!.accountId, 'account');
     expect(restarted.read(syncAccountProvider.notifier).server, server);
+  });
+
+  test('signing in to another account starts sync over; signing in to the '
+      'same one again keeps it', () async {
+    final seeded = await Repositories(db).seedCollection();
+    final store = SyncStore(db);
+    final unsynced = container.read(unsyncedCollectionsProvider.notifier);
+    await sync().signIn(server, dex);
+    await store.setEpoch(seeded.id, 7);
+    await SyncStore(db).clearPushed(await store.outboxRows(seeded.id));
+    await unsynced.stop(seeded.id);
+
+    await sync().signOut();
+    await sync().signIn(server, dex);
+    expect(await store.state(seeded.id), isNotNull);
+    expect(container.read(unsyncedCollectionsProvider), {seeded.id});
+
+    await sync().signOut();
+    fake.accountId = 'other';
+    await sync().signIn(server, dex);
+    expect(await store.state(seeded.id), isNull);
+    expect(await store.outboxRows(seeded.id), isNotEmpty);
+    expect(container.read(unsyncedCollectionsProvider), isEmpty);
   });
 
   test('signs in through the server page for other providers', () async {

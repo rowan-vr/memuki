@@ -702,6 +702,8 @@ class Snapshot extends $pb.GeneratedMessage {
 }
 
 /// GET /v1/collections/{id}/media: the collection's uploaded media files.
+/// With ?staged=1, also those being uploaded, with their staged chunks, so a
+/// client can resume uploads without asking about each file.
 class MediaList extends $pb.GeneratedMessage {
   factory MediaList({
     $core.Iterable<MediaObject>? objects,

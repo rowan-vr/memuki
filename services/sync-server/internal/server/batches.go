@@ -251,14 +251,16 @@ func mediaIndex(r *http.Request) (int, bool) {
 }
 
 func (s *server) mediaList(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
-	list, err := s.batches.MediaList(r.Context(), c.Account(), c.Device, r.PathValue("id"))
+	// Older clients take every listed file as uploaded: they don't ask.
+	staged := r.URL.Query().Get("staged") == "1"
+	list, err := s.batches.MediaList(r.Context(), c.Account(), c.Device, r.PathValue("id"), staged)
 	if err != nil {
 		batchError(w, r, err)
 		return
 	}
 	res := &syncpb.MediaList{}
 	for _, o := range list {
-		res.Objects = append(res.Objects, &syncpb.MediaObject{Id: o.ID, Chunks: uint32(o.Chunks), Bytes: uint64(o.Bytes), Committed: true})
+		res.Objects = append(res.Objects, mediaObject(o))
 	}
 	writeProto(w, res)
 }
@@ -269,11 +271,15 @@ func (s *server) media(w http.ResponseWriter, r *http.Request, c *auth.Claims) {
 		batchError(w, r, err)
 		return
 	}
+	writeProto(w, mediaObject(o))
+}
+
+func mediaObject(o batches.MediaObject) *syncpb.MediaObject {
 	res := &syncpb.MediaObject{Id: o.ID, Chunks: uint32(o.Chunks), Bytes: uint64(o.Bytes), Committed: o.Chunks > 0}
 	for _, i := range o.Staged {
 		res.Staged = append(res.Staged, uint32(i))
 	}
-	writeProto(w, res)
+	return res
 }
 
 func (s *server) putMediaChunk(w http.ResponseWriter, r *http.Request, c *auth.Claims) {

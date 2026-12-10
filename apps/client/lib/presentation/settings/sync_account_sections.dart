@@ -26,6 +26,7 @@ import '../components/buttons.dart';
 import '../components/dialogs.dart';
 import '../components/icon_badge.dart';
 import '../components/icons.dart';
+import '../components/indicators.dart';
 import '../components/notice.dart';
 import '../components/panel.dart';
 import '../components/rows.dart';
@@ -563,7 +564,25 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     if (info == null || devices == null) {
       // The account couldn't load: show why sync fails instead of nothing.
       final error = ref.watch(syncEngineProvider).error;
-      if (error == null) return const SizedBox.shrink();
+      if (error == null) {
+        return const Padding(
+          padding: EdgeInsets.only(top: Spacing.xl),
+          child: Skeleton(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBar(width: 0.3),
+                SizedBox(height: Spacing.md),
+                SkeletonBar(height: 120),
+                SizedBox(height: Spacing.xl),
+                SkeletonBar(width: 0.3),
+                SizedBox(height: Spacing.md),
+                SkeletonBar(height: 80),
+              ],
+            ),
+          ),
+        );
+      }
       final (title, body) = switch (error) {
         SyncProtocolMismatch(serverOlder: true) => (
           l10n.syncServerOutdatedTitle,
@@ -1104,6 +1123,9 @@ class _SyncStatusRow extends ConsumerWidget {
                   SyncProtocolMismatch(serverOlder: true) =>
                     l10n.syncServerOutdated,
                   SyncProtocolMismatch() => l10n.syncAppOutdated,
+                  SyncLocked() => l10n.syncFailedLocked,
+                  // No answer at all: the request never got there.
+                  SyncApiException(status: null) => l10n.syncFailedOffline,
                   _ => l10n.syncFailed,
                 },
           trailing: Button(

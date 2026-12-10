@@ -540,6 +540,8 @@ func (x *Snapshot) GetBytes() uint64 {
 }
 
 // GET /v1/collections/{id}/media: the collection's uploaded media files.
+// With ?staged=1, also those being uploaded, with their staged chunks, so a
+// client can resume uploads without asking about each file.
 type MediaList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Objects       []*MediaObject         `protobuf:"bytes,1,rep,name=objects,proto3" json:"objects,omitempty"`
