@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -35,7 +36,10 @@ final mobileRedirect = Uri.parse('net.memuki.memuki://callback');
 
 /// Whether sign-in comes back through [mobileRedirect] rather than a
 /// loopback address.
-bool get usesAppScheme => Platform.isAndroid || Platform.isIOS;
+bool get usesAppScheme =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 /// Opens [url] in the browser and returns the query it sends back to the
 /// app, once its state matches: through the system sign-in sheet on mobile,

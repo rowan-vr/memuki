@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -552,6 +553,46 @@ void main() {
     expect(a.container.read(syncEngineProvider).pending, isTrue);
   });
 
+  test('pushes waiting changes when the app leaves the screen, and catches '
+      'up when it comes back', () async {
+    final binding = TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(
+      () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    final a = await device('a');
+    final seeded = await a.repos.seedCollection();
+    final (note, _) = await seeded.addNote('from a');
+    await sync(a.container);
+    final b = await device('b');
+    await sync(b.container);
+    await pumpEventQueue();
+
+    // Waits 30 s after a change, unless the app is leaving.
+    final pushed = server.pushes.length;
+    await seeded.addNote('later');
+    await pumpEventQueue();
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await _eventually(
+      () async => !a.container.read(syncEngineProvider).outgoing,
+    );
+    expect(server.pushes.length, greaterThan(pushed));
+
+    // Back on screen, it pulls without waiting for the minute check.
+    final field = seeded.noteType.fields.first.id;
+    await b.repos.notes.updateNote(note.copyWith(fields: {field: 'from b'}));
+    await sync(b.container);
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _eventually(
+      () async =>
+          (await a.repos.notes.note(note.id))!.fields[field] == 'from b',
+    );
+  });
+
   test('a device uploads a snapshot once its batches grow large, and a new '
       'device starts from it', () async {
     server.bigBatches = true;
@@ -778,4 +819,13 @@ void main() {
       expect(await b.files.contains(seeded.id, asset.hash), isTrue);
     });
   });
+}
+
+/// Waits up to a second for [done], which the engine reaches on its own.
+Future<void> _eventually(Future<bool> Function() done) async {
+  for (var i = 0; i < 100; i++) {
+    if (await done()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail('timed out');
 }
