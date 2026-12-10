@@ -132,9 +132,13 @@ class AuthSession: NSObject, ASWebAuthenticationPresentationContextProviding,
     let result = pending
     pending = nil
     if let apple = authorization.credential as? ASAuthorizationAppleIDCredential {
-      return result?(apple.identityToken.flatMap { String(data: $0, encoding: .utf8) } as Any)
+      result?(apple.identityToken.flatMap { String(data: $0, encoding: .utf8) } as Any)
+      return
     }
-    guard #available(iOS 16.0, *) else { return result?(nil) }
+    guard #available(iOS 16.0, *) else {
+      result?(nil)
+      return
+    }
     var response: [String: Any]
     var id = Data()
     var prf: SymmetricKey?
@@ -156,7 +160,8 @@ class AuthSession: NSObject, ASWebAuthenticationPresentationContextProviding,
       ]
       if #available(iOS 18.0, *) { prf = c.prf?.first }
     } else {
-      return result?(FlutterError(code: "failed", message: "unexpected credential", details: nil))
+      result?(FlutterError(code: "failed", message: "unexpected credential", details: nil))
+      return
     }
     let credential: [String: Any] = [
       "id": id.base64URL, "rawId": id.base64URL, "type": "public-key",

@@ -215,7 +215,8 @@ const iosPasskeyDomains = {
 Future<bool> systemPasskeysFor(AuthMethods methods) async =>
     usesAppScheme &&
     methods.nativePasskeys &&
-    (!Platform.isIOS || iosPasskeyDomains.contains(methods.passkeyRpId)) &&
+    (defaultTargetPlatform != TargetPlatform.iOS ||
+        iosPasskeyDomains.contains(methods.passkeyRpId)) &&
     await systemPasskeysAvailable();
 
 /// Whether this device has a system passkey API the app can use.
