@@ -40,6 +40,7 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
@@ -57,4 +58,8 @@ flutter {
 dependencies {
     // Custom Tabs for sign-in (MainActivity).
     implementation("androidx.browser:browser:1.8.0")
+    // Sign in with Google (MainActivity).
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

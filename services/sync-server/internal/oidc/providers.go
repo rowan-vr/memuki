@@ -45,6 +45,9 @@ type Provider struct {
 
 	// The desktop app's own client, if it has one.
 	DesktopClientID, DesktopClientSecret string
+	// The mobile apps' own sign-ins, as AuthProvider sends them.
+	IOSClientID, AndroidClientID string
+	IOSNative                    bool
 	// appAudiences are the clients whose ID tokens apps may sign in with: the
 	// desktop client, and the mobile ones (Google's iOS client, the web client
 	// Google's Android sign-in issues tokens for, Apple's bundle ID).
@@ -70,6 +73,10 @@ type clientConfig struct {
 type googleConfig struct {
 	clientConfig
 	IOSClientID string `json:"ios_client_id"`
+	// AndroidClientID is the Android OAuth client (package name and signing
+	// certificates). Android's tokens are issued for the web client, so only
+	// its presence matters: it turns on native sign-in in the Android app.
+	AndroidClientID string `json:"android_client_id"`
 }
 
 type appleConfig struct {
@@ -193,6 +200,10 @@ func google(ctx context.Context, c *googleConfig, redirect string) (*Provider, e
 		return nil, err
 	}
 	p.addAppAudience(c.IOSClientID)
+	p.IOSClientID = c.IOSClientID
+	if c.AndroidClientID != "" {
+		p.AndroidClientID = c.ClientID
+	}
 	// Android's sign-in issues tokens for the web client. A token from the web
 	// sign-in can't be replayed this way: app sign-ins need a nonce from
 	// OidcNonce.
@@ -242,6 +253,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	p.oauth.Endpoint.AuthStyle = oauth2.AuthStyleInParams
 	p.clientSecret = func() (string, error) { return appleSecret(c, key, time.Now()) }
 	p.addAppAudience(c.BundleID)
+	p.IOSNative = c.BundleID != ""
 	return p, nil
 }
 

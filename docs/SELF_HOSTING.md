@@ -43,7 +43,7 @@ People sign in with the providers you configure in `config/providers.json` next 
 {
   "google":    { "client_id": "…", "client_secret": "…",
                  "desktop_client_id": "…", "desktop_client_secret": "…",
-                 "ios_client_id": "…" },
+                 "ios_client_id": "…", "android_client_id": "…" },
   "microsoft": { "client_id": "…", "client_secret": "…",
                  "desktop_client_id": "…" },
   "apple":     { "client_id": "…", "team_id": "…", "key_id": "…",
@@ -72,7 +72,7 @@ A provider without `desktop_client_id`, and Apple always, signs the desktop app 
 
 The mobile apps reuse these clients where they can:
 
-- **Google:** `ios_client_id` is an OAuth client of type *iOS* for the app's bundle ID. Android needs no key here: Google's Android sign-in issues tokens for the web `client_id`, which the server accepts from apps too. Register an *Android* client for the app's package name and signing certificate in the same Google Cloud project.
+- **Google:** `ios_client_id` is an OAuth client of type *iOS* for the app's bundle ID. `android_client_id` is an OAuth client of type *Android* in the same Google Cloud project, for the package name `net.memuki.memuki` and the SHA-1 of each signing certificate (Play app signing, upload, debug). Google's Android sign-in issues tokens for the web `client_id`, which the server accepts from apps too; setting `android_client_id` only tells the app to use it. Without these, the mobile apps sign in to Google through the server's page.
 - **Microsoft:** add the redirect URI `net.memuki.memuki://callback` to the same *Mobile and desktop applications* platform; `desktop_client_id` stays the same.
 - **Apple:** `bundle_id` is the app's bundle ID, for Sign in with Apple in the iOS and macOS app.
 - **Generic OIDC:** the same public client, with the redirect URI `net.memuki.memuki://callback` added.

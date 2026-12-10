@@ -173,6 +173,9 @@ const AuthProvider$json = {
     {'1': 'client_id', '3': 4, '4': 1, '5': 9, '10': 'clientId'},
     {'1': 'client_secret', '3': 5, '4': 1, '5': 9, '10': 'clientSecret'},
     {'1': 'native', '3': 6, '4': 1, '5': 8, '10': 'native'},
+    {'1': 'ios_client_id', '3': 7, '4': 1, '5': 9, '10': 'iosClientId'},
+    {'1': 'android_client_id', '3': 8, '4': 1, '5': 9, '10': 'androidClientId'},
+    {'1': 'ios_native', '3': 9, '4': 1, '5': 8, '10': 'iosNative'},
   ],
 };
 
@@ -180,7 +183,9 @@ const AuthProvider$json = {
 final $typed_data.Uint8List authProviderDescriptor = $convert.base64Decode(
     'CgxBdXRoUHJvdmlkZXISDgoCaWQYASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSFgoGaX'
     'NzdWVyGAMgASgJUgZpc3N1ZXISGwoJY2xpZW50X2lkGAQgASgJUghjbGllbnRJZBIjCg1jbGll'
-    'bnRfc2VjcmV0GAUgASgJUgxjbGllbnRTZWNyZXQSFgoGbmF0aXZlGAYgASgIUgZuYXRpdmU=');
+    'bnRfc2VjcmV0GAUgASgJUgxjbGllbnRTZWNyZXQSFgoGbmF0aXZlGAYgASgIUgZuYXRpdmUSIg'
+    'oNaW9zX2NsaWVudF9pZBgHIAEoCVILaW9zQ2xpZW50SWQSKgoRYW5kcm9pZF9jbGllbnRfaWQY'
+    'CCABKAlSD2FuZHJvaWRDbGllbnRJZBIdCgppb3NfbmF0aXZlGAkgASgIUglpb3NOYXRpdmU=');
 
 @$core.Deprecated('Use oidcNonceDescriptor instead')
 const OidcNonce$json = {

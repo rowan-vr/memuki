@@ -504,6 +504,9 @@ class AuthProvider extends $pb.GeneratedMessage {
     $core.String? clientId,
     $core.String? clientSecret,
     $core.bool? native,
+    $core.String? iosClientId,
+    $core.String? androidClientId,
+    $core.bool? iosNative,
   }) {
     final result = AuthProvider._();
     if (id != null) result.id = id;
@@ -512,6 +515,9 @@ class AuthProvider extends $pb.GeneratedMessage {
     if (clientId != null) result.clientId = clientId;
     if (clientSecret != null) result.clientSecret = clientSecret;
     if (native != null) result.native = native;
+    if (iosClientId != null) result.iosClientId = iosClientId;
+    if (androidClientId != null) result.androidClientId = androidClientId;
+    if (iosNative != null) result.iosNative = iosNative;
     return result;
   }
 
@@ -534,6 +540,9 @@ class AuthProvider extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'clientId')
     ..aOS(5, _omitFieldNames ? '' : 'clientSecret')
     ..aOB(6, _omitFieldNames ? '' : 'native')
+    ..aOS(7, _omitFieldNames ? '' : 'iosClientId')
+    ..aOS(8, _omitFieldNames ? '' : 'androidClientId')
+    ..aOB(9, _omitFieldNames ? '' : 'iosNative')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -621,6 +630,38 @@ class AuthProvider extends $pb.GeneratedMessage {
   $core.bool hasNative() => $_has(5);
   @$pb.TagNumber(6)
   void clearNative() => $_clearField(6);
+
+  /// Google's iOS client: the iOS app signs in with it itself, redirected to
+  /// its reversed ID, such as com.googleusercontent.apps.123:/oauthredirect.
+  @$pb.TagNumber(7)
+  $core.String get iosClientId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set iosClientId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIosClientId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIosClientId() => $_clearField(7);
+
+  /// The client Android's Credential Manager issues the ID token for (Google's
+  /// web client), set once the server has an Android client registered.
+  @$pb.TagNumber(8)
+  $core.String get androidClientId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set androidClientId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAndroidClientId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAndroidClientId() => $_clearField(8);
+
+  /// Whether the iOS app uses the system's own sign-in (Sign in with Apple).
+  @$pb.TagNumber(9)
+  $core.bool get iosNative => $_getBF(8);
+  @$pb.TagNumber(9)
+  set iosNative($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasIosNative() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearIosNative() => $_clearField(9);
 }
 
 /// POST /v1/auth/oidc/nonce: a nonce for one app sign-in, valid for five

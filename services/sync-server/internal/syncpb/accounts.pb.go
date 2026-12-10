@@ -449,7 +449,15 @@ type AuthProvider struct {
 	// to POST /v1/auth/oidc. Otherwise (Apple off Apple devices) it opens
 	// /account/app/{id} in the browser and exchanges the code it gets back at
 	// POST /v1/auth/code.
-	Native        bool `protobuf:"varint,6,opt,name=native,proto3" json:"native,omitempty"`
+	Native bool `protobuf:"varint,6,opt,name=native,proto3" json:"native,omitempty"`
+	// Google's iOS client: the iOS app signs in with it itself, redirected to
+	// its reversed ID, such as com.googleusercontent.apps.123:/oauthredirect.
+	IosClientId string `protobuf:"bytes,7,opt,name=ios_client_id,json=iosClientId,proto3" json:"ios_client_id,omitempty"`
+	// The client Android's Credential Manager issues the ID token for (Google's
+	// web client), set once the server has an Android client registered.
+	AndroidClientId string `protobuf:"bytes,8,opt,name=android_client_id,json=androidClientId,proto3" json:"android_client_id,omitempty"`
+	// Whether the iOS app uses the system's own sign-in (Sign in with Apple).
+	IosNative     bool `protobuf:"varint,9,opt,name=ios_native,json=iosNative,proto3" json:"ios_native,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -522,6 +530,27 @@ func (x *AuthProvider) GetClientSecret() string {
 func (x *AuthProvider) GetNative() bool {
 	if x != nil {
 		return x.Native
+	}
+	return false
+}
+
+func (x *AuthProvider) GetIosClientId() string {
+	if x != nil {
+		return x.IosClientId
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetAndroidClientId() string {
+	if x != nil {
+		return x.AndroidClientId
+	}
+	return ""
+}
+
+func (x *AuthProvider) GetIosNative() bool {
+	if x != nil {
+		return x.IosNative
 	}
 	return false
 }
@@ -1050,14 +1079,18 @@ const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
 	"\adevices\x18\x01 \x03(\v2\x16.memuki.sync.v1.DeviceR\adevices\"e\n" +
 	"\vAuthMethods\x12:\n" +
 	"\tproviders\x18\x01 \x03(\v2\x1c.memuki.sync.v1.AuthProviderR\tproviders\x12\x1a\n" +
-	"\bpasskeys\x18\x02 \x01(\bR\bpasskeys\"\xa4\x01\n" +
+	"\bpasskeys\x18\x02 \x01(\bR\bpasskeys\"\x93\x02\n" +
 	"\fAuthProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06issuer\x18\x03 \x01(\tR\x06issuer\x12\x1b\n" +
 	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12#\n" +
 	"\rclient_secret\x18\x05 \x01(\tR\fclientSecret\x12\x16\n" +
-	"\x06native\x18\x06 \x01(\bR\x06native\"!\n" +
+	"\x06native\x18\x06 \x01(\bR\x06native\x12\"\n" +
+	"\rios_client_id\x18\a \x01(\tR\viosClientId\x12*\n" +
+	"\x11android_client_id\x18\b \x01(\tR\x0fandroidClientId\x12\x1d\n" +
+	"\n" +
+	"ios_native\x18\t \x01(\bR\tiosNative\"!\n" +
 	"\tOidcNonce\x12\x14\n" +
 	"\x05nonce\x18\x01 \x01(\tR\x05nonce\"k\n" +
 	"\x11OidcSignInRequest\x12\x1a\n" +

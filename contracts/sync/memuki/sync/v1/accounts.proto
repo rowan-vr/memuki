@@ -80,6 +80,14 @@ message AuthProvider {
   // /account/app/{id} in the browser and exchanges the code it gets back at
   // POST /v1/auth/code.
   bool native = 6;
+  // Google's iOS client: the iOS app signs in with it itself, redirected to
+  // its reversed ID, such as com.googleusercontent.apps.123:/oauthredirect.
+  string ios_client_id = 7;
+  // The client Android's Credential Manager issues the ID token for (Google's
+  // web client), set once the server has an Android client registered.
+  string android_client_id = 8;
+  // Whether the iOS app uses the system's own sign-in (Sign in with Apple).
+  bool ios_native = 9;
 }
 
 // POST /v1/auth/oidc/nonce: a nonce for one app sign-in, valid for five
