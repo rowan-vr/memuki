@@ -1,0 +1,38 @@
+# Temporary: renders the Liquid Glass app icon with Icon Composer's ictool so
+# it can be checked without a Mac. Remove before merging feat/logo.
+name: Icon preview
+
+on:
+  pull_request:
+    paths:
+      - apps/client/ios/Runner/AppIcon.icon/**
+      - .github/workflows/icon-preview.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Render the icon
+        run: |
+          ictool="$(find /Applications/Xcode.app/Contents -name ictool -type f | head -1)"
+          echo "ictool: $ictool"
+          "$ictool" --help || true
+          mkdir -p preview
+          for rendition in Default Dark TintedLight TintedDark ClearLight ClearDark; do
+            "$ictool" apps/client/ios/Runner/AppIcon.icon --export-preview iOS "$rendition" 1024 1024 1 -45 "preview/$rendition.png" \
+              || echo "::warning::$rendition failed"
+          done
+          ls -la preview
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: icon-preview
+          path: preview/
+          if-no-files-found: warn
