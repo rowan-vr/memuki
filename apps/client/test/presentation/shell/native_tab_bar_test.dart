@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,10 +78,12 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      showDialog<void>(
-        context: tester.element(find.text('shell')),
-        barrierColor: const Color(0x80000000),
-        builder: (_) => const Text('dialog'),
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.text('shell')),
+          barrierColor: const Color(0x80000000),
+          builder: (_) => const Text('dialog'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(pages.covered.value, isFalse);
@@ -226,9 +230,11 @@ void main() {
       await pump(tester);
       final navigator = rootNavigatorKey.currentState!;
 
-      showDialog<void>(
-        context: tester.element(find.byKey(const Key('page'))),
-        builder: (_) => const Text('dialog'),
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byKey(const Key('page'))),
+          builder: (_) => const Text('dialog'),
+        ),
       );
       await tester.pumpAndSettle();
       final dimmed = calls.lastWhere((c) => c.method == 'show');
