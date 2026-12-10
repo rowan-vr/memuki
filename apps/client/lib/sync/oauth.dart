@@ -44,21 +44,28 @@ bool get usesAppScheme =>
 /// Opens [url] in the browser and returns the query it sends back to the
 /// app, once its state matches: through the system sign-in sheet on mobile,
 /// to a loopback address on desktop, where [open] shows the page.
+/// [appRedirect] replaces [mobileRedirect] for a client that has its own.
 Future<Map<String, String>> _redirect(
   Uri Function(Uri redirect, String state) url,
-  Future<void> Function(Uri) open,
-) => usesAppScheme ? _appScheme(url) : _loopback(url, open);
+  Future<void> Function(Uri) open, {
+  Uri? appRedirect,
+}) => usesAppScheme
+    ? _appScheme(url, appRedirect ?? mobileRedirect)
+    : _loopback(url, open);
+
+const _auth = MethodChannel('memuki/auth');
 
 Future<Map<String, String>> _appScheme(
   Uri Function(Uri redirect, String state) url,
+  Uri redirect,
 ) async {
   final state = _random();
   final String? back;
   try {
-    back = await const MethodChannel('memuki/auth').invokeMethod<String>(
-      'authenticate',
-      {'url': '${url(mobileRedirect, state)}'},
-    );
+    back = await _auth.invokeMethod<String>('authenticate', {
+      'url': '${url(redirect, state)}',
+      'scheme': redirect.scheme,
+    });
   } on PlatformException catch (e) {
     throw SignInCancelled(e.message ?? e.code);
   }
@@ -106,12 +113,18 @@ void cancelBrowserSignIn() => _waiting?.close(force: true);
 
 /// Signs in with [provider] in the browser using the app's own client, and
 /// returns the ID token. [nonce] comes from the sync server, which checks it.
+/// [clientId] and [appRedirect] replace the desktop client, for a mobile
+/// client with its own redirect (Google's iOS client, which has no secret).
 Future<String> providerIdToken(
   AuthProvider provider,
   String nonce,
   Future<void> Function(Uri) open, {
   required http.Client client,
+  String? clientId,
+  Uri? appRedirect,
 }) async {
+  final id = clientId ?? provider.clientId;
+  final secret = clientId == null ? provider.clientSecret : '';
   final config = jsonDecode(
     (await client.get(
       Uri.parse(
@@ -122,21 +135,25 @@ Future<String> providerIdToken(
   ) as Map<String, dynamic>;
   final pkce = newPkce();
   late Uri redirect;
-  final query = await _redirect((uri, state) {
-    redirect = uri;
-    return Uri.parse(config['authorization_endpoint'] as String).replace(
-      queryParameters: {
-        'client_id': provider.clientId,
-        'response_type': 'code',
-        'scope': 'openid',
-        'redirect_uri': '$uri',
-        'state': state,
-        'nonce': nonce,
-        'code_challenge': pkce.challenge,
-        'code_challenge_method': 'S256',
-      },
-    );
-  }, open);
+  final query = await _redirect(
+    (uri, state) {
+      redirect = uri;
+      return Uri.parse(config['authorization_endpoint'] as String).replace(
+        queryParameters: {
+          'client_id': id,
+          'response_type': 'code',
+          'scope': 'openid',
+          'redirect_uri': '$uri',
+          'state': state,
+          'nonce': nonce,
+          'code_challenge': pkce.challenge,
+          'code_challenge_method': 'S256',
+        },
+      );
+    },
+    open,
+    appRedirect: appRedirect,
+  );
   final code = query['code'];
   if (code == null) throw SignInCancelled(query['error']);
   final response = await client.post(
@@ -145,9 +162,8 @@ Future<String> providerIdToken(
       'grant_type': 'authorization_code',
       'code': code,
       'redirect_uri': '$redirect',
-      'client_id': provider.clientId,
-      if (provider.clientSecret.isNotEmpty)
-        'client_secret': provider.clientSecret,
+      'client_id': id,
+      if (secret.isNotEmpty) 'client_secret': secret,
       'code_verifier': pkce.verifier,
     },
   );
@@ -156,6 +172,30 @@ Future<String> providerIdToken(
     throw SignInCancelled('token endpoint: ${response.body}');
   }
   return token;
+}
+
+/// Google's redirect for its iOS client [clientId]: the reversed client ID
+/// as a scheme.
+Uri googleIosRedirect(String clientId) =>
+    Uri.parse('${clientId.split('.').reversed.join('.')}:/oauthredirect');
+
+/// Signs in with the system's own sign-in ("google" on Android, "apple" on
+/// iOS) and returns the ID token, with [nonce] in it.
+Future<String> systemIdToken(
+  String method,
+  String nonce, {
+  String? clientId,
+}) async {
+  try {
+    final token = await _auth.invokeMethod<String>(method, {
+      'nonce': nonce,
+      'clientId': ?clientId,
+    });
+    if (token == null) throw const SignInCancelled('no ID token');
+    return token;
+  } on PlatformException catch (e) {
+    throw SignInCancelled(e.message ?? e.code);
+  }
 }
 
 /// Signs in on the sync server's own page in the browser, for providers the

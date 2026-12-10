@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"regexp"
 	"slices"
@@ -45,6 +46,9 @@ type Provider struct {
 
 	// The desktop app's own client, if it has one.
 	DesktopClientID, DesktopClientSecret string
+	// The mobile apps' own sign-ins, as AuthProvider sends them.
+	IOSClientID, AndroidClientID string
+	IOSNative                    bool
 	// appAudiences are the clients whose ID tokens apps may sign in with: the
 	// desktop client, and the mobile ones (Google's iOS client, the web client
 	// Google's Android sign-in issues tokens for, Apple's bundle ID).
@@ -70,6 +74,10 @@ type clientConfig struct {
 type googleConfig struct {
 	clientConfig
 	IOSClientID string `json:"ios_client_id"`
+	// AndroidClientID is the Android OAuth client (package name and signing
+	// certificates). Android's tokens are issued for the web client, so only
+	// its presence matters: it turns on native sign-in in the Android app.
+	AndroidClientID string `json:"android_client_id"`
 }
 
 type appleConfig struct {
@@ -105,7 +113,17 @@ func Load(ctx context.Context, path, publicURL string) ([]*Provider, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		// A field this version doesn't know, such as from a config written for
+		// a newer one, or a typo: warn and start without it. The strict decoder
+		// stops at the first, so only that one is named.
+		if !strings.HasPrefix(err.Error(), "json: unknown field") {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		slog.Warn("ignoring unknown field in the providers file", "file", path, "err", err)
+		cfg = fileConfig{}
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	if publicURL == "" {
 		return nil, errors.New("MEMUKI_PUBLIC_URL is not set; providers need it for their callback URL")
@@ -187,12 +205,22 @@ func (p *Provider) addAppAudience(id string) {
 	}
 }
 
+// The issuers of Google and Apple; tests point them at a fake provider.
+var (
+	googleIssuer = "https://accounts.google.com"
+	appleIssuer  = "https://appleid.apple.com"
+)
+
 func google(ctx context.Context, c *googleConfig, redirect string) (*Provider, error) {
-	p, err := discover(ctx, "google", "Google", "https://accounts.google.com", &c.clientConfig, redirect, false)
+	p, err := discover(ctx, "google", "Google", googleIssuer, &c.clientConfig, redirect, false)
 	if err != nil {
 		return nil, err
 	}
 	p.addAppAudience(c.IOSClientID)
+	p.IOSClientID = c.IOSClientID
+	if c.AndroidClientID != "" {
+		p.AndroidClientID = c.ClientID
+	}
 	// Android's sign-in issues tokens for the web client. A token from the web
 	// sign-in can't be replayed this way: app sign-ins need a nonce from
 	// OidcNonce.
@@ -232,7 +260,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	if c.TeamID == "" || c.KeyID == "" {
 		return nil, errors.New("Apple: team_id and key_id are required")
 	}
-	p, err := discover(ctx, "apple", "Apple", "https://appleid.apple.com", &clientConfig{ClientID: c.ClientID}, redirect, false)
+	p, err := discover(ctx, "apple", "Apple", appleIssuer, &clientConfig{ClientID: c.ClientID}, redirect, false)
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +270,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	p.oauth.Endpoint.AuthStyle = oauth2.AuthStyleInParams
 	p.clientSecret = func() (string, error) { return appleSecret(c, key, time.Now()) }
 	p.addAppAudience(c.BundleID)
+	p.IOSNative = c.BundleID != ""
 	return p, nil
 }
 

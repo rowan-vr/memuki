@@ -50,6 +50,7 @@ func (s *server) authMethods(w http.ResponseWriter, _ *http.Request) {
 		methods.Providers = append(methods.Providers, &syncpb.AuthProvider{
 			Id: p.ID, Name: p.Name, Issuer: p.Issuer(),
 			ClientId: p.DesktopClientID, ClientSecret: p.DesktopClientSecret, Native: p.Native(),
+			IosClientId: p.IOSClientID, AndroidClientId: p.AndroidClientID, IosNative: p.IOSNative,
 		})
 	}
 	methods.Passkeys = s.opts.Passkeys != nil

@@ -147,17 +147,11 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// server to check.
   Future<ProviderProof> _proof(SyncApi api, AuthProvider provider) async {
     final open = ref.read(openBrowserProvider);
-    // shortcut: Google's desktop client takes only loopback redirects, so
-    // mobile uses the server page for Google until its native sign-in lands.
-    if (provider.native && !(usesAppScheme && provider.id == 'google')) {
+    final idToken = _nativeSignIn(provider, open);
+    if (idToken != null) {
       return ProviderProof(
         provider: provider.id,
-        idToken: await providerIdToken(
-          provider,
-          await api.oidcNonce(),
-          open,
-          client: _client,
-        ),
+        idToken: await idToken(await api.oidcNonce()),
       );
     }
     final code = await browserCode(
@@ -170,6 +164,38 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
       code: code.code,
       codeVerifier: code.verifier,
     );
+  }
+
+  /// How this device signs in with [provider] itself, for an ID token with
+  /// the server's nonce in it; null when only the server's page can.
+  Future<String> Function(String nonce)? _nativeSignIn(
+    AuthProvider provider,
+    Future<void> Function(Uri) open,
+  ) {
+    final platform = usesAppScheme ? defaultTargetPlatform : null;
+    if (platform == TargetPlatform.android &&
+        provider.androidClientId.isNotEmpty) {
+      return (nonce) =>
+          systemIdToken('google', nonce, clientId: provider.androidClientId);
+    }
+    if (platform == TargetPlatform.iOS && provider.iosNative) {
+      return (nonce) => systemIdToken('apple', nonce);
+    }
+    if (platform == TargetPlatform.iOS && provider.iosClientId.isNotEmpty) {
+      return (nonce) => providerIdToken(
+        provider,
+        nonce,
+        open,
+        client: _client,
+        clientId: provider.iosClientId,
+        appRedirect: googleIosRedirect(provider.iosClientId),
+      );
+    }
+    // Google's desktop client takes only loopback redirects.
+    if (provider.native && !(usesAppScheme && provider.id == 'google')) {
+      return (nonce) => providerIdToken(provider, nonce, open, client: _client);
+    }
+    return null;
   }
 
   /// A passkey ceremony on [api]'s server page in the browser, in [mode],

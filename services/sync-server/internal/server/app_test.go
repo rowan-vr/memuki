@@ -80,13 +80,15 @@ func ageDevice(t *testing.T, pool *pgxpool.Pool, session *syncpb.Session) {
 
 func TestAuthMethods(t *testing.T) {
 	_, p := appProvider(t)
+	p.IOSClientID, p.AndroidClientID, p.IOSNative = "ios", "web", true
 	h := New(unreachable(t), nil, Options{Providers: []*oidc.Provider{p}, Passkeys: relyingParty(t)})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, newRequest("GET", "/v1/auth/methods", nil))
 	methods := decode(t, rec, &syncpb.AuthMethods{})
 	got := methods.GetProviders()
 	if len(got) != 1 || got[0].GetId() != "test" || got[0].GetClientId() != "desktop" || !got[0].GetNative() ||
-		got[0].GetIssuer() != p.Issuer() || !methods.GetPasskeys() {
+		got[0].GetIssuer() != p.Issuer() || !methods.GetPasskeys() ||
+		got[0].GetIosClientId() != "ios" || got[0].GetAndroidClientId() != "web" || !got[0].GetIosNative() {
 		t.Errorf("methods = %v", methods)
 	}
 }
