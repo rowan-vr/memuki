@@ -3222,6 +3222,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncContinueWithPasskey => 'Continue with a passkey';
 
   @override
+  String get syncCreateWithPasskey => 'Create an account with a passkey';
+
+  @override
   String get syncUsePasskey => 'Use a passkey';
 
   @override

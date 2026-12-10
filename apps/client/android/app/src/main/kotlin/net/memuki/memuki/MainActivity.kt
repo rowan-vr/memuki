@@ -2,13 +2,21 @@ package net.memuki.memuki
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.CancellationSignal
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.credentials.CredentialManager
+import androidx.credentials.CreateCredentialResponse
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.CredentialManagerCallback
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -27,7 +35,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // "authenticate" opens a sign-in page in a Custom Tab and answers with
         // the URL the page sends back to the app's scheme. "google" signs in
-        // with Credential Manager and answers with the ID token.
+        // with Credential Manager and answers with the ID token. "passkey"
+        // creates or uses a passkey for WebAuthn options in JSON and answers
+        // with the credential in JSON.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "memuki/auth")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -39,9 +49,51 @@ class MainActivity : FlutterActivity() {
                             .launchUrl(this, Uri.parse(call.argument<String>("url")))
                     }
                     "google" -> google(call.argument<String>("clientId")!!, call.argument<String>("nonce")!!, result)
+                    "passkeyAvailable" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                    "passkey" -> passkey(call.argument<Boolean>("create")!!, call.argument<String>("options")!!, result)
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun passkey(create: Boolean, options: String, result: MethodChannel.Result) {
+        val manager = CredentialManager.create(this)
+        if (create) {
+            manager.createCredentialAsync(
+                this, CreatePublicKeyCredentialRequest(options), CancellationSignal(), mainExecutor,
+                object : CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> {
+                    override fun onResult(response: CreateCredentialResponse) {
+                        val json = (response as? CreatePublicKeyCredentialResponse)?.registrationResponseJson
+                        if (json != null) result.success(mapOf("credential" to json))
+                        else result.error("failed", "not a passkey: ${response.type}", null)
+                    }
+
+                    override fun onError(e: CreateCredentialException) {
+                        val code = if (e is CreateCredentialCancellationException) "cancelled" else "failed"
+                        result.error(code, e.message ?: e.type, null)
+                    }
+                },
+            )
+            return
+        }
+        manager.getCredentialAsync(
+            this, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options))), CancellationSignal(), mainExecutor,
+            object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                override fun onResult(response: GetCredentialResponse) {
+                    val credential = response.credential
+                    if (credential is PublicKeyCredential) {
+                        result.success(mapOf("credential" to credential.authenticationResponseJson))
+                    } else {
+                        result.error("failed", "not a passkey: ${credential.type}", null)
+                    }
+                }
+
+                override fun onError(e: GetCredentialException) {
+                    val code = if (e is GetCredentialCancellationException) "cancelled" else "failed"
+                    result.error(code, e.message ?: e.type, null)
+                }
+            },
+        )
     }
 
     private fun google(serverClientId: String, nonce: String, result: MethodChannel.Result) {

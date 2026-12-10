@@ -95,16 +95,11 @@ func (s *server) appPasskeyPage(w http.ResponseWriter, r *http.Request) {
 	switch mode {
 	case modeSignIn, modeCreate:
 	case modeConfirm, modeAdd:
-		data, err := s.accounts.TakeChallenge(r.Context(), q.Get("ticket"))
-		var ticket passkeyHandoff
-		if err == nil {
-			err = json.Unmarshal(data, &ticket)
-		}
-		if err != nil || ticket.Ticket == "" || ticket.Mode != mode {
+		var ok bool
+		if h.Account, ok = s.takeTicket(r, mode, q.Get("ticket")); !ok {
 			s.signInError(w, r, "This link expired. Please try again from the app.")
 			return
 		}
-		h.Account = ticket.Account
 	default:
 		http.NotFound(w, r)
 		return
@@ -113,6 +108,17 @@ func (s *server) appPasskeyPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render(w, r, "app-passkey.html", page{Title: "Passkey", Next: mode})
+}
+
+// takeTicket uses up a ticket from passkeyTicket and returns its account,
+// if it is for mode.
+func (s *server) takeTicket(r *http.Request, mode, id string) (string, bool) {
+	data, err := s.accounts.TakeChallenge(r.Context(), id)
+	var ticket passkeyHandoff
+	if err == nil {
+		err = json.Unmarshal(data, &ticket)
+	}
+	return ticket.Account, err == nil && ticket.Ticket != "" && ticket.Mode == mode
 }
 
 func (s *server) saveHandoff(w http.ResponseWriter, r *http.Request, h passkeyHandoff) bool {
@@ -163,6 +169,16 @@ func (s *server) beginAppPasskey(w http.ResponseWriter, r *http.Request, create 
 			h.Mode = modeCreate
 		}
 	}
+	options, ok := s.passkeyOptions(w, r, &h)
+	if ok && s.saveHandoff(w, r, h) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(options)
+	}
+}
+
+// passkeyOptions begins h's ceremony, keeping it in h.Session, and returns
+// the WebAuthn options; on failure it has answered.
+func (s *server) passkeyOptions(w http.ResponseWriter, r *http.Request, h *passkeyHandoff) (any, bool) {
 	var options any
 	var session *webauthn.SessionData
 	var err error
@@ -184,7 +200,7 @@ func (s *server) beginAppPasskey(w http.ResponseWriter, r *http.Request, create 
 		if h.Mode == modeConfirm {
 			if len(user.creds) == 0 {
 				passkeyError(w, "This account has no passkeys. Confirm with another sign-in method.")
-				return
+				return nil, false
 			}
 			options, session, err = s.opts.Passkeys.BeginLogin(user, uv)
 			break
@@ -197,13 +213,10 @@ func (s *server) beginAppPasskey(w http.ResponseWriter, r *http.Request, create 
 	}
 	if err != nil {
 		internalError(w, r, err)
-		return
+		return nil, false
 	}
 	h.Session = session
-	if s.saveHandoff(w, r, h) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(options)
-	}
+	return options, true
 }
 
 func (s *server) appPasskeyFinish(w http.ResponseWriter, r *http.Request) {
@@ -229,8 +242,7 @@ func (s *server) appPasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		passkeyError(w, message)
 		return
 	}
-	data, _ := json.Marshal(appChallenge{Account: account, Challenge: h.App.Challenge})
-	code, err := s.accounts.SaveChallenge(r.Context(), data)
+	code, err := s.appCode(r, account, h.App.Challenge)
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -243,6 +255,13 @@ func (s *server) appPasskeyFinish(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: appPasskeyCookie, Path: "/account/app/passkey", MaxAge: -1, HttpOnly: true, Secure: true})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"next": next.String()})
+}
+
+// appCode is a single-use code that proves account to whoever has the PKCE
+// verifier for challenge, for POST /v1/auth/code.
+func (s *server) appCode(r *http.Request, account, challenge string) (string, error) {
+	data, _ := json.Marshal(appChallenge{Account: account, Challenge: challenge})
+	return s.accounts.SaveChallenge(r.Context(), data)
 }
 
 // finishAppPasskey checks the ceremony and returns the account it proves, or

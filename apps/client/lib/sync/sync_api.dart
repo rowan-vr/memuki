@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fixnum/fixnum.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -83,6 +85,32 @@ class SyncApi {
     CodeSignInRequest(code: code, codeVerifier: verifier),
     Session.fromBuffer,
   );
+
+  /// Begins a passkey ceremony in [mode] for the system passkey API; its
+  /// code will be for [challenge].
+  Future<PasskeyBegin> passkeyBegin(
+    String mode,
+    String challenge, {
+    String? ticket,
+  }) => _call(
+    'POST',
+    '/v1/auth/passkey/begin',
+    PasskeyBeginRequest(mode: mode, codeChallenge: challenge, ticket: ticket),
+    PasskeyBegin.fromBuffer,
+  );
+
+  /// Finishes [ceremony] with the passkey's [credential] (WebAuthn JSON) and
+  /// returns the code for [codeSignIn].
+  Future<String> passkeyFinish(
+    String ceremony,
+    String credential,
+  ) async => (await _call(
+    'POST',
+    '/v1/auth/passkey/finish?ceremony=${Uri.encodeQueryComponent(ceremony)}',
+    null,
+    PasskeyCode.fromBuffer,
+    raw: utf8.encode(credential),
+  )).code;
 
   Future<Session> refresh(String refreshToken) => _call(
     'POST',

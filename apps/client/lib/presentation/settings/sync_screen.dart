@@ -32,6 +32,9 @@ class SyncScreen extends ConsumerStatefulWidget {
 class _SyncScreenState extends ConsumerState<SyncScreen> {
   late final TextEditingController _server;
   AuthMethods? _methods;
+  // Whether passkeys go through the system sheet, which can't offer a new
+  // account itself.
+  bool _systemPasskeys = false;
   String? _error;
   bool _busy = false;
   bool _editServer = false;
@@ -85,7 +88,13 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       final uri = _serverUri;
       if (uri == null) throw const FormatException('not a server address');
       final methods = await ref.read(syncAccountProvider.notifier).methods(uri);
-      if (mounted) setState(() => _methods = methods);
+      final system = await systemPasskeysFor(methods);
+      if (mounted) {
+        setState(() {
+          _methods = methods;
+          _systemPasskeys = system;
+        });
+      }
     }, l10n.syncServerUnreachable);
   }
 
@@ -94,8 +103,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     AppLocalizations.of(context).syncSignInFailed,
   );
 
-  Future<void> _signInWithPasskey() => _run(
-    () => ref.read(syncAccountProvider.notifier).signInWithPasskey(_serverUri!),
+  Future<void> _signInWithPasskey({bool create = false}) => _run(
+    () => ref
+        .read(syncAccountProvider.notifier)
+        .signInWithPasskey(_serverUri!, create: create),
     AppLocalizations.of(context).syncSignInFailed,
   );
 
@@ -188,6 +199,18 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       kind: ButtonKind.secondary,
                       expand: true,
                       onPressed: _busy ? null : _signInWithPasskey,
+                    ),
+                  ),
+                if (_systemPasskeys)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Spacing.sm),
+                    child: Button(
+                      label: l10n.syncCreateWithPasskey,
+                      kind: ButtonKind.secondary,
+                      expand: true,
+                      onPressed: _busy
+                          ? null
+                          : () => _signInWithPasskey(create: true),
                     ),
                   ),
               ],

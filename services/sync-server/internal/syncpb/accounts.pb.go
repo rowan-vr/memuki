@@ -383,7 +383,14 @@ type AuthMethods struct {
 	Providers []*AuthProvider        `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
 	// Whether the server has passkeys. Apps without a system passkey API use
 	// them through /account/app/passkey in the browser.
-	Passkeys      bool `protobuf:"varint,2,opt,name=passkeys,proto3" json:"passkeys,omitempty"`
+	Passkeys bool `protobuf:"varint,2,opt,name=passkeys,proto3" json:"passkeys,omitempty"`
+	// Whether apps may use the system passkey API (POST /v1/auth/passkey/...):
+	// the server serves the association files that let the official app use
+	// its passkeys, and accepts the app's origins.
+	NativePasskeys bool `protobuf:"varint,3,opt,name=native_passkeys,json=nativePasskeys,proto3" json:"native_passkeys,omitempty"`
+	// The domain passkeys are bound to. The iOS app also needs it listed in its
+	// own entitlements, so it uses the system API only on servers it knows.
+	PasskeyRpId   string `protobuf:"bytes,4,opt,name=passkey_rp_id,json=passkeyRpId,proto3" json:"passkey_rp_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -430,6 +437,20 @@ func (x *AuthMethods) GetPasskeys() bool {
 		return x.Passkeys
 	}
 	return false
+}
+
+func (x *AuthMethods) GetNativePasskeys() bool {
+	if x != nil {
+		return x.NativePasskeys
+	}
+	return false
+}
+
+func (x *AuthMethods) GetPasskeyRpId() string {
+	if x != nil {
+		return x.PasskeyRpId
+	}
+	return ""
 }
 
 type AuthProvider struct {
@@ -1048,6 +1069,171 @@ func (x *PasskeyTicket) GetTicket() string {
 	return ""
 }
 
+// POST /v1/auth/passkey/begin: a passkey ceremony for the system passkey API,
+// in a mode as for /account/app/passkey; confirm and add need a ticket. The
+// code it ends with is for code_challenge, as in a browser sign-in.
+type PasskeyBeginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mode          string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
+	Ticket        string                 `protobuf:"bytes,2,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	CodeChallenge string                 `protobuf:"bytes,3,opt,name=code_challenge,json=codeChallenge,proto3" json:"code_challenge,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeyBeginRequest) Reset() {
+	*x = PasskeyBeginRequest{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeyBeginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeyBeginRequest) ProtoMessage() {}
+
+func (x *PasskeyBeginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeyBeginRequest.ProtoReflect.Descriptor instead.
+func (*PasskeyBeginRequest) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PasskeyBeginRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *PasskeyBeginRequest) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
+func (x *PasskeyBeginRequest) GetCodeChallenge() string {
+	if x != nil {
+		return x.CodeChallenge
+	}
+	return ""
+}
+
+type PasskeyBegin struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the ceremony for POST /v1/auth/passkey/finish?ceremony=...
+	Ceremony string `protobuf:"bytes,1,opt,name=ceremony,proto3" json:"ceremony,omitempty"`
+	// The WebAuthn options, as navigator.credentials takes them in JSON
+	// ({"publicKey": ...}).
+	OptionsJson   string `protobuf:"bytes,2,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeyBegin) Reset() {
+	*x = PasskeyBegin{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeyBegin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeyBegin) ProtoMessage() {}
+
+func (x *PasskeyBegin) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeyBegin.ProtoReflect.Descriptor instead.
+func (*PasskeyBegin) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PasskeyBegin) GetCeremony() string {
+	if x != nil {
+		return x.Ceremony
+	}
+	return ""
+}
+
+func (x *PasskeyBegin) GetOptionsJson() string {
+	if x != nil {
+		return x.OptionsJson
+	}
+	return ""
+}
+
+// The answer to POST /v1/auth/passkey/finish, whose body is the credential in
+// WebAuthn JSON: a code to exchange at POST /v1/auth/code. A passkey that did
+// not work answers 400 with {"error": message}.
+type PasskeyCode struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeyCode) Reset() {
+	*x = PasskeyCode{}
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeyCode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeyCode) ProtoMessage() {}
+
+func (x *PasskeyCode) ProtoReflect() protoreflect.Message {
+	mi := &file_memuki_sync_v1_accounts_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeyCode.ProtoReflect.Descriptor instead.
+func (*PasskeyCode) Descriptor() ([]byte, []int) {
+	return file_memuki_sync_v1_accounts_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PasskeyCode) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
 var File_memuki_sync_v1_accounts_proto protoreflect.FileDescriptor
 
 const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
@@ -1076,10 +1262,12 @@ const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
 	"\acurrent\x18\x06 \x01(\bR\acurrent\">\n" +
 	"\n" +
 	"DeviceList\x120\n" +
-	"\adevices\x18\x01 \x03(\v2\x16.memuki.sync.v1.DeviceR\adevices\"e\n" +
+	"\adevices\x18\x01 \x03(\v2\x16.memuki.sync.v1.DeviceR\adevices\"\xb2\x01\n" +
 	"\vAuthMethods\x12:\n" +
 	"\tproviders\x18\x01 \x03(\v2\x1c.memuki.sync.v1.AuthProviderR\tproviders\x12\x1a\n" +
-	"\bpasskeys\x18\x02 \x01(\bR\bpasskeys\"\x93\x02\n" +
+	"\bpasskeys\x18\x02 \x01(\bR\bpasskeys\x12'\n" +
+	"\x0fnative_passkeys\x18\x03 \x01(\bR\x0enativePasskeys\x12\"\n" +
+	"\rpasskey_rp_id\x18\x04 \x01(\tR\vpasskeyRpId\"\x93\x02\n" +
 	"\fAuthProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1124,7 +1312,16 @@ const file_memuki_sync_v1_accounts_proto_rawDesc = "" +
 	"\x14PasskeyTicketRequest\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\"'\n" +
 	"\rPasskeyTicket\x12\x16\n" +
-	"\x06ticket\x18\x01 \x01(\tR\x06ticket*S\n" +
+	"\x06ticket\x18\x01 \x01(\tR\x06ticket\"h\n" +
+	"\x13PasskeyBeginRequest\x12\x12\n" +
+	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x16\n" +
+	"\x06ticket\x18\x02 \x01(\tR\x06ticket\x12%\n" +
+	"\x0ecode_challenge\x18\x03 \x01(\tR\rcodeChallenge\"M\n" +
+	"\fPasskeyBegin\x12\x1a\n" +
+	"\bceremony\x18\x01 \x01(\tR\bceremony\x12!\n" +
+	"\foptions_json\x18\x02 \x01(\tR\voptionsJson\"!\n" +
+	"\vPasskeyCode\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code*S\n" +
 	"\n" +
 	"DeviceKind\x12\x1b\n" +
 	"\x17DEVICE_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
@@ -1144,7 +1341,7 @@ func file_memuki_sync_v1_accounts_proto_rawDescGZIP() []byte {
 }
 
 var file_memuki_sync_v1_accounts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_memuki_sync_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_memuki_sync_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_memuki_sync_v1_accounts_proto_goTypes = []any{
 	(DeviceKind)(0),               // 0: memuki.sync.v1.DeviceKind
 	(*Session)(nil),               // 1: memuki.sync.v1.Session
@@ -1162,19 +1359,22 @@ var file_memuki_sync_v1_accounts_proto_goTypes = []any{
 	(*ProviderProof)(nil),         // 13: memuki.sync.v1.ProviderProof
 	(*PasskeyTicketRequest)(nil),  // 14: memuki.sync.v1.PasskeyTicketRequest
 	(*PasskeyTicket)(nil),         // 15: memuki.sync.v1.PasskeyTicket
-	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(*PasskeyBeginRequest)(nil),   // 16: memuki.sync.v1.PasskeyBeginRequest
+	(*PasskeyBegin)(nil),          // 17: memuki.sync.v1.PasskeyBegin
+	(*PasskeyCode)(nil),           // 18: memuki.sync.v1.PasskeyCode
+	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
 }
 var file_memuki_sync_v1_accounts_proto_depIdxs = []int32{
-	16, // 0: memuki.sync.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
+	19, // 0: memuki.sync.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: memuki.sync.v1.Device.kind:type_name -> memuki.sync.v1.DeviceKind
-	16, // 2: memuki.sync.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	16, // 3: memuki.sync.v1.Device.last_seen_at:type_name -> google.protobuf.Timestamp
+	19, // 2: memuki.sync.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	19, // 3: memuki.sync.v1.Device.last_seen_at:type_name -> google.protobuf.Timestamp
 	4,  // 4: memuki.sync.v1.DeviceList.devices:type_name -> memuki.sync.v1.Device
 	7,  // 5: memuki.sync.v1.AuthMethods.providers:type_name -> memuki.sync.v1.AuthProvider
 	12, // 6: memuki.sync.v1.AccountInfo.methods:type_name -> memuki.sync.v1.SignInMethod
-	16, // 7: memuki.sync.v1.AccountInfo.verified_until:type_name -> google.protobuf.Timestamp
-	16, // 8: memuki.sync.v1.SignInMethod.created_at:type_name -> google.protobuf.Timestamp
-	16, // 9: memuki.sync.v1.SignInMethod.last_used_at:type_name -> google.protobuf.Timestamp
+	19, // 7: memuki.sync.v1.AccountInfo.verified_until:type_name -> google.protobuf.Timestamp
+	19, // 8: memuki.sync.v1.SignInMethod.created_at:type_name -> google.protobuf.Timestamp
+	19, // 9: memuki.sync.v1.SignInMethod.last_used_at:type_name -> google.protobuf.Timestamp
 	10, // [10:10] is the sub-list for method output_type
 	10, // [10:10] is the sub-list for method input_type
 	10, // [10:10] is the sub-list for extension type_name
@@ -1193,7 +1393,7 @@ func file_memuki_sync_v1_accounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_memuki_sync_v1_accounts_proto_rawDesc), len(file_memuki_sync_v1_accounts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -434,10 +434,14 @@ class AuthMethods extends $pb.GeneratedMessage {
   factory AuthMethods({
     $core.Iterable<AuthProvider>? providers,
     $core.bool? passkeys,
+    $core.bool? nativePasskeys,
+    $core.String? passkeyRpId,
   }) {
     final result = AuthMethods._();
     if (providers != null) result.providers.addAll(providers);
     if (passkeys != null) result.passkeys = passkeys;
+    if (nativePasskeys != null) result.nativePasskeys = nativePasskeys;
+    if (passkeyRpId != null) result.passkeyRpId = passkeyRpId;
     return result;
   }
 
@@ -457,6 +461,8 @@ class AuthMethods extends $pb.GeneratedMessage {
     ..pPM<AuthProvider>(1, _omitFieldNames ? '' : 'providers',
         subBuilder: AuthProvider.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'passkeys')
+    ..aOB(3, _omitFieldNames ? '' : 'nativePasskeys')
+    ..aOS(4, _omitFieldNames ? '' : 'passkeyRpId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -494,6 +500,29 @@ class AuthMethods extends $pb.GeneratedMessage {
   $core.bool hasPasskeys() => $_has(1);
   @$pb.TagNumber(2)
   void clearPasskeys() => $_clearField(2);
+
+  /// Whether apps may use the system passkey API (POST /v1/auth/passkey/...):
+  /// the server serves the association files that let the official app use
+  /// its passkeys, and accepts the app's origins.
+  @$pb.TagNumber(3)
+  $core.bool get nativePasskeys => $_getBF(2);
+  @$pb.TagNumber(3)
+  set nativePasskeys($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNativePasskeys() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNativePasskeys() => $_clearField(3);
+
+  /// The domain passkeys are bound to. The iOS app also needs it listed in its
+  /// own entitlements, so it uses the system API only on servers it knows.
+  @$pb.TagNumber(4)
+  $core.String get passkeyRpId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set passkeyRpId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPasskeyRpId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPasskeyRpId() => $_clearField(4);
 }
 
 class AuthProvider extends $pb.GeneratedMessage {
@@ -1324,6 +1353,223 @@ class PasskeyTicket extends $pb.GeneratedMessage {
   $core.bool hasTicket() => $_has(0);
   @$pb.TagNumber(1)
   void clearTicket() => $_clearField(1);
+}
+
+/// POST /v1/auth/passkey/begin: a passkey ceremony for the system passkey API,
+/// in a mode as for /account/app/passkey; confirm and add need a ticket. The
+/// code it ends with is for code_challenge, as in a browser sign-in.
+class PasskeyBeginRequest extends $pb.GeneratedMessage {
+  factory PasskeyBeginRequest({
+    $core.String? mode,
+    $core.String? ticket,
+    $core.String? codeChallenge,
+  }) {
+    final result = PasskeyBeginRequest._();
+    if (mode != null) result.mode = mode;
+    if (ticket != null) result.ticket = ticket;
+    if (codeChallenge != null) result.codeChallenge = codeChallenge;
+    return result;
+  }
+
+  PasskeyBeginRequest._();
+
+  factory PasskeyBeginRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyBeginRequest()..mergeFromBuffer(data, registry);
+  factory PasskeyBeginRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyBeginRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PasskeyBeginRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: PasskeyBeginRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'mode')
+    ..aOS(2, _omitFieldNames ? '' : 'ticket')
+    ..aOS(3, _omitFieldNames ? '' : 'codeChallenge')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyBeginRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyBeginRequest copyWith(void Function(PasskeyBeginRequest) updates) =>
+      super.copyWith((message) => updates(message as PasskeyBeginRequest))
+          as PasskeyBeginRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use PasskeyBeginRequest() / PasskeyBeginRequest.new instead')
+  static PasskeyBeginRequest create() => PasskeyBeginRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PasskeyBeginRequest._();
+  @$core.override
+  PasskeyBeginRequest createEmptyInstance() => PasskeyBeginRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PasskeyBeginRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PasskeyBeginRequest>(
+          PasskeyBeginRequest.$_createMessage);
+  static PasskeyBeginRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get mode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set mode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get ticket => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set ticket($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTicket() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTicket() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get codeChallenge => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set codeChallenge($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCodeChallenge() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCodeChallenge() => $_clearField(3);
+}
+
+class PasskeyBegin extends $pb.GeneratedMessage {
+  factory PasskeyBegin({
+    $core.String? ceremony,
+    $core.String? optionsJson,
+  }) {
+    final result = PasskeyBegin._();
+    if (ceremony != null) result.ceremony = ceremony;
+    if (optionsJson != null) result.optionsJson = optionsJson;
+    return result;
+  }
+
+  PasskeyBegin._();
+
+  factory PasskeyBegin.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyBegin()..mergeFromBuffer(data, registry);
+  factory PasskeyBegin.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyBegin()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PasskeyBegin',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: PasskeyBegin.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'ceremony')
+    ..aOS(2, _omitFieldNames ? '' : 'optionsJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyBegin clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyBegin copyWith(void Function(PasskeyBegin) updates) =>
+      super.copyWith((message) => updates(message as PasskeyBegin))
+          as PasskeyBegin;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PasskeyBegin() / PasskeyBegin.new instead')
+  static PasskeyBegin create() => PasskeyBegin._();
+  static $pb.GeneratedMessage $_createMessage() => PasskeyBegin._();
+  @$core.override
+  PasskeyBegin createEmptyInstance() => PasskeyBegin._();
+  @$core.pragma('dart2js:noInline')
+  static PasskeyBegin getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PasskeyBegin>(
+          PasskeyBegin.$_createMessage);
+  static PasskeyBegin? _defaultInstance;
+
+  /// Names the ceremony for POST /v1/auth/passkey/finish?ceremony=...
+  @$pb.TagNumber(1)
+  $core.String get ceremony => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ceremony($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCeremony() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCeremony() => $_clearField(1);
+
+  /// The WebAuthn options, as navigator.credentials takes them in JSON
+  /// ({"publicKey": ...}).
+  @$pb.TagNumber(2)
+  $core.String get optionsJson => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set optionsJson($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOptionsJson() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOptionsJson() => $_clearField(2);
+}
+
+/// The answer to POST /v1/auth/passkey/finish, whose body is the credential in
+/// WebAuthn JSON: a code to exchange at POST /v1/auth/code. A passkey that did
+/// not work answers 400 with {"error": message}.
+class PasskeyCode extends $pb.GeneratedMessage {
+  factory PasskeyCode({
+    $core.String? code,
+  }) {
+    final result = PasskeyCode._();
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  PasskeyCode._();
+
+  factory PasskeyCode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyCode()..mergeFromBuffer(data, registry);
+  factory PasskeyCode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PasskeyCode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PasskeyCode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'memuki.sync.v1'),
+      createEmptyInstance: PasskeyCode.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyCode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PasskeyCode copyWith(void Function(PasskeyCode) updates) =>
+      super.copyWith((message) => updates(message as PasskeyCode))
+          as PasskeyCode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PasskeyCode() / PasskeyCode.new instead')
+  static PasskeyCode create() => PasskeyCode._();
+  static $pb.GeneratedMessage $_createMessage() => PasskeyCode._();
+  @$core.override
+  PasskeyCode createEmptyInstance() => PasskeyCode._();
+  @$core.pragma('dart2js:noInline')
+  static PasskeyCode getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PasskeyCode>(
+          PasskeyCode.$_createMessage);
+  static PasskeyCode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
 }
 
 const $core.bool _omitFieldNames =

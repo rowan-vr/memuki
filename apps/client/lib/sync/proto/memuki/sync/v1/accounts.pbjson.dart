@@ -155,13 +155,17 @@ const AuthMethods$json = {
       '10': 'providers'
     },
     {'1': 'passkeys', '3': 2, '4': 1, '5': 8, '10': 'passkeys'},
+    {'1': 'native_passkeys', '3': 3, '4': 1, '5': 8, '10': 'nativePasskeys'},
+    {'1': 'passkey_rp_id', '3': 4, '4': 1, '5': 9, '10': 'passkeyRpId'},
   ],
 };
 
 /// Descriptor for `AuthMethods`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List authMethodsDescriptor = $convert.base64Decode(
     'CgtBdXRoTWV0aG9kcxI6Cglwcm92aWRlcnMYASADKAsyHC5tZW11a2kuc3luYy52MS5BdXRoUH'
-    'JvdmlkZXJSCXByb3ZpZGVycxIaCghwYXNza2V5cxgCIAEoCFIIcGFzc2tleXM=');
+    'JvdmlkZXJSCXByb3ZpZGVycxIaCghwYXNza2V5cxgCIAEoCFIIcGFzc2tleXMSJwoPbmF0aXZl'
+    'X3Bhc3NrZXlzGAMgASgIUg5uYXRpdmVQYXNza2V5cxIiCg1wYXNza2V5X3JwX2lkGAQgASgJUg'
+    'twYXNza2V5UnBJZA==');
 
 @$core.Deprecated('Use authProviderDescriptor instead')
 const AuthProvider$json = {
@@ -334,3 +338,44 @@ const PasskeyTicket$json = {
 /// Descriptor for `PasskeyTicket`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List passkeyTicketDescriptor = $convert
     .base64Decode('Cg1QYXNza2V5VGlja2V0EhYKBnRpY2tldBgBIAEoCVIGdGlja2V0');
+
+@$core.Deprecated('Use passkeyBeginRequestDescriptor instead')
+const PasskeyBeginRequest$json = {
+  '1': 'PasskeyBeginRequest',
+  '2': [
+    {'1': 'mode', '3': 1, '4': 1, '5': 9, '10': 'mode'},
+    {'1': 'ticket', '3': 2, '4': 1, '5': 9, '10': 'ticket'},
+    {'1': 'code_challenge', '3': 3, '4': 1, '5': 9, '10': 'codeChallenge'},
+  ],
+};
+
+/// Descriptor for `PasskeyBeginRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List passkeyBeginRequestDescriptor = $convert.base64Decode(
+    'ChNQYXNza2V5QmVnaW5SZXF1ZXN0EhIKBG1vZGUYASABKAlSBG1vZGUSFgoGdGlja2V0GAIgAS'
+    'gJUgZ0aWNrZXQSJQoOY29kZV9jaGFsbGVuZ2UYAyABKAlSDWNvZGVDaGFsbGVuZ2U=');
+
+@$core.Deprecated('Use passkeyBeginDescriptor instead')
+const PasskeyBegin$json = {
+  '1': 'PasskeyBegin',
+  '2': [
+    {'1': 'ceremony', '3': 1, '4': 1, '5': 9, '10': 'ceremony'},
+    {'1': 'options_json', '3': 2, '4': 1, '5': 9, '10': 'optionsJson'},
+  ],
+};
+
+/// Descriptor for `PasskeyBegin`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List passkeyBeginDescriptor = $convert.base64Decode(
+    'CgxQYXNza2V5QmVnaW4SGgoIY2VyZW1vbnkYASABKAlSCGNlcmVtb255EiEKDG9wdGlvbnNfan'
+    'NvbhgCIAEoCVILb3B0aW9uc0pzb24=');
+
+@$core.Deprecated('Use passkeyCodeDescriptor instead')
+const PasskeyCode$json = {
+  '1': 'PasskeyCode',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+  ],
+};
+
+/// Descriptor for `PasskeyCode`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List passkeyCodeDescriptor =
+    $convert.base64Decode('CgtQYXNza2V5Q29kZRISCgRjb2RlGAEgASgJUgRjb2Rl');

@@ -64,7 +64,8 @@ func run() error {
 
 	opts := server.Options{DevSignIn: os.Getenv("MEMUKI_DEV_SIGNIN") == "1", Providers: providers,
 		MediaDir: cmp.Or(os.Getenv("MEMUKI_MEDIA_DIR"), "data/media")}
-	if opts.Passkeys, err = passkeys(os.Getenv("MEMUKI_PUBLIC_URL"), os.Getenv("MEMUKI_PASSKEY_RP_ID")); err != nil {
+	opts.AppAssociation = os.Getenv("MEMUKI_APP_ASSOCIATION") != "off"
+	if opts.Passkeys, err = passkeys(os.Getenv("MEMUKI_PUBLIC_URL"), os.Getenv("MEMUKI_PASSKEY_RP_ID"), opts.AppAssociation); err != nil {
 		return fmt.Errorf("passkeys: %w", err)
 	}
 	if q := os.Getenv("MEMUKI_STORAGE_QUOTA_MB"); q != "" {
@@ -97,7 +98,8 @@ func run() error {
 // passkeys configures WebAuthn for the account page at publicURL. Passkeys are
 // bound to rpID (default: publicURL's host), which must be that host or a
 // parent domain of it, and must never change. No public URL turns passkeys off.
-func passkeys(publicURL, rpID string) (*webauthn.WebAuthn, error) {
+// With app, the official app's ceremonies are accepted too.
+func passkeys(publicURL, rpID string, app bool) (*webauthn.WebAuthn, error) {
 	if publicURL == "" {
 		return nil, nil
 	}
@@ -108,6 +110,10 @@ func passkeys(publicURL, rpID string) (*webauthn.WebAuthn, error) {
 	if rpID == "" {
 		rpID = u.Hostname()
 	}
-	slog.Info("passkeys", "rp_id", rpID)
-	return webauthn.New(&webauthn.Config{RPID: rpID, RPDisplayName: "Memuki", RPOrigins: []string{u.Scheme + "://" + u.Host}})
+	slog.Info("passkeys", "rp_id", rpID, "app", app)
+	origins := []string{u.Scheme + "://" + u.Host}
+	if app {
+		origins = append(origins, server.AppOrigins(rpID)...)
+	}
+	return webauthn.New(&webauthn.Config{RPID: rpID, RPDisplayName: "Memuki", RPOrigins: origins})
 }

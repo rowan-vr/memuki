@@ -74,6 +74,18 @@ class FakeServer {
   /// The browser never comes back, as when its window is closed.
   var silent = false;
 
+  /// The server offers passkeys through the system API, bound to [rpId].
+  var nativePasskeys = false;
+  var rpId = 'memuki.app';
+
+  /// The mode of the last native passkey ceremony, and the credential its
+  /// finish got.
+  String? passkeyMode;
+  Map<String, dynamic>? passkeyCredential;
+
+  /// The server refuses the next passkey.
+  var refusePasskey = false;
+
   Session session() => Session(
     accessToken: 'access-${++sessions}',
     accessExpiresAt: Timestamp.fromDateTime(
@@ -112,8 +124,34 @@ class FakeServer {
     if (status case final s?) return http.Response('refused', s);
     return switch (path) {
       'GET /v1/auth/methods' => proto(
-        AuthMethods(providers: [dex, apple], passkeys: true),
+        AuthMethods(
+          providers: [dex, apple],
+          passkeys: true,
+          nativePasskeys: nativePasskeys,
+          passkeyRpId: rpId,
+        ),
       ),
+      'POST /v1/auth/passkey/begin' => () {
+        final r = PasskeyBeginRequest.fromBuffer(request.bodyBytes);
+        challenge = r.codeChallenge;
+        passkeyMode = r.mode;
+        return proto(
+          PasskeyBegin(
+            ceremony: 'ceremony',
+            optionsJson: jsonEncode({
+              'publicKey': {'challenge': 'c', 'rpId': rpId},
+            }),
+          ),
+        );
+      }(),
+      'POST /v1/auth/passkey/finish' when refusePasskey => http.Response(
+        jsonEncode({'error': 'That passkey is not registered.'}),
+        400,
+      ),
+      'POST /v1/auth/passkey/finish' => () {
+        passkeyCredential = jsonDecode(request.body) as Map<String, dynamic>;
+        return proto(PasskeyCode(code: 'code'));
+      }(),
       'POST /v1/auth/oidc/nonce' => proto(OidcNonce(nonce: 'nonce')),
       'POST /v1/auth/oidc' => proto(session()),
       'POST /v1/auth/code' => switch (CodeSignInRequest.fromBuffer(
@@ -269,6 +307,9 @@ Future<Map<String, String>> _sealPrf(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // What the platform says about its passkey API; null answers a ceremony
+  // with "unavailable".
+  bool? passkeysAvailable;
   late FakeServer fake;
   late MemoryDevicePreferences prefs;
   late ProviderContainer container;
@@ -356,12 +397,13 @@ void main() {
     const channel = MethodChannel('memuki/auth');
     final calls = <MethodCall>[];
     setUp(() {
+      passkeysAvailable = true;
       debugDefaultTargetPlatformOverride = platform;
       calls.clear();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);
-            final args = call.arguments as Map<Object?, Object?>;
+            final args = call.arguments as Map<Object?, Object?>? ?? const {};
             if (fake.silent) {
               throw PlatformException(code: 'cancelled', message: 'closed');
             }
@@ -370,6 +412,24 @@ void main() {
                 Uri.parse(args['url']! as String),
               ),
               'google' || 'apple' => '${call.method}-token',
+              'passkeyAvailable' => passkeysAvailable ?? true,
+              'passkey' when passkeysAvailable == null =>
+                throw PlatformException(code: 'unavailable'),
+              'passkey' => {
+                // As Android answers: the PRF output among the extensions.
+                'credential': jsonEncode({
+                  'id': _b64(fake.passkeyId),
+                  'rawId': _b64(fake.passkeyId),
+                  'clientExtensionResults': {
+                    'credProps': {'rk': true},
+                    if (fake.prfOutput case final o?)
+                      'prf': {
+                        'results': {'first': _b64(o)},
+                      },
+                  },
+                  'response': <String, dynamic>{},
+                }),
+              },
               _ => throw MissingPluginException(),
             };
           });
@@ -383,6 +443,82 @@ void main() {
 
   group('on Android', () {
     final calls = mobile(TargetPlatform.android);
+
+    test('signs in with the system passkey sheet, asking for the key slot '
+        'secret', () async {
+      fake
+        ..nativePasskeys = true
+        ..prfOutput = List.filled(32, 7);
+      await sync().signInWithPasskey(server);
+      final passkey = calls.singleWhere((c) => c.method == 'passkey');
+      final args = passkey.arguments as Map;
+      expect(args['create'], isFalse);
+      expect(jsonDecode(args['options'] as String), {
+        'challenge': 'c',
+        'rpId': 'memuki.app',
+        'extensions': {
+          'prf': {
+            'eval': {
+              'first': _b64(
+                sha256.convert(utf8.encode('memuki key slot')).bytes,
+              ),
+            },
+          },
+        },
+      });
+      expect(fake.passkeyMode, 'signin');
+      // The server didn't ask for prf, so it doesn't get it.
+      expect(fake.passkeyCredential!['clientExtensionResults'], {
+        'credProps': {'rk': true},
+      });
+      expect(account()!.method, passkeyMethod);
+    });
+
+    test('creates an account with a new passkey', () async {
+      fake.nativePasskeys = true;
+      await sync().signInWithPasskey(server, create: true);
+      expect(fake.passkeyMode, 'create');
+      final passkey = calls.singleWhere((c) => c.method == 'passkey');
+      expect((passkey.arguments as Map)['create'], isTrue);
+      expect(account()!.method, passkeyMethod);
+    });
+
+    test(
+      'a passkey the server refuses signs nothing in, and says why',
+      () async {
+        fake
+          ..nativePasskeys = true
+          ..refusePasskey = true;
+        await expectLater(
+          sync().signInWithPasskey(server),
+          throwsA(
+            isA<SignInCancelled>().having(
+              (e) => e.reason,
+              'reason',
+              'That passkey is not registered.',
+            ),
+          ),
+        );
+        expect(account(), isNull);
+      },
+    );
+
+    test('uses the browser page without a system passkey API', () async {
+      fake.nativePasskeys = true;
+      passkeysAvailable = false;
+      await sync().signInWithPasskey(server);
+      expect(fake.opened.last.path, '/account/app/passkey');
+      expect(calls.map((c) => c.method), isNot(contains('passkey')));
+    });
+
+    test('a missing passkey API stops the sign-in', () async {
+      fake.nativePasskeys = true;
+      passkeysAvailable = null;
+      await expectLater(
+        sync().signInWithPasskey(server),
+        throwsA(isA<PasskeyUnavailable>()),
+      );
+    });
 
     test('signs in through the system sheet, back to the app scheme', () async {
       await sync().signIn(server, dex);
@@ -448,6 +584,19 @@ void main() {
 
   group('on iOS', () {
     final calls = mobile(TargetPlatform.iOS);
+
+    test('uses the system passkey sheet only for servers in its '
+        'entitlements', () async {
+      fake.nativePasskeys = true;
+      await sync().signInWithPasskey(server);
+      expect(calls.map((c) => c.method), contains('passkey'));
+
+      calls.clear();
+      fake.rpId = 'self-hosted.example';
+      await sync().signInWithPasskey(server);
+      expect(calls.map((c) => c.method), isNot(contains('passkey')));
+      expect(fake.opened.last.path, '/account/app/passkey');
+    });
 
     test('signs in with Apple natively', () async {
       await sync().signIn(server, apple.deepCopy()..iosNative = true);

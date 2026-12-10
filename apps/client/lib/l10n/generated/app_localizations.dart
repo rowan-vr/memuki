@@ -4786,6 +4786,12 @@ abstract class AppLocalizations {
   /// **'Continue with a passkey'**
   String get syncContinueWithPasskey;
 
+  /// Sync page: sign-in button on Android and iOS that makes a new account with a new passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account with a passkey'**
+  String get syncCreateWithPasskey;
+
   /// Sync page: confirm-it's-you option using one of the account's passkeys.
   ///
   /// In en, this message translates to:

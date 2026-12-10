@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -108,8 +109,10 @@ class FakeSync extends SyncAccountNotifier {
   }
 
   @override
-  Future<void> signInWithPasskey(Uri server) =>
-      _do('passkey signin', () => state = _account(passkeyMethod));
+  Future<void> signInWithPasskey(Uri server, {bool create = false}) => _do(
+    create ? 'passkey create' : 'passkey signin',
+    () => state = _account(passkeyMethod),
+  );
 
   @override
   Future<AccountInfo> account() => _do('account', () => info);
@@ -357,6 +360,31 @@ void main() {
     await _tap(tester, find.text('Continue with a passkey'));
     expect(fake.calls, contains('passkey signin'));
     expect(find.textContaining('Signed in with Passkey'), findsOneWidget);
+  });
+
+  syncTest('offers a new passkey account where the system passkey sheet '
+      'signs in', (tester) async {
+    const channel = MethodChannel('memuki/auth');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'passkeyAvailable',
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final fake = await _openSync(
+      tester,
+      setUp: (f) => f.methodsOffered = AuthMethods(
+        passkeys: true,
+        nativePasskeys: true,
+        passkeyRpId: 'memuki.app',
+      ),
+    );
+    await _tap(tester, find.text('Create an account with a passkey'));
+    expect(fake.calls, contains('passkey create'));
   });
 
   syncTest('says when signing in or reaching the server fails', (tester) async {

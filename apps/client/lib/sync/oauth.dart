@@ -198,6 +198,94 @@ Future<String> systemIdToken(
   }
 }
 
+/// The system passkey API is missing (iOS before 16, Android before 9).
+class PasskeyUnavailable implements Exception {
+  const PasskeyUnavailable();
+}
+
+/// The RP IDs the iOS app may use passkeys of, from its associated domains
+/// (ios/Runner/Runner.entitlements). Android needs only the domain's file.
+const iosPasskeyDomains = {
+  'memuki.app',
+  'sync.staging.memuki.app',
+  'sync.dev.memuki.app',
+};
+
+/// Whether the system passkey API can be used for [methods]' server.
+Future<bool> systemPasskeysFor(AuthMethods methods) async =>
+    usesAppScheme &&
+    methods.nativePasskeys &&
+    (defaultTargetPlatform != TargetPlatform.iOS ||
+        iosPasskeyDomains.contains(methods.passkeyRpId)) &&
+    await systemPasskeysAvailable();
+
+/// Whether this device has a system passkey API the app can use.
+Future<bool> systemPasskeysAvailable() async {
+  try {
+    return await _auth.invokeMethod<bool>('passkeyAvailable') ?? false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+/// The PRF input for the key slot secret, as the server's page asks for it.
+final _prfSalt = sha256.convert(utf8.encode('memuki key slot')).bytes;
+
+/// Runs the ceremony in [optionsJson] (from the server's passkey begin) with
+/// the system passkey API: [create] makes a new passkey, otherwise one signs
+/// in. Returns the credential in WebAuthn JSON for the server, its raw ID,
+/// and the PRF output for the key slot, when [prf] and the passkey gave one.
+Future<({String credential, Uint8List rawId, Uint8List? prf})> systemPasskey(
+  String optionsJson, {
+  required bool create,
+  bool prf = false,
+}) async {
+  final options =
+      (jsonDecode(optionsJson) as Map<String, dynamic>)['publicKey']
+          as Map<String, dynamic>;
+  // As on the server's page: every new passkey asks for PRF, as some
+  // providers only make the secret for passkeys created asking for it.
+  options['extensions'] = {
+    ...?options['extensions'] as Map<String, dynamic>?,
+    'prf': prf
+        ? {
+            'eval': {'first': _base64Url(_prfSalt)},
+          }
+        : <String, dynamic>{},
+  };
+  final Map<String, dynamic> result;
+  try {
+    result =
+        await _auth.invokeMapMethod<String, dynamic>('passkey', {
+          'create': create,
+          'options': jsonEncode(options),
+        }) ??
+        const {};
+  } on PlatformException catch (e) {
+    if (e.code == 'unavailable') throw const PasskeyUnavailable();
+    throw SignInCancelled(e.message ?? e.code);
+  }
+  final cred =
+      jsonDecode(result['credential'] as String) as Map<String, dynamic>;
+  // The server didn't ask for prf (the app did), so it would refuse it.
+  final extensions = {
+    ...?cred['clientExtensionResults'] as Map<String, dynamic>?,
+  };
+  final prfResults = extensions.remove('prf') as Map<String, dynamic>?;
+  cred['clientExtensionResults'] = extensions;
+  final output =
+      (prfResults?['results'] as Map<String, dynamic>?)?['first'] as String? ??
+      result['prf'] as String?;
+  return (
+    credential: jsonEncode(cred),
+    rawId: _fromBase64Url(cred['rawId'] as String),
+    prf: output == null ? null : _fromBase64Url(output),
+  );
+}
+
+Uint8List _fromBase64Url(String s) =>
+    base64Url.decode(s.padRight((s.length + 3) ~/ 4 * 4, '='));
+
 /// Signs in on the sync server's own page in the browser, for providers the
 /// app cannot use itself, and returns the code and PKCE verifier to exchange
 /// for a session, with the rest of the query the page sent back.

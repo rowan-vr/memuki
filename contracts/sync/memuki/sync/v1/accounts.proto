@@ -61,6 +61,13 @@ message AuthMethods {
   // Whether the server has passkeys. Apps without a system passkey API use
   // them through /account/app/passkey in the browser.
   bool passkeys = 2;
+  // Whether apps may use the system passkey API (POST /v1/auth/passkey/...):
+  // the server serves the association files that let the official app use
+  // its passkeys, and accepts the app's origins.
+  bool native_passkeys = 3;
+  // The domain passkeys are bound to. The iOS app also needs it listed in its
+  // own entitlements, so it uses the system API only on servers it knows.
+  string passkey_rp_id = 4;
 }
 
 message AuthProvider {
@@ -167,4 +174,28 @@ message PasskeyTicketRequest {
 
 message PasskeyTicket {
   string ticket = 1;
+}
+
+// POST /v1/auth/passkey/begin: a passkey ceremony for the system passkey API,
+// in a mode as for /account/app/passkey; confirm and add need a ticket. The
+// code it ends with is for code_challenge, as in a browser sign-in.
+message PasskeyBeginRequest {
+  string mode = 1;
+  string ticket = 2;
+  string code_challenge = 3;
+}
+
+message PasskeyBegin {
+  // Names the ceremony for POST /v1/auth/passkey/finish?ceremony=...
+  string ceremony = 1;
+  // The WebAuthn options, as navigator.credentials takes them in JSON
+  // ({"publicKey": ...}).
+  string options_json = 2;
+}
+
+// The answer to POST /v1/auth/passkey/finish, whose body is the credential in
+// WebAuthn JSON: a code to exchange at POST /v1/auth/code. A passkey that did
+// not work answers 400 with {"error": message}.
+message PasskeyCode {
+  string code = 1;
 }
