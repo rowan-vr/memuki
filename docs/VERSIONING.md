@@ -58,7 +58,7 @@ After that, each push to the release branch that changes the component releases 
 
 ### Mobile stores
 
-Android and iOS builds use one app identity, `net.memuki.memuki`, so installing one channel replaces another. Dev and preview builds keep their data in a folder of their own (`lib/core/channel.dart`), so their migrations never touch the database beta and release use.
+Android and iOS builds use one app identity, `net.memuki.memuki`, so installing one channel replaces another. Builds of main (dev, beta, rc and release) share their data. Preview builds come from branches, so they keep theirs in a folder of their own (`lib/core/channel.dart`), and migrations that may never ship never touch the shared database.
 
 | Channel | Play | TestFlight |
 |---|---|---|

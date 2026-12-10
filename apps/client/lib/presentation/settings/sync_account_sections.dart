@@ -33,7 +33,9 @@ import '../components/rows.dart';
 import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
+import '../routing/router.dart';
 import '../theme/app_theme.dart';
+import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
 
@@ -564,7 +566,8 @@ class _SyncAccountSectionsState extends ConsumerState<SyncAccountSections> {
     if (info == null || devices == null) {
       // The account couldn't load: show why sync fails instead of nothing.
       final error = ref.watch(syncEngineProvider).error;
-      if (error == null) {
+      // Locked is no failure: the account shows how to unlock once loaded.
+      if (error == null || error is SyncLocked) {
         return const Padding(
           padding: EdgeInsets.only(top: Spacing.xl),
           child: Skeleton(
@@ -1288,6 +1291,157 @@ class _DangerBlock extends StatelessWidget {
             action,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What sync needs the user to know while signed in, as the rail shows it:
+/// it can't continue until the app or server is updated ([mismatch]), the
+/// device's clock is off ([clockWrong]), or there are changes to sync or a
+/// sync is running ([pending]).
+({SyncProtocolMismatch? mismatch, bool clockWrong, bool pending}) syncTrouble(
+  WidgetRef ref,
+) {
+  final sync = ref.watch(syncEngineProvider);
+  final signedIn = ref.watch(syncAccountProvider) != null;
+  return (
+    mismatch: signedIn && !sync.running
+        ? switch (sync.error) {
+            final SyncProtocolMismatch e => e,
+            _ => null,
+          }
+        : null,
+    // Sync corrects for it, so it waits while there's syncing to show.
+    clockWrong: signedIn && sync.clockWrong,
+    pending: signedIn && (sync.pending || sync.running),
+  );
+}
+
+/// A row saying sync can't continue or the clock is off, opening Settings
+/// → Sync; nothing otherwise. For windows without the rail, which says so.
+class SyncTroubleRow extends ConsumerWidget {
+  const SyncTroubleRow({super.key, this.spacing = 0});
+
+  /// Space below the row, when there is one.
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final trouble = syncTrouble(ref);
+    final sync = ref.watch(syncEngineProvider);
+    final (title, detail, color) = switch (trouble) {
+      (mismatch: final m?, clockWrong: _, pending: _) => (
+        l10n.syncCantSync,
+        m.serverOlder
+            ? l10n.syncServerOutdatedShort
+            : l10n.syncAppOutdatedShort,
+        colors.danger,
+      ),
+      (mismatch: null, clockWrong: true, pending: false) => (
+        l10n.syncUnreliable,
+        syncClockOffShortText(l10n, sync.clockOffset),
+        colors.warning,
+      ),
+      _ => (null, null, null),
+    };
+    if (title == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(bottom: spacing),
+      child: RowGroup(
+        children: [
+          ListRow(
+            leading: Icon(MemukiIcons.warning, color: color),
+            title: title,
+            subtitle: detail,
+            onTap: () => const SyncRoute().go(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pulling [child] down syncs now, while signed in to sync.
+class PullToSync extends ConsumerWidget {
+  const PullToSync({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(syncAccountProvider) == null) return child;
+    return RefreshIndicator.adaptive(
+      color: context.colors.accent.base,
+      onRefresh: ref.read(syncEngineProvider.notifier).syncNow,
+      child: child,
+    );
+  }
+}
+
+/// While a sync moves data, a pill saying so, for windows without the rail.
+/// Quick checks that find nothing to move don't show.
+class SyncProgressPill extends ConsumerWidget {
+  const SyncProgressPill({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final status = ref.watch(syncEngineProvider);
+    final show =
+        ref.watch(syncAccountProvider) != null &&
+        status.running &&
+        status.total > 0;
+    return IgnorePointer(
+      child: AnimatedSwitcher(
+        duration: Motion.enabled(context) ? Motion.standard : Duration.zero,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.5),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: !show
+            ? const SizedBox.shrink()
+            : Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.md,
+                    vertical: Spacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceRaised,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: colors.border),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x1F000000), blurRadius: 12),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Spinner(size: 14),
+                      const SizedBox(width: Spacing.sm),
+                      Text(
+                        syncProgressText(l10n, status) ??
+                            syncRunningText(l10n, status),
+                        style: context.type.caption.copyWith(
+                          color: colors.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }

@@ -9,49 +9,60 @@ import '../routing/router.dart';
 import '../theme/app_theme.dart';
 
 /// A tab in a [NativeTabBar]: [icon] names the platform's own icon for it.
-typedef NativeTab = ({String icon, String label});
+/// [badge] is shown on it: '' for a dot, '!' for a problem, null for none.
+typedef NativeTab = ({String icon, String label, String? badge});
 
-/// Whether pages cover the shell, for [NativeTabBar] to hide under them.
+/// What covers the shell, for [NativeTabBar]: pages, under which it hides,
+/// and dialogs, under whose barrier it dims.
 ///
-/// Counts the pages on the root navigator: the shell is the first, so any
-/// more cover it. Dialogs and sheets are not pages and don't count. The
-/// router hands its observers to the branches' navigators too, so pages
-/// on those are left out.
+/// Follows the routes on the root navigator: the shell is the first page,
+/// so any more cover it. The router hands its observers to the branches'
+/// navigators too, so routes on those are left out.
 class CoveringPages extends NavigatorObserver {
   CoveringPages(this.root);
 
   final GlobalKey<NavigatorState> root;
   final covered = ValueNotifier(false);
-  final _pages = <Route<dynamic>>[];
 
-  void _update() => covered.value = _pages.length > 1;
+  /// The barrier colour of the dialog on top, if one is.
+  final scrim = ValueNotifier<Color?>(null);
+  final _routes = <ModalRoute<dynamic>>[];
+
+  void _update() {
+    covered.value = _routes.whereType<PageRoute<dynamic>>().length > 1;
+    scrim.value = switch (_routes.lastOrNull) {
+      final PopupRoute<dynamic> r => r.barrierColor,
+      _ => null,
+    };
+  }
+
+  bool _onRoot(Route<dynamic>? route) =>
+      route is ModalRoute && route.navigator == root.currentState;
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PageRoute && route.navigator == root.currentState) {
-      _pages.add(route);
-    }
+    if (_onRoot(route)) _routes.add(route as ModalRoute);
     _update();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _pages.remove(route);
+    _routes.remove(route);
     _update();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _pages.remove(route);
+    _routes.remove(route);
     _update();
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    final i = _pages.indexOf(oldRoute!);
-    if (i >= 0) _pages.removeAt(i);
-    if (newRoute is PageRoute && newRoute.navigator == root.currentState) {
-      _pages.insert(i >= 0 ? i : _pages.length, newRoute);
+    final i = _routes.indexWhere((r) => r == oldRoute);
+    if (i >= 0) _routes.removeAt(i);
+    if (_onRoot(newRoute)) {
+      _routes.insert(i >= 0 ? i : _routes.length, newRoute! as ModalRoute);
     }
     _update();
   }
@@ -66,8 +77,8 @@ final coveringPagesProvider = Provider(
 /// NavigationBar on Android), drawn over [child] by the app's native side
 /// through the "memuki/tabs" channel.
 ///
-/// Flutter sends "show" with the tabs, the selected one and the app's
-/// colours, or "hide". Native sends "select" with a tab's index when one is
+/// Flutter sends "show" with the tabs, the selected one, the app's colours
+/// and a scrim colour (0 for none), or "hide". Native sends "select" with a tab's index when one is
 /// tapped and "inset" with the bar's height, by which [child] is padded.
 class NativeTabBar extends ConsumerStatefulWidget {
   const NativeTabBar({
@@ -81,6 +92,11 @@ class NativeTabBar extends ConsumerStatefulWidget {
   /// Whether this platform draws a native tab bar.
   static final supported = !kIsWeb && (Platform.isIOS || Platform.isAndroid);
 
+  /// Whether this is a phone: Android or iOS on a screen too small for the
+  /// desktop and tablet layouts' extras.
+  static bool isPhone(BuildContext context) =>
+      supported && MediaQuery.sizeOf(context).shortestSide < 600;
+
   final List<NativeTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -93,7 +109,9 @@ class NativeTabBar extends ConsumerStatefulWidget {
 class _NativeTabBarState extends ConsumerState<NativeTabBar> {
   static const _channel = MethodChannel('memuki/tabs');
 
-  late final _covered = ref.read(coveringPagesProvider).covered;
+  late final _covering = ref.read(coveringPagesProvider);
+  // The keyboard is up: the bar would sit on it, so it hides.
+  bool _keyboard = false;
   double _inset = 0;
   Map<String, Object>? _sent;
 
@@ -109,12 +127,14 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
           setState(() => _inset = (call.arguments as num).toDouble());
       }
     });
-    _covered.addListener(_send);
+    _covering.covered.addListener(_send);
+    _covering.scrim.addListener(_send);
   }
 
   @override
   void dispose() {
-    _covered.removeListener(_send);
+    _covering.covered.removeListener(_send);
+    _covering.scrim.removeListener(_send);
     _channel.setMethodCallHandler(null);
     _channel.invokeMethod<void>('hide');
     super.dispose();
@@ -122,7 +142,7 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
 
   void _send() {
     if (!mounted) return;
-    if (_covered.value) {
+    if (_covering.covered.value || _keyboard) {
       if (_sent != null) _channel.invokeMethod<void>('hide');
       _sent = null;
       return;
@@ -130,13 +150,16 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
     final colors = context.colors;
     final message = {
       'tabs': [
-        for (final t in widget.tabs) {'icon': t.icon, 'label': t.label},
+        for (final t in widget.tabs)
+          {'icon': t.icon, 'label': t.label, 'badge': ?t.badge},
       ],
       'selected': widget.selectedIndex,
       'dark': colors.brightness == Brightness.dark,
       'accent': colors.accent.base.toARGB32(),
       'background': colors.surface.toARGB32(),
       'text': colors.textMuted.toARGB32(),
+      // Over the bar, so it dims and can't be tapped with a dialog open.
+      'scrim': _covering.scrim.value?.toARGB32() ?? 0,
     };
     // Maps of lists don't compare by value, so compare their text.
     if (message.toString() == _sent.toString()) return;
@@ -146,6 +169,7 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
 
   @override
   Widget build(BuildContext context) {
+    _keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     WidgetsBinding.instance.addPostFrameCallback((_) => _send());
     // The bar covers the bottom system inset too, so drop it from the page.
     return Padding(

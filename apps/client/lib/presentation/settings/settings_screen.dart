@@ -25,6 +25,7 @@ import '../theme/breakpoints.dart';
 import '../theme/spacing.dart';
 import 'appearance_settings.dart';
 import 'backup_actions.dart';
+import 'review_shortcuts.dart';
 import 'sync_screen.dart';
 
 /// The release version, passed by release-client.yml with
@@ -84,12 +85,13 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: mode,
                         onTap: () => const AppearanceRoute().go(context),
                       ),
-                      ListRow(
-                        leading: Icon(MemukiIcons.typedAnswer, color: muted),
-                        title: l10n.settingsShortcuts,
-                        subtitle: l10n.settingsShortcutsDetail,
-                        onTap: () => const ShortcutsRoute().go(context),
-                      ),
+                      if (showShortcutKeys)
+                        ListRow(
+                          leading: Icon(MemukiIcons.typedAnswer, color: muted),
+                          title: l10n.settingsShortcuts,
+                          subtitle: l10n.settingsShortcutsDetail,
+                          onTap: () => const ShortcutsRoute().go(context),
+                        ),
                       if (!kIsWeb)
                         ListRow(
                           leading: Icon(MemukiIcons.storage, color: muted),

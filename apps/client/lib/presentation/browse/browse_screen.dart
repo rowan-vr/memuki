@@ -157,8 +157,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   late final bool _basic = !widget.advanced;
 
   /// Phones keep to Basic: Advanced's table needs a wider screen.
-  bool get _phone =>
-      NativeTabBar.supported && MediaQuery.sizeOf(context).shortestSide < 600;
+  bool get _phone => NativeTabBar.isPhone(context);
 
   /// Bumped when Advanced hands back to Basic, so the editor reloads a note
   /// that may have changed meanwhile.

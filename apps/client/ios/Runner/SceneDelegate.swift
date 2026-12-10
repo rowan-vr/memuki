@@ -20,6 +20,8 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   ]
 
   private let tabBar = UITabBar()
+  // Over the bar while a Flutter dialog is open: dims it, and takes its taps.
+  private let scrim = UIView()
   private var channel: FlutterMethodChannel?
   private var tabs: [[String: String]] = []
   private var inset: CGFloat = 0
@@ -30,11 +32,18 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
     tabBar.isHidden = true
     tabBar.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(tabBar)
+    scrim.isHidden = true
+    scrim.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(scrim)
     // Pinned to the bottom edge, the bar grows to cover the home indicator.
     NSLayoutConstraint.activate([
       tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      scrim.leadingAnchor.constraint(equalTo: tabBar.leadingAnchor),
+      scrim.trailingAnchor.constraint(equalTo: tabBar.trailingAnchor),
+      scrim.topAnchor.constraint(equalTo: tabBar.topAnchor),
+      scrim.bottomAnchor.constraint(equalTo: tabBar.bottomAnchor),
     ])
     let channel = FlutterMethodChannel(name: "memuki/tabs", binaryMessenger: binaryMessenger)
     channel.setMethodCallHandler { [weak self] call, result in
@@ -47,25 +56,33 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   private func handle(_ call: FlutterMethodCall) {
     guard call.method == "show", let args = call.arguments as? [String: Any] else {
       tabBar.isHidden = true
+      scrim.isHidden = true
       view.setNeedsLayout()
       return
     }
+    if let accent = args["accent"] as? Int { tabBar.tintColor = UIColor(argb: accent) }
     let tabs = args["tabs"] as? [[String: String]] ?? []
     if tabs != self.tabs {
       self.tabs = tabs
       tabBar.items = tabs.enumerated().map { i, tab in
         let symbol = Self.symbols[tab["icon"] ?? ""] ?? "circle"
         let image = UIImage(systemName: symbol)
-        return UITabBarItem(
+        let item = UITabBarItem(
           title: tab["label"], image: image,
           selectedImage: UIImage(systemName: symbol + ".fill") ?? image)
           .tagged(i)
+        // "" is a dot in the accent colour, "!" a problem in red.
+        item.badgeValue = tab["badge"]
+        item.badgeColor = tab["badge"] == "!" ? .systemRed : tabBar.tintColor
+        return item
       }
     }
     let selected = args["selected"] as? Int ?? 0
     tabBar.selectedItem = tabBar.items?.indices.contains(selected) == true ? tabBar.items?[selected] : nil
     tabBar.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
-    if let accent = args["accent"] as? Int { tabBar.tintColor = UIColor(argb: accent) }
+    let dim = args["scrim"] as? Int ?? 0
+    scrim.isHidden = dim == 0
+    if dim != 0 { scrim.backgroundColor = UIColor(argb: dim) }
     tabBar.isHidden = false
     view.setNeedsLayout()
   }

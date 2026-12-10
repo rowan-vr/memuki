@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/collection.dart';
@@ -22,6 +24,8 @@ import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
+import '../settings/sync_account_sections.dart';
+import '../shell/native_tab_bar.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
 import '../theme/motion.dart';
@@ -238,99 +242,103 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navDecks,
-      body: ListView(
-        // Phones need the width for deck names.
-        padding: EdgeInsets.all(
-          WindowSize.of(context) == WindowSize.compact
-              ? Spacing.md
-              : Spacing.lg,
-        ),
-        children: [
-          PageWidth(
-            maxWidth: PageWidth.standard,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (collection != null)
-                  _CollectionBar(
-                    collection: collection,
-                    collections: collections,
-                    onPick: (id) =>
-                        ref.read(pickedCollectionProvider.notifier).pick(id),
-                    onNew: _newCollection,
-                    onRename: () => _renameCollection(collection),
-                    onDelete: collections.length < 2
-                        ? null
-                        : () => _deleteCollection(collection, collections),
-                  ),
-                const SizedBox(height: Spacing.lg),
-                if (failed)
-                  LoadError(
-                    onRetry: () => ref.invalidate(decksProvider(active!)),
-                  )
-                else if (decks == null)
-                  const _Loading()
-                else if (decks.isEmpty)
-                  EmptyState(
-                    icon: MemukiIcons.decks,
-                    title: l10n.decksEmptyTitle,
-                    body: l10n.decksEmpty,
-                    actions: [
-                      Button(
+      body: PullToSync(
+        child: ListView(
+          // Phones need the width for deck names.
+          padding: EdgeInsets.all(
+            WindowSize.of(context) == WindowSize.compact
+                ? Spacing.md
+                : Spacing.lg,
+          ),
+          children: [
+            PageWidth(
+              maxWidth: PageWidth.standard,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (collection != null)
+                    _CollectionBar(
+                      collection: collection,
+                      collections: collections,
+                      onPick: (id) =>
+                          ref.read(pickedCollectionProvider.notifier).pick(id),
+                      onNew: _newCollection,
+                      onRename: () => _renameCollection(collection),
+                      onDelete: collections.length < 2
+                          ? null
+                          : () => _deleteCollection(collection, collections),
+                    ),
+                  const SizedBox(height: Spacing.lg),
+                  if (failed)
+                    LoadError(
+                      onRetry: () => ref.invalidate(decksProvider(active!)),
+                    )
+                  else if (decks == null)
+                    const _Loading()
+                  else if (decks.isEmpty)
+                    EmptyState(
+                      icon: MemukiIcons.decks,
+                      title: l10n.decksEmptyTitle,
+                      body: l10n.decksEmpty,
+                      actions: [
+                        Button(
+                          label: l10n.decksAdd,
+                          icon: MemukiIcons.add,
+                          onPressed: () => _addDeck(active!),
+                        ),
+                      ],
+                    )
+                  else
+                    RowGroup(
+                      children: [
+                        for (final (deck, depth) in tree.ordered(
+                          collapsed: _collapsed,
+                        ))
+                          _DeckRow(
+                            key: ValueKey(deck.id),
+                            deck: deck,
+                            depth: depth,
+                            queue: queues[deck.id]?.queue,
+                            burned: queues[deck.id]?.burned ?? 0,
+                            updating: updating,
+                            collapsed: tree.hasChildren(deck.id)
+                                ? _collapsed.contains(deck.id)
+                                : null,
+                            onToggle: () => setState(() {
+                              if (!_collapsed.remove(deck.id)) {
+                                _collapsed.add(deck.id);
+                              }
+                            }),
+                            onBrowse: () {
+                              ref
+                                  .read(browseDeckProvider.notifier)
+                                  .set(deck.id);
+                              const BrowseRoute().go(context);
+                            },
+                            onAddSubdeck: () =>
+                                _addDeck(deck.collectionId, parent: deck),
+                            onRename: () => _renameDeck(deck),
+                            onMove: () => _moveDeck(deck, tree),
+                            onDelete: () => _deleteDeck(deck, tree),
+                          ),
+                      ],
+                    ),
+                  if (decks != null && decks.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.md),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Button(
                         label: l10n.decksAdd,
                         icon: MemukiIcons.add,
                         onPressed: () => _addDeck(active!),
                       ),
-                    ],
-                  )
-                else
-                  RowGroup(
-                    children: [
-                      for (final (deck, depth) in tree.ordered(
-                        collapsed: _collapsed,
-                      ))
-                        _DeckRow(
-                          key: ValueKey(deck.id),
-                          deck: deck,
-                          depth: depth,
-                          queue: queues[deck.id]?.queue,
-                          burned: queues[deck.id]?.burned ?? 0,
-                          updating: updating,
-                          collapsed: tree.hasChildren(deck.id)
-                              ? _collapsed.contains(deck.id)
-                              : null,
-                          onToggle: () => setState(() {
-                            if (!_collapsed.remove(deck.id)) {
-                              _collapsed.add(deck.id);
-                            }
-                          }),
-                          onBrowse: () {
-                            ref.read(browseDeckProvider.notifier).set(deck.id);
-                            const BrowseRoute().go(context);
-                          },
-                          onAddSubdeck: () =>
-                              _addDeck(deck.collectionId, parent: deck),
-                          onRename: () => _renameDeck(deck),
-                          onMove: () => _moveDeck(deck, tree),
-                          onDelete: () => _deleteDeck(deck, tree),
-                        ),
-                    ],
-                  ),
-                if (decks != null && decks.isNotEmpty) ...[
-                  const SizedBox(height: Spacing.md),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Button(
-                      label: l10n.decksAdd,
-                      icon: MemukiIcons.add,
-                      onPressed: () => _addDeck(active!),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -500,7 +508,62 @@ class _DeckRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final queue = this.queue;
-    return ListRow(
+    final phone = NativeTabBar.isPhone(context);
+    final items = <MenuItem>[
+      if (burned > 0) ...[
+        MenuItem(
+          label: l10n.studyReviewBurned(burned),
+          icon: MemukiIcons.burned,
+          onPressed: () =>
+              StudyRoute(id: deck.id.value, burned: true).push<void>(context),
+        ),
+        const MenuItem.separator(),
+      ],
+      MenuItem(
+        label: l10n.homeAddNote,
+        icon: MemukiIcons.add,
+        onPressed: () => NewNoteRoute(deck: deck.id.value).go(context),
+      ),
+      MenuItem(
+        label: l10n.decksBrowse,
+        icon: MemukiIcons.search,
+        onPressed: onBrowse,
+      ),
+      MenuItem(
+        label: l10n.decksStats,
+        icon: MemukiIcons.stats,
+        onPressed: () => StatsRoute(deck: deck.id.value).go(context),
+      ),
+      const MenuItem.separator(),
+      MenuItem(
+        label: l10n.decksStudyOptions,
+        icon: MemukiIcons.settings,
+        onPressed: () => DeckOptionsRoute(id: deck.id.value).go(context),
+      ),
+      MenuItem(
+        label: l10n.decksAddSubdeck,
+        icon: MemukiIcons.add,
+        onPressed: onAddSubdeck,
+      ),
+      MenuItem(
+        label: l10n.decksRename,
+        icon: MemukiIcons.edit,
+        onPressed: onRename,
+      ),
+      MenuItem(
+        label: l10n.decksMove,
+        icon: MemukiIcons.drag,
+        onPressed: onMove,
+      ),
+      const MenuItem.separator(),
+      MenuItem(
+        label: l10n.decksDelete,
+        icon: MemukiIcons.delete,
+        destructive: true,
+        onPressed: onDelete,
+      ),
+    ];
+    final row = ListRow(
       title: deck.name,
       onTap: () => StudyRoute(id: deck.id.value).push<void>(context),
       leading: Row(
@@ -561,72 +624,39 @@ class _DeckRow extends StatelessWidget {
                     ),
                   ),
           ),
-          const SizedBox(width: Spacing.xs),
-          Menu(
-            items: [
-              if (burned > 0) ...[
-                MenuItem(
-                  label: l10n.studyReviewBurned(burned),
-                  icon: MemukiIcons.burned,
-                  onPressed: () => StudyRoute(
-                    id: deck.id.value,
-                    burned: true,
-                  ).push<void>(context),
-                ),
-                const MenuItem.separator(),
-              ],
-              MenuItem(
-                label: l10n.homeAddNote,
-                icon: MemukiIcons.add,
-                onPressed: () => NewNoteRoute(deck: deck.id.value).go(context),
+          // Phones open the actions by long-pressing the row instead.
+          if (!phone) ...[
+            const SizedBox(width: Spacing.xs),
+            Menu(
+              items: items,
+              builder: (context, toggle) => IconAction(
+                icon: MemukiIcons.more,
+                semanticLabel: l10n.decksDeckActions(deck.name),
+                onPressed: toggle,
               ),
-              MenuItem(
-                label: l10n.decksBrowse,
-                icon: MemukiIcons.search,
-                onPressed: onBrowse,
-              ),
-              MenuItem(
-                label: l10n.decksStats,
-                icon: MemukiIcons.stats,
-                onPressed: () => StatsRoute(deck: deck.id.value).go(context),
-              ),
-              const MenuItem.separator(),
-              MenuItem(
-                label: l10n.decksStudyOptions,
-                icon: MemukiIcons.settings,
-                onPressed: () =>
-                    DeckOptionsRoute(id: deck.id.value).go(context),
-              ),
-              MenuItem(
-                label: l10n.decksAddSubdeck,
-                icon: MemukiIcons.add,
-                onPressed: onAddSubdeck,
-              ),
-              MenuItem(
-                label: l10n.decksRename,
-                icon: MemukiIcons.edit,
-                onPressed: onRename,
-              ),
-              MenuItem(
-                label: l10n.decksMove,
-                icon: MemukiIcons.drag,
-                onPressed: onMove,
-              ),
-              const MenuItem.separator(),
-              MenuItem(
-                label: l10n.decksDelete,
-                icon: MemukiIcons.delete,
-                destructive: true,
-                onPressed: onDelete,
-              ),
-            ],
-            builder: (context, toggle) => IconAction(
-              icon: MemukiIcons.more,
-              semanticLabel: l10n.decksDeckActions(deck.name),
-              onPressed: toggle,
             ),
-          ),
+          ],
         ],
+      ),
+    );
+    if (!phone) return row;
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: l10n.decksDeckActions(deck.name)): () {
+          final box = context.findRenderObject()! as RenderBox;
+          showMenuAt(
+            context,
+            box.localToGlobal(box.size.centerRight(Offset.zero)),
+            items,
+          );
+        },
+      },
+      child: GestureDetector(
+        onLongPressStart: (details) {
+          HapticFeedback.mediumImpact();
+          showMenuAt(context, details.globalPosition, items);
+        },
+        child: row,
       ),
     );
   }

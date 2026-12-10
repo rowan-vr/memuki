@@ -1,5 +1,8 @@
 package net.memuki.memuki
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Circle
@@ -15,6 +18,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -31,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import io.flutter.plugin.common.MethodChannel
@@ -43,11 +49,13 @@ class NativeTabs {
     private class Tabs(
         val icons: List<String>,
         val labels: List<String>,
+        val badges: List<String?>,
         val selected: Int,
         val dark: Boolean,
         val accent: Color,
         val background: Color,
         val text: Color,
+        val scrim: Color,
     )
 
     private var tabs by mutableStateOf<Tabs?>(null)
@@ -62,11 +70,13 @@ class NativeTabs {
                 Tabs(
                     icons = list.map { it["icon"]!! },
                     labels = list.map { it["label"]!! },
+                    badges = list.map { it["badge"] },
                     selected = call.argument<Int>("selected")!!,
                     dark = call.argument<Boolean>("dark")!!,
                     accent = argb(call.argument<Number>("accent")!!),
                     background = argb(call.argument<Number>("background")!!),
                     text = argb(call.argument<Number>("text")!!),
+                    scrim = argb(call.argument<Number>("scrim")!!),
                 )
             } else null
             result.success(null)
@@ -92,28 +102,46 @@ class NativeTabs {
         val density = LocalDensity.current
         val base = if (tabs.dark) darkColorScheme() else lightColorScheme()
         MaterialTheme(colorScheme = base.copy(primary = tabs.accent)) {
-            NavigationBar(
-                containerColor = tabs.background,
-                modifier = Modifier.onSizeChanged { report(it.height / density.density) },
-            ) {
-                tabs.labels.forEachIndexed { i, label ->
-                    val selected = i == tabs.selected
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            // Moves at once; Flutter's next "show" confirms it.
-                            this@NativeTabs.tabs = Tabs(tabs.icons, tabs.labels, i, tabs.dark, tabs.accent, tabs.background, tabs.text)
-                            channel?.invokeMethod("select", i)
-                        },
-                        icon = { Icon(icon(tabs.icons[i], selected), contentDescription = null) },
-                        label = { Text(label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = tabs.accent,
-                            selectedTextColor = tabs.accent,
-                            indicatorColor = tabs.accent.copy(alpha = 0.16f),
-                            unselectedIconColor = tabs.text,
-                            unselectedTextColor = tabs.text,
-                        ),
+            Box(Modifier.onSizeChanged { report(it.height / density.density) }) {
+                NavigationBar(
+                    containerColor = tabs.background,
+                ) {
+                    tabs.labels.forEachIndexed { i, label ->
+                        val selected = i == tabs.selected
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                // Moves at once; Flutter's next "show" confirms it.
+                                this@NativeTabs.tabs = Tabs(tabs.icons, tabs.labels, tabs.badges, i, tabs.dark, tabs.accent, tabs.background, tabs.text, tabs.scrim)
+                                channel?.invokeMethod("select", i)
+                            },
+                            icon = {
+                                // "" is a dot in the accent colour, "!" a problem in red.
+                                BadgedBox(badge = {
+                                    when (tabs.badges[i]) {
+                                        null -> {}
+                                        "" -> Badge(containerColor = tabs.accent)
+                                        else -> Badge { Text(tabs.badges[i]!!) }
+                                    }
+                                }) { Icon(icon(tabs.icons[i], selected), contentDescription = null) }
+                            },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = tabs.accent,
+                                selectedTextColor = tabs.accent,
+                                indicatorColor = tabs.accent.copy(alpha = 0.16f),
+                                unselectedIconColor = tabs.text,
+                                unselectedTextColor = tabs.text,
+                            ),
+                        )
+                    }
+                }
+                // A Flutter dialog is open: dim the bar and take its taps.
+                if (tabs.scrim.alpha > 0f) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .background(tabs.scrim)
+                            .pointerInput(Unit) { detectTapGestures {} },
                     )
                 }
             }

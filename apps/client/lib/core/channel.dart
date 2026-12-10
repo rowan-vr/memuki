@@ -8,11 +8,11 @@ import 'package:path_provider/path_provider.dart';
 /// release. Empty for local builds.
 const appChannel = String.fromEnvironment('MEMUKI_CHANNEL');
 
-/// Whether this build keeps its data apart from beta and release. Dev and
-/// preview builds replace the installed app (one identity per platform), so
-/// their own data keeps their migrations away from beta's database, which a
-/// newer schema would lock out.
-const separateData = appChannel == 'dev' || appChannel == 'preview';
+/// Whether this build keeps its data apart from the others. Preview builds
+/// come from branches and replace the installed app (one identity per
+/// platform), so their own data keeps migrations that may never ship away
+/// from the database the builds of main (dev, beta, rc, release) share.
+const separateData = appChannel == 'preview';
 
 /// Prefixed to preference and secure-storage keys of a [separateData] build.
 const channelPrefix = separateData ? '$appChannel.' : '';
