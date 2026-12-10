@@ -205,8 +205,14 @@ func (p *Provider) addAppAudience(id string) {
 	}
 }
 
+// The issuers of Google and Apple; tests point them at a fake provider.
+var (
+	googleIssuer = "https://accounts.google.com"
+	appleIssuer  = "https://appleid.apple.com"
+)
+
 func google(ctx context.Context, c *googleConfig, redirect string) (*Provider, error) {
-	p, err := discover(ctx, "google", "Google", "https://accounts.google.com", &c.clientConfig, redirect, false)
+	p, err := discover(ctx, "google", "Google", googleIssuer, &c.clientConfig, redirect, false)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +260,7 @@ func apple(ctx context.Context, c *appleConfig, redirect string) (*Provider, err
 	if c.TeamID == "" || c.KeyID == "" {
 		return nil, errors.New("Apple: team_id and key_id are required")
 	}
-	p, err := discover(ctx, "apple", "Apple", "https://appleid.apple.com", &clientConfig{ClientID: c.ClientID}, redirect, false)
+	p, err := discover(ctx, "apple", "Apple", appleIssuer, &clientConfig{ClientID: c.ClientID}, redirect, false)
 	if err != nil {
 		return nil, err
 	}

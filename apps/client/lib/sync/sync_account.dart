@@ -172,14 +172,16 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     AuthProvider provider,
     Future<void> Function(Uri) open,
   ) {
-    if (Platform.isAndroid && provider.androidClientId.isNotEmpty) {
+    final platform = usesAppScheme ? defaultTargetPlatform : null;
+    if (platform == TargetPlatform.android &&
+        provider.androidClientId.isNotEmpty) {
       return (nonce) =>
           systemIdToken('google', nonce, clientId: provider.androidClientId);
     }
-    if (Platform.isIOS && provider.iosNative) {
+    if (platform == TargetPlatform.iOS && provider.iosNative) {
       return (nonce) => systemIdToken('apple', nonce);
     }
-    if (Platform.isIOS && provider.iosClientId.isNotEmpty) {
+    if (platform == TargetPlatform.iOS && provider.iosClientId.isNotEmpty) {
       return (nonce) => providerIdToken(
         provider,
         nonce,

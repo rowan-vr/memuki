@@ -350,11 +350,13 @@ void main() {
     expect(account()!.method, passkeyMethod);
   });
 
-  group('on Android', () {
+  /// The app's native side on [platform]: the system sign-in sheet, and
+  /// the system sign-ins, which answer with an ID token.
+  List<MethodCall> mobile(TargetPlatform platform) {
     const channel = MethodChannel('memuki/auth');
     final calls = <MethodCall>[];
     setUp(() {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      debugDefaultTargetPlatformOverride = platform;
       calls.clear();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -363,13 +365,24 @@ void main() {
             if (fake.silent) {
               throw PlatformException(code: 'cancelled', message: 'closed');
             }
-            return fake.appSheet(Uri.parse(args['url']! as String));
+            return switch (call.method) {
+              'authenticate' => fake.appSheet(
+                Uri.parse(args['url']! as String),
+              ),
+              'google' || 'apple' => '${call.method}-token',
+              _ => throw MissingPluginException(),
+            };
           });
     });
     tearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
     });
+    return calls;
+  }
+
+  group('on Android', () {
+    final calls = mobile(TargetPlatform.android);
 
     test('signs in through the system sheet, back to the app scheme', () async {
       await sync().signIn(server, dex);
@@ -398,6 +411,76 @@ void main() {
         throwsA(isA<SignInCancelled>()),
       );
       expect(account(), isNull);
+    });
+
+    test('signs in to Google with Credential Manager, once the server has '
+        'an Android client', () async {
+      final google = AuthProvider(
+        id: 'google',
+        name: 'Google',
+        issuer: idp,
+        clientId: 'desktop',
+        native: true,
+      );
+      // Google's desktop client takes no app scheme: the server page.
+      await sync().signIn(server, google);
+      expect(fake.opened.single.path, '/account/app/google');
+
+      await sync().signIn(server, google..androidClientId = 'web');
+      expect(calls.last.method, 'google');
+      expect(calls.last.arguments, {'nonce': 'nonce', 'clientId': 'web'});
+      expect(fake.requests.last, 'POST /v1/auth/oidc');
+      expect(account()!.method, 'Google');
+    });
+
+    test('a cancelled system sign-in signs nothing in', () async {
+      fake.silent = true;
+      await expectLater(
+        sync().signIn(
+          server,
+          AuthProvider(id: 'google', name: 'Google', androidClientId: 'web'),
+        ),
+        throwsA(isA<SignInCancelled>()),
+      );
+      expect(account(), isNull);
+    });
+  });
+
+  group('on iOS', () {
+    final calls = mobile(TargetPlatform.iOS);
+
+    test('signs in with Apple natively', () async {
+      await sync().signIn(server, apple.deepCopy()..iosNative = true);
+      expect(calls.single.method, 'apple');
+      expect(fake.requests.last, 'POST /v1/auth/oidc');
+      expect(account()!.method, 'Apple');
+    });
+
+    test("signs in to Google with its iOS client and that client's "
+        'redirect', () async {
+      const client = '123-abc.apps.googleusercontent.com';
+      await sync().signIn(
+        server,
+        AuthProvider(
+          id: 'google',
+          name: 'Google',
+          issuer: idp,
+          clientId: 'desktop',
+          native: true,
+          iosClientId: client,
+        ),
+      );
+      final page = fake.opened.single.queryParameters;
+      expect(page['client_id'], client);
+      expect(
+        page['redirect_uri'],
+        'com.googleusercontent.apps.123-abc:/oauthredirect',
+      );
+      expect(
+        (calls.single.arguments as Map)['scheme'],
+        'com.googleusercontent.apps.123-abc',
+      );
+      expect(account()!.method, 'Google');
     });
   });
 

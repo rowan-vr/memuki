@@ -5,6 +5,8 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -154,6 +156,44 @@ func TestMicrosoftIssuer(t *testing.T) {
 	fake.SetClaim("nonce", start.Nonce)
 	if _, err := p.Finish(context.Background(), "code", start); err == nil || !strings.Contains(err.Error(), "unexpected issuer") {
 		t.Errorf("non-Microsoft issuer: err = %v", err)
+	}
+}
+
+func TestMobileClients(t *testing.T) {
+	fake := oidctest.New(t, "web", "user-1")
+	googleIssuer, appleIssuer = fake.URL, fake.URL
+	t.Cleanup(func() { googleIssuer, appleIssuer = "https://accounts.google.com", "https://appleid.apple.com" })
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, _ := x509.MarshalECPrivateKey(key)
+	keyFile := writeConfig(t, string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})))
+
+	load := func(json string) map[string]*Provider {
+		t.Helper()
+		providers, err := Load(context.Background(), writeConfig(t, json), "https://x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		byID := map[string]*Provider{}
+		for _, p := range providers {
+			byID[p.ID] = p
+		}
+		return byID
+	}
+	got := load(`{"google": {"client_id": "web", "ios_client_id": "ios", "android_client_id": "android"},
+		"apple": {"client_id": "net.example.auth", "team_id": "T", "key_id": "K", "key_file": "` + keyFile + `", "bundle_id": "net.example"}}`)
+	// Android's tokens are for the web client, so that is what the app asks for.
+	if g := got["google"]; g.IOSClientID != "ios" || g.AndroidClientID != "web" {
+		t.Errorf("google: iOS %q, Android %q", g.IOSClientID, g.AndroidClientID)
+	}
+	if !got["apple"].IOSNative {
+		t.Error("apple: not native on iOS with a bundle ID")
+	}
+	got = load(`{"google": {"client_id": "web"}, "apple": {"client_id": "net.example.auth", "team_id": "T", "key_id": "K", "key_file": "` + keyFile + `"}}`)
+	if g := got["google"]; g.IOSClientID != "" || g.AndroidClientID != "" || got["apple"].IOSNative {
+		t.Errorf("without mobile clients: %+v, apple native %v", g, got["apple"].IOSNative)
 	}
 }
 
