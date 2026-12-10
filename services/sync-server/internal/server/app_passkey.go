@@ -87,7 +87,7 @@ func (s *server) appPasskeyPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	redirect, err := url.Parse(q.Get("redirect_uri"))
 	mode := q.Get("mode")
-	if s.opts.Passkeys == nil || err != nil || !loopback(redirect) || q.Get("state") == "" || len(q.Get("code_challenge")) != 43 {
+	if s.opts.Passkeys == nil || err != nil || !appRedirectOK(redirect) || q.Get("state") == "" || len(q.Get("code_challenge")) != 43 {
 		http.NotFound(w, r)
 		return
 	}

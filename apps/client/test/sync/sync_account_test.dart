@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart' as c;
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +187,25 @@ class FakeServer {
     };
   }
 
+  /// The system sign-in sheet on Android and iOS: it opens [url] and
+  /// answers with where the page sends the browser back, the app's scheme.
+  String appSheet(Uri url) {
+    opened.add(url);
+    final q = url.queryParameters;
+    challenge = q['code_challenge'];
+    return Uri.parse(q['redirect_uri']!)
+        .replace(
+          queryParameters: {
+            'state': ?appSheetState ?? q['state'],
+            if (browserError case final e?) 'error': e else 'code': 'code',
+          },
+        )
+        .toString();
+  }
+
+  /// The state the sheet sends back instead of the app's, when set.
+  String? appSheetState;
+
   /// The browser: it sends a code (or [browserError]) to the app's loopback
   /// address, as the provider or the server's page would.
   Future<void> open(Uri uri) async {
@@ -266,6 +285,10 @@ void main() {
   );
 
   setUp(() {
+    // The browser and loopback flow of desktop; flutter_test defaults to
+    // Android.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     // The binding fakes HttpClient; the browser needs the app's real
     // loopback server.
     HttpOverrides.global = null;
@@ -325,6 +348,57 @@ void main() {
     expect(fake.opened.last.path, '/account/app/passkey');
     expect(fake.opened.last.queryParameters['mode'], 'signin');
     expect(account()!.method, passkeyMethod);
+  });
+
+  group('on Android', () {
+    const channel = MethodChannel('memuki/auth');
+    final calls = <MethodCall>[];
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            final args = call.arguments as Map<Object?, Object?>;
+            if (fake.silent) {
+              throw PlatformException(code: 'cancelled', message: 'closed');
+            }
+            return fake.appSheet(Uri.parse(args['url']! as String));
+          });
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test('signs in through the system sheet, back to the app scheme', () async {
+      await sync().signIn(server, dex);
+      expect(
+        fake.opened.single.queryParameters['redirect_uri'],
+        'net.memuki.memuki://callback',
+      );
+      expect(fake.requests, contains('POST /v1/auth/oidc'));
+
+      await sync().signIn(server, apple);
+      expect(fake.opened.last.path, '/account/app/apple');
+      expect(account()!.method, 'Apple');
+    });
+
+    test('a closed sheet or a wrong state signs nothing in', () async {
+      fake.silent = true;
+      await expectLater(
+        sync().signIn(server, apple),
+        throwsA(isA<SignInCancelled>()),
+      );
+      fake
+        ..silent = false
+        ..appSheetState = 'other';
+      await expectLater(
+        sync().signIn(server, apple),
+        throwsA(isA<SignInCancelled>()),
+      );
+      expect(account(), isNull);
+    });
   });
 
   test('refreshes an expired access token once for parallel calls', () async {

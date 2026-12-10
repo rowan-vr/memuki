@@ -147,7 +147,9 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
   /// server to check.
   Future<ProviderProof> _proof(SyncApi api, AuthProvider provider) async {
     final open = ref.read(openBrowserProvider);
-    if (provider.native) {
+    // shortcut: Google's desktop client takes only loopback redirects, so
+    // mobile uses the server page for Google until its native sign-in lands.
+    if (provider.native && !(usesAppScheme && provider.id == 'google')) {
       return ProviderProof(
         provider: provider.id,
         idToken: await providerIdToken(

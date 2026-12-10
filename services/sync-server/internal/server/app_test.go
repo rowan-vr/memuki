@@ -185,6 +185,22 @@ func TestAppBrowserSignIn(t *testing.T) {
 	}
 }
 
+func TestAppRedirectOK(t *testing.T) {
+	for raw, want := range map[string]bool{
+		appRedirect:                      true,
+		mobileRedirect:                   true,
+		"net.memuki.memuki://callback#x": false,
+		"net.memuki.memuki://other":      false,
+		"net.memuki.memuki:/callback":    false,
+		"other.app:/callback":            false,
+	} {
+		u, _ := url.Parse(raw)
+		if got := appRedirectOK(u); got != want {
+			t.Errorf("%s: %v, want %v", raw, got, want)
+		}
+	}
+}
+
 func methodCount(t *testing.T, h http.Handler, token string) int {
 	t.Helper()
 	return len(decode(t, call(t, h, "GET", "/v1/account", token, nil), &syncpb.AccountInfo{}).GetMethods())

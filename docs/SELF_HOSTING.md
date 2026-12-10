@@ -73,9 +73,9 @@ A provider without `desktop_client_id`, and Apple always, signs the desktop app 
 The mobile apps reuse these clients where they can:
 
 - **Google:** `ios_client_id` is an OAuth client of type *iOS* for the app's bundle ID. Android needs no key here: Google's Android sign-in issues tokens for the web `client_id`, which the server accepts from apps too. Register an *Android* client for the app's package name and signing certificate in the same Google Cloud project.
-- **Microsoft:** add the *iOS/macOS* and *Android* platforms to the same app registration; `desktop_client_id` stays the same.
+- **Microsoft:** add the redirect URI `net.memuki.memuki://callback` to the same *Mobile and desktop applications* platform; `desktop_client_id` stays the same.
 - **Apple:** `bundle_id` is the app's bundle ID, for Sign in with Apple in the iOS and macOS app.
-- **Generic OIDC:** the same public client, with the app's redirect URI added.
+- **Generic OIDC:** the same public client, with the redirect URI `net.memuki.memuki://callback` added.
 
 Passkeys need no setup: the account page offers them on every server. They are bound to `DOMAIN`, or to a parent domain of it if you set `PASSKEY_RP_ID` in `.env` (for example `example.org` for `sync.example.org`). Decide this before anyone registers a passkey: changing it later makes every existing passkey stop working.
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -28,9 +29,44 @@ String _random() {
 String _base64Url(List<int> bytes) =>
     base64Url.encode(bytes).replaceAll('=', '');
 
-/// Opens [url] for a redirect URI on this machine and returns the query of
-/// the request the browser makes to it, once its state matches. [open] shows
-/// the page in the system browser.
+/// Where the Android and iOS apps receive sign-in results: their own URL
+/// scheme (RFC 8252 section 7.1), which the sync server also accepts. With
+/// two slashes, as Microsoft Entra requires.
+final mobileRedirect = Uri.parse('net.memuki.memuki://callback');
+
+/// Whether sign-in comes back through [mobileRedirect] rather than a
+/// loopback address.
+bool get usesAppScheme =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+/// Opens [url] in the browser and returns the query it sends back to the
+/// app, once its state matches: through the system sign-in sheet on mobile,
+/// to a loopback address on desktop, where [open] shows the page.
+Future<Map<String, String>> _redirect(
+  Uri Function(Uri redirect, String state) url,
+  Future<void> Function(Uri) open,
+) => usesAppScheme ? _appScheme(url) : _loopback(url, open);
+
+Future<Map<String, String>> _appScheme(
+  Uri Function(Uri redirect, String state) url,
+) async {
+  final state = _random();
+  final String? back;
+  try {
+    back = await const MethodChannel('memuki/auth').invokeMethod<String>(
+      'authenticate',
+      {'url': '${url(mobileRedirect, state)}'},
+    );
+  } on PlatformException catch (e) {
+    throw SignInCancelled(e.message ?? e.code);
+  }
+  final query = Uri.parse(back ?? '').queryParameters;
+  if (query['state'] != state) throw const SignInCancelled('state mismatch');
+  return query;
+}
+
 Future<Map<String, String>> _loopback(
   Uri Function(Uri redirect, String state) url,
   Future<void> Function(Uri) open,
@@ -86,7 +122,7 @@ Future<String> providerIdToken(
   ) as Map<String, dynamic>;
   final pkce = newPkce();
   late Uri redirect;
-  final query = await _loopback((uri, state) {
+  final query = await _redirect((uri, state) {
     redirect = uri;
     return Uri.parse(config['authorization_endpoint'] as String).replace(
       queryParameters: {
@@ -130,7 +166,7 @@ Future<({String code, String verifier, Map<String, String> query})> browserCode(
   Future<void> Function(Uri) open,
 ) async {
   final pkce = newPkce();
-  final query = await _loopback(
+  final query = await _redirect(
     (redirect, state) => page(redirect, state, pkce.challenge),
     open,
   );

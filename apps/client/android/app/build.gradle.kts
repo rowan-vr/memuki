@@ -53,3 +53,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Custom Tabs for sign-in (MainActivity).
+    implementation("androidx.browser:browser:1.8.0")
+}
