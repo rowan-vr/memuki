@@ -21,13 +21,12 @@ jobs:
 
       - name: Render the icon
         run: |
-          ictool="$(find /Applications/Xcode.app/Contents -name ictool -type f | head -1)"
-          echo "ictool: $ictool"
-          "$ictool" --help || true
+          ictool="/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
+          "$ictool" || true # prints its usage
           mkdir -p preview
-          for rendition in Default Dark TintedLight TintedDark ClearLight ClearDark; do
-            "$ictool" apps/client/ios/Runner/AppIcon.icon --export-preview iOS "$rendition" 1024 1024 1 -45 "preview/$rendition.png" \
-              || echo "::warning::$rendition failed"
+          for appearance in Light Dark TintedLight TintedDark ClearLight ClearDark; do
+            "$ictool" apps/client/ios/Runner/AppIcon.icon --export-preview iOS "$appearance" 1024 1024 1 "preview/$appearance.png" \
+              || echo "::warning::$appearance failed"
           done
           ls -la preview
 
