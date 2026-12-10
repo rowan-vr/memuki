@@ -453,11 +453,19 @@ void main() {
       final passkey = calls.singleWhere((c) => c.method == 'passkey');
       final args = passkey.arguments as Map;
       expect(args['create'], isFalse);
-      final options = jsonDecode(args['options'] as String) as Map;
-      expect(
-        options['extensions']['prf']['eval']['first'],
-        _b64(sha256.convert(utf8.encode('memuki key slot')).bytes),
-      );
+      expect(jsonDecode(args['options'] as String), {
+        'challenge': 'c',
+        'rpId': 'memuki.app',
+        'extensions': {
+          'prf': {
+            'eval': {
+              'first': _b64(
+                sha256.convert(utf8.encode('memuki key slot')).bytes,
+              ),
+            },
+          },
+        },
+      });
       expect(fake.passkeyMode, 'signin');
       // The server didn't ask for prf, so it doesn't get it.
       expect(fake.passkeyCredential!['clientExtensionResults'], {
