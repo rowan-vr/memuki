@@ -181,6 +181,12 @@ Generated files are committed, so a fresh checkout builds without running genera
 
 Do not edit generated files by hand.
 
+### App icons
+
+The logo masters are SVGs in `docs/brand/`. `apps/client/tool/generate_icons.sh` renders the Android launcher icons (legacy, adaptive, and themed) and the iOS asset catalog icons from them; it needs `rsvg-convert` and ImageMagick. The rendered PNGs are committed.
+
+On iOS 26 and later the app icon is `ios/Runner/AppIcon.icon`, an Icon Composer file whose layers (back cards, front card, glyphs) get the Liquid Glass treatment. Xcode builds it and derives the icon for older iOS versions from it. Its layer SVGs repeat the geometry of `docs/brand/app-icon.svg`, so a change to the logo means updating both. Icon Composer on a Mac opens the file to preview or adjust it.
+
 ### Changing the database schema
 
 Every schema version is kept as a snapshot in `drift_schemas/`, and a test fails when the tables no longer match the snapshot of the current version. To change the schema:

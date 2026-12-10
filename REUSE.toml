@@ -26,6 +26,18 @@ precedence = "override"
 SPDX-FileCopyrightText = "2014 The Flutter Authors"
 SPDX-License-Identifier = "BSD-3-Clause"
 
+# The Memuki logo as launcher icons, rendered from docs/brand.
+[[annotations]]
+path = [
+  "apps/client/ios/Runner/AppIcon.icon/**",
+  "apps/client/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png",
+  "apps/client/android/app/src/main/res/mipmap-*/ic_launcher*",
+  "apps/client/android/app/src/main/res/values/ic_launcher_background.xml",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Memuki contributors <https://github.com/rowan-vr/memuki>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # Created from the Flutter app template and since modified in Memuki.
 [[annotations]]
 path = ["apps/client/linux/CMakeLists.txt", "apps/client/linux/runner/**", "apps/client/android/app/src/main/AndroidManifest.xml", "apps/client/ios/Runner/Info.plist"]

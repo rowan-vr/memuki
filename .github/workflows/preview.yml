@@ -23,7 +23,7 @@ defaults:
 jobs:
   ios:
     name: iOS preview
-    runs-on: macos-latest
+    runs-on: xcode-27
     environment: app-stores-preview
     permissions:
       contents: read
