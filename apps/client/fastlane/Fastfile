@@ -42,6 +42,7 @@ platform :ios do
     auth = "-allowProvisioningUpdates -authenticationKeyPath #{key_file} " \
            "-authenticationKeyID #{api_key[:key_id]} -authenticationKeyIssuerID #{api_key[:issuer_id]}"
     team = ENV.fetch("APPLE_TEAM_ID")
+    external = options[:external] == true || options[:external] == "true"
 
     build_app(
       workspace: "ios/Runner.xcworkspace",
@@ -55,7 +56,9 @@ platform :ios do
 
     upload_to_testflight(
       api_key: api_key,
-      distribute_external: options[:external] == true || options[:external] == "true",
+      distribute_external: external,
+      # Only external groups need Beta App Review; fastlane submits by default.
+      submit_beta_review: external,
       groups: groups,
       changelog: options[:changelog],
       skip_waiting_for_build_processing: groups.empty?,
