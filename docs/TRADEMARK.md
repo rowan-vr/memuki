@@ -2,7 +2,7 @@
 
 Version 1.0
 
-"Memuki" and any future Memuki logos are trademarks of Rowan van Rooijen ("Maintainer"). This policy describes how they may be used.
+"Memuki" and the Memuki logos (in [`docs/brand`](brand)) are trademarks of Rowan van Rooijen ("Maintainer"). This policy describes how they may be used.
 
 Memuki's code is free software under the [GNU Affero General Public License, version 3 or later](../LICENSE). That licence covers the code, not the name. You may copy, modify, and distribute the code under the AGPL without permission; this policy only governs whether the result may be called "Memuki".
 

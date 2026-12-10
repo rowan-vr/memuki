@@ -1,0 +1,84 @@
+{
+  "fill": {
+    "solid": "srgb:0.72157,0.29020,0.21961,1.00000"
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.10196,0.10588,0.11765,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "glyphs.svg",
+          "name": "glyphs"
+        }
+      ],
+      "name": "Glyphs",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "split.svg",
+          "name": "split"
+        },
+        {
+          "glass": true,
+          "image-name": "card.svg",
+          "name": "card"
+        }
+      ],
+      "name": "Front card",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "back-near.svg",
+          "name": "back-near"
+        },
+        {
+          "glass": true,
+          "image-name": "back-far.svg",
+          "name": "back-far"
+        }
+      ],
+      "name": "Back cards",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.4
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}
