@@ -29,8 +29,9 @@ String _base64Url(List<int> bytes) =>
     base64Url.encode(bytes).replaceAll('=', '');
 
 /// Where the Android and iOS apps receive sign-in results: their own URL
-/// scheme (RFC 8252 section 7.1), which the sync server also accepts.
-final mobileRedirect = Uri.parse('net.memuki.memuki:/callback');
+/// scheme (RFC 8252 section 7.1), which the sync server also accepts. With
+/// two slashes, as Microsoft Entra requires.
+final mobileRedirect = Uri.parse('net.memuki.memuki://callback');
 
 /// Whether sign-in comes back through [mobileRedirect] rather than a
 /// loopback address.

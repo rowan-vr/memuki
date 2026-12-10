@@ -187,12 +187,12 @@ func TestAppBrowserSignIn(t *testing.T) {
 
 func TestAppRedirectOK(t *testing.T) {
 	for raw, want := range map[string]bool{
-		appRedirect:                     true,
-		mobileRedirect:                  true,
-		"net.memuki.memuki:/callback#x": false,
-		"net.memuki.memuki:/other":      false,
-		"net.memuki.memuki://callback":  false,
-		"other.app:/callback":           false,
+		appRedirect:                      true,
+		mobileRedirect:                   true,
+		"net.memuki.memuki://callback#x": false,
+		"net.memuki.memuki://other":      false,
+		"net.memuki.memuki:/callback":    false,
+		"other.app:/callback":            false,
 	} {
 		u, _ := url.Parse(raw)
 		if got := appRedirectOK(u); got != want {

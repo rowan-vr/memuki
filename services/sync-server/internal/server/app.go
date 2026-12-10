@@ -151,7 +151,7 @@ func (s *server) checkProof(r *http.Request, proof *syncpb.ProviderProof) (prove
 
 // mobileRedirect is where the Android and iOS apps receive their sign-in
 // code: their own URL scheme, per RFC 8252 section 7.1.
-const mobileRedirect = "net.memuki.memuki:/callback"
+const mobileRedirect = "net.memuki.memuki://callback"
 
 // appRedirectOK reports whether an app's sign-in code may be sent to u: an
 // http address on this machine, or the mobile apps' scheme.
