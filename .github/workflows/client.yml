@@ -155,7 +155,7 @@ jobs:
     name: iOS build
     needs: [changes, check]
     if: needs.changes.outputs.client == 'true'
-    runs-on: macos-latest
+    runs-on: xcode-27
     permissions:
       contents: read
     steps:
