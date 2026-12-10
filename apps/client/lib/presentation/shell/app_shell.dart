@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,7 +53,8 @@ class AppShell extends ConsumerWidget {
       // Android's Back on another destination goes to Home first, as
       // Material asks; from Home it leaves the app.
       return PopScope(
-        canPop: selected == 0 || !Platform.isAndroid,
+        canPop:
+            selected == 0 || defaultTargetPlatform != TargetPlatform.android,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _goBranch(0);
         },

@@ -163,7 +163,8 @@ class ReviewShortcuts {
 /// them on, so they don't.
 // shortcut: a phone with a keyboard attached sees no hints either; check
 // for one if anyone asks.
-final showShortcutKeys = kIsWeb || !(Platform.isAndroid || Platform.isIOS);
+// Not final, so tests can be on a phone.
+bool showShortcutKeys = kIsWeb || !(Platform.isAndroid || Platform.isIOS);
 
 final reviewShortcutsProvider =
     NotifierProvider<ReviewShortcutsNotifier, ReviewShortcuts>(

@@ -90,7 +90,8 @@ class NativeTabBar extends ConsumerStatefulWidget {
   });
 
   /// Whether this platform draws a native tab bar.
-  static final supported = !kIsWeb && (Platform.isIOS || Platform.isAndroid);
+  // Not final, so tests can be on a phone.
+  static bool supported = !kIsWeb && (Platform.isIOS || Platform.isAndroid);
 
   /// Whether this is a phone: Android or iOS on a screen too small for the
   /// desktop and tablet layouts' extras.

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:memuki/presentation/components/buttons.dart';
+import 'package:memuki/presentation/components/indicators.dart';
 import 'package:memuki/presentation/settings/sync_screen.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
@@ -359,6 +360,30 @@ void main() {
       expect(find.text('This device'), findsOneWidget);
     });
   }
+
+  syncTest("a locked device loads its account, not \"Couldn't sync\"", (
+    tester,
+  ) async {
+    // The placeholder pulses, which would keep the app from settling.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final fake = _LoadingSync();
+    await tester.pumpApp(
+      size: const Size(1280, 1800),
+      overrides: [
+        syncAccountProvider.overrideWith(() => fake),
+        syncEngineProvider.overrideWith(_LockedEngine.new),
+      ],
+    );
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Sync account'));
+    expect(find.text('Something went wrong'), findsNothing);
+    expect(find.byType(Skeleton), findsWidgets);
+    fake.loading.complete(SyncKeyState.locked);
+    await tester.pumpAndSettle();
+  });
 
   syncTest('warns while the device clock is corrected', (tester) async {
     await _openSync(
@@ -742,6 +767,25 @@ void main() {
 }
 
 /// Sync as it stands on a device whose clock is two hours fast.
+/// Sync stopped at a device not unlocked yet, as right after signing in.
+class _LockedEngine extends SyncEngine {
+  @override
+  SyncStatus build() => const SyncStatus(error: SyncLocked());
+
+  @override
+  Future<void> syncNow() async {}
+}
+
+/// An account whose encryption is still being looked into.
+class _LoadingSync extends FakeSync {
+  _LoadingSync() : super(signedIn: true);
+
+  final loading = Completer<SyncKeyState>();
+
+  @override
+  Future<SyncKeyState> keyState() => loading.future;
+}
+
 class _ClockOffEngine extends SyncEngine {
   @override
   SyncStatus build() => const SyncStatus(clockOffset: Duration(hours: -2));
