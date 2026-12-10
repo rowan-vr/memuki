@@ -3275,6 +3275,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFailed => 'Couldn\'t sync. Memuki tries again shortly.';
 
   @override
+  String get syncFailedOffline =>
+      'Can\'t reach the sync server. Memuki tries again shortly.';
+
+  @override
+  String get syncFailedLocked => 'Unlock this device below to sync.';
+
+  @override
   String get syncAppOutdated =>
       'This version of Memuki can\'t sync with the server anymore.';
 

@@ -355,25 +355,15 @@ class SyncApi {
     if (index != null) '$index',
   ].join('/');
 
-  /// [collection]'s uploaded media files.
+  /// [collection]'s uploaded media files, and those being uploaded with the
+  /// chunks stored so far.
   Future<MediaList> mediaList(String access, String collection) => _call(
     'GET',
-    _media(collection),
+    '${_media(collection)}?staged=1',
     null,
     MediaList.fromBuffer,
     accessToken: access,
   );
-
-  /// Media file [object], committed or being uploaded, with the chunks
-  /// stored so far; 404 if there is none.
-  Future<MediaObject> media(String access, String collection, String object) =>
-      _call(
-        'GET',
-        _media(collection, object),
-        null,
-        MediaObject.fromBuffer,
-        accessToken: access,
-      );
 
   Future<void> putMediaChunk(
     String access,

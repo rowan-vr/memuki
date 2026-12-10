@@ -88,11 +88,19 @@ class BatchServer {
       id: id,
       chunks: done[id] ?? 0,
       committed: done.containsKey(id),
-      staged: objects[id]?.keys,
+      staged: done.containsKey(id) ? null : objects[id]?.keys,
     );
     return switch ((request.method, object, index)) {
       ('GET', null, _) => proto(
-        MediaList(objects: [for (final id in done.keys) describe(id)]),
+        MediaList(
+          objects: [
+            for (final id in {
+              ...done.keys,
+              if (request.url.queryParameters['staged'] == '1') ...objects.keys,
+            })
+              describe(id),
+          ],
+        ),
       ),
       ('GET', final o?, null) =>
         objects.containsKey(o)
@@ -371,6 +379,64 @@ void main() {
     );
     // B pushed nothing back: what it pulled isn't its change.
     expect(server.batches[seeded.id], hasLength(1));
+  });
+
+  test(
+    "a device's own starting collection, synced while it was alone, goes "
+    'from the server and every device once another collection has notes',
+    () async {
+      final a = await device('a');
+      final starting = await a.repos.seedCollection(name: 'Mine');
+      await a.container
+          .read(devicePreferencesProvider)
+          .setString(starterCollectionKey, starting.id.value);
+      await sync(a.container);
+      expect(server.batches[starting.id], isNotEmpty);
+
+      final b = await device('b');
+      final seeded = await b.repos.seedCollection();
+      await seeded.addNote('from b');
+      await sync(b.container);
+      expect(await SyncStore(b.repos.db).collections(), hasLength(2));
+
+      await sync(a.container);
+      expect(a.container.read(syncEngineProvider).error, isNull);
+      expect(await SyncStore(a.repos.db).collections(), [seeded.id]);
+      expect(server.batches, isNot(contains('${starting.id}')));
+      expect(
+        a.container
+            .read(devicePreferencesProvider)
+            .getString(starterCollectionKey),
+        isEmpty,
+      );
+
+      // B removes its empty copy instead of keeping it unsynced.
+      await sync(b.container);
+      expect(await SyncStore(b.repos.db).collections(), [seeded.id]);
+      expect(b.container.read(unsyncedCollectionsProvider), isEmpty);
+    },
+  );
+
+  test('a starting collection with notes stays, as any other', () async {
+    final a = await device('a');
+    final starting = await a.repos.seedCollection(name: 'Mine');
+    await starting.addNote('mine');
+    await a.container
+        .read(devicePreferencesProvider)
+        .setString(starterCollectionKey, starting.id.value);
+    final b = await device('b');
+    final seeded = await b.repos.seedCollection();
+    await seeded.addNote('from b');
+    await sync(b.container);
+
+    await sync(a.container);
+    expect(await SyncStore(a.repos.db).collections(), hasLength(2));
+    expect(
+      a.container
+          .read(devicePreferencesProvider)
+          .getString(starterCollectionKey),
+      isEmpty,
+    );
   });
 
   test('changes on each device reach the other', () async {

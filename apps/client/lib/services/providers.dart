@@ -98,6 +98,10 @@ final studyQueueServiceProvider = Provider(
 /// The device preference holding the collection picked last.
 const activeCollectionKey = 'collections.active';
 
+/// The collection this device made by itself on first start: sync removes it
+/// while it holds no notes once another collection has some.
+const starterCollectionKey = 'collections.starter';
+
 /// The collection picked on this device, saved in its preferences; null
 /// until one is picked.
 final pickedCollectionProvider =
@@ -144,5 +148,8 @@ final activeCollectionProvider =
       await ref
           .read(noteServiceProvider)
           .createCollection(collection, builtInNoteTypes(l10n));
+      await ref
+          .read(devicePreferencesProvider)
+          .setString(starterCollectionKey, collection.id.value);
       return collection.id;
     });

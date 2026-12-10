@@ -91,6 +91,8 @@ message Snapshot {
 }
 
 // GET /v1/collections/{id}/media: the collection's uploaded media files.
+// With ?staged=1, also those being uploaded, with their staged chunks, so a
+// client can resume uploads without asking about each file.
 message MediaList {
   repeated MediaObject objects = 1;
 }

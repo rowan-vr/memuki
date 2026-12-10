@@ -4876,6 +4876,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t sync. Memuki tries again shortly.'**
   String get syncFailed;
 
+  /// Sync page: status after a sync failed because the server couldn't be reached; it is retried automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the sync server. Memuki tries again shortly.'**
+  String get syncFailedOffline;
+
+  /// Sync page: status while sync waits for this device to be unlocked with the account's encryption key.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock this device below to sync.'**
+  String get syncFailedLocked;
+
   /// Sync page: status when the server no longer accepts this app's sync protocol version.
   ///
   /// In en, this message translates to:

@@ -44,8 +44,12 @@ func TestMediaUploadResumeAndDownload(t *testing.T) {
 	if _, err := s.MediaChunk(ctx, me.Account, me.Device, col, objA, 1); !errors.Is(err, ErrNotFound) {
 		t.Errorf("chunk before commit: %v", err)
 	}
-	if list, _ := s.MediaList(ctx, me.Account, me.Device, col); len(list) != 0 {
+	if list, _ := s.MediaList(ctx, me.Account, me.Device, col, false); len(list) != 0 {
 		t.Errorf("listed before commit: %+v", list)
+	}
+	if list, _ := s.MediaList(ctx, me.Account, me.Device, col, true); len(list) != 1 ||
+		list[0].Chunks != 0 || !slices.Equal(list[0].Staged, []int{1}) {
+		t.Errorf("staged list: %+v", list)
 	}
 
 	putChunk(t, s, me, col, objA, 0, "one")
@@ -59,10 +63,13 @@ func TestMediaUploadResumeAndDownload(t *testing.T) {
 	if _, err := s.MediaChunk(ctx, me.Account, me.Device, col, objA, 2); !errors.Is(err, ErrNotFound) {
 		t.Errorf("chunk past the end: %v", err)
 	}
-	list, err := s.MediaList(ctx, me.Account, me.Device, col)
+	list, err := s.MediaList(ctx, me.Account, me.Device, col, false)
 	mustOK(t, err)
 	if len(list) != 1 || list[0].ID != objA || list[0].Chunks != 2 || list[0].Bytes != 6 {
 		t.Errorf("list: %+v", list)
+	}
+	if list, _ := s.MediaList(ctx, me.Account, me.Device, col, true); len(list) != 1 || len(list[0].Staged) != 0 {
+		t.Errorf("staged list after commit: %+v", list)
 	}
 	cols, _ := s.Collections(ctx, me.Account, me.Device)
 	if cols[0].MediaBytes != 6 || cols[0].Bytes != 1 {
@@ -106,7 +113,7 @@ func TestMediaOnlyForTheOwner(t *testing.T) {
 	putChunk(t, s, me, col, objA, 0, "mine")
 	mustOK(t, s.CommitMedia(ctx, me.Account, me.Device, col, objA, 1))
 
-	if _, err := s.MediaList(ctx, other.Account, other.Device, col); !errors.Is(err, ErrNotFound) {
+	if _, err := s.MediaList(ctx, other.Account, other.Device, col, false); !errors.Is(err, ErrNotFound) {
 		t.Errorf("list: %v", err)
 	}
 	if _, err := s.Media(ctx, other.Account, other.Device, col, objA); !errors.Is(err, ErrNotFound) {
@@ -142,14 +149,14 @@ func TestMediaOnlyForTheOwner(t *testing.T) {
 			t.Errorf("delete %v: %v", bad, err)
 		}
 	}
-	if _, err := s.MediaList(ctx, me.Account, me.Device, "nope"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.MediaList(ctx, me.Account, me.Device, "nope", false); !errors.Is(err, ErrNotFound) {
 		t.Errorf("list of a bad ID: %v", err)
 	}
 	// A signed-out device is refused.
 	if _, err := accounts.NewStore(pool).SignOut(ctx, me.Account, me.Device); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MediaList(ctx, me.Account, me.Device, col); !errors.Is(err, ErrSignedOut) {
+	if _, err := s.MediaList(ctx, me.Account, me.Device, col, false); !errors.Is(err, ErrSignedOut) {
 		t.Errorf("signed out: %v", err)
 	}
 }
@@ -199,7 +206,7 @@ func TestMediaDatabaseFailures(t *testing.T) {
 	s, pool, me := setup(t, 0)
 	pool.Close()
 	col := uuid.NewString()
-	if _, err := s.MediaList(ctx, me.Account, me.Device, col); err == nil {
+	if _, err := s.MediaList(ctx, me.Account, me.Device, col, false); err == nil {
 		t.Error("list")
 	}
 	if _, err := s.Media(ctx, me.Account, me.Device, col, objA); err == nil {

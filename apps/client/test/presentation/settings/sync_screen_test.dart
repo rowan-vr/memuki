@@ -290,9 +290,29 @@ void main() {
     await _tap(tester, find.widgetWithText(Button, 'Sync now'));
     expect(fake.calls, contains('authed'));
     expect(
-      find.text("Couldn't sync. Memuki tries again shortly."),
+      find.text("Can't reach the sync server. Memuki tries again shortly."),
       findsOneWidget,
     );
+  });
+
+  syncTest('says why sync failed: no connection, or a locked device', (
+    tester,
+  ) async {
+    final fake = await _openSync(
+      tester,
+      signedIn: true,
+      setUp: (fake) =>
+          fake.handler = (_) async => throw http.ClientException('offline'),
+    );
+    await _tap(tester, find.widgetWithText(Button, 'Sync now'));
+    expect(
+      find.text("Can't reach the sync server. Memuki tries again shortly."),
+      findsOneWidget,
+    );
+
+    fake.keys = SyncKeyState.locked;
+    await _tap(tester, find.widgetWithText(Button, 'Sync now'));
+    expect(find.text('Unlock this device below to sync.'), findsOneWidget);
   });
 
   for (final (version, serverOlder, title, detail) in [

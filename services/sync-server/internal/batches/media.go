@@ -24,7 +24,7 @@ type MediaObject struct {
 	ID     string
 	Chunks int // 0 while being uploaded
 	Bytes  int64
-	Staged []int // the chunks stored so far; only from MediaObject
+	Staged []int // the chunks stored so far of a file being uploaded
 }
 
 // mediaPath is where a chunk of an object, or with no idx the object or with
@@ -41,8 +41,9 @@ func (s *Store) mediaPath(collection string, object string, idx ...int) (string,
 	return filepath.Join(parts...), true
 }
 
-// MediaList lists a collection's committed media files.
-func (s *Store) MediaList(ctx context.Context, account, device, collection string) ([]MediaObject, error) {
+// MediaList lists a collection's committed media files and, with staged,
+// those being uploaded with the chunks stored so far.
+func (s *Store) MediaList(ctx context.Context, account, device, collection string, staged bool) ([]MediaObject, error) {
 	if _, ok := s.mediaPath(collection, ""); !ok {
 		return nil, ErrNotFound
 	}
@@ -52,15 +53,17 @@ func (s *Store) MediaList(ctx context.Context, account, device, collection strin
 	if err := s.owns(ctx, s.db, account, collection); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT o.id, o.chunks, coalesce(sum(k.bytes), 0) FROM media_objects o
+	rows, err := s.db.Query(ctx, `SELECT o.id, o.chunks, coalesce(sum(k.bytes), 0),
+		coalesce(array_agg(k.idx ORDER BY k.idx) FILTER (WHERE k.idx IS NOT NULL AND o.chunks = 0), '{}')
+		FROM media_objects o
 		LEFT JOIN media_chunks k ON k.collection_id = o.collection_id AND k.object_id = o.id
-		WHERE o.collection_id = $1 AND o.chunks > 0 GROUP BY o.id, o.chunks ORDER BY o.id`, collection)
+		WHERE o.collection_id = $1 AND (o.chunks > 0 OR $2) GROUP BY o.id, o.chunks ORDER BY o.id`, collection, staged)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (MediaObject, error) {
 		var o MediaObject
-		err := row.Scan(&o.ID, &o.Chunks, &o.Bytes)
+		err := row.Scan(&o.ID, &o.Chunks, &o.Bytes, &o.Staged)
 		return o, err
 	})
 }
