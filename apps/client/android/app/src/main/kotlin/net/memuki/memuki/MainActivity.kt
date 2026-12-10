@@ -3,6 +3,9 @@ package net.memuki.memuki
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.os.CancellationSignal
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.credentials.CredentialManager
@@ -21,18 +24,33 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import io.flutter.embedding.android.FlutterActivity
+import androidx.compose.ui.platform.ComposeView
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// A FragmentActivity (not FlutterActivity), so Compose finds the lifecycle
+// and saved-state owners it needs for the tab bar.
+class MainActivity : FlutterFragmentActivity() {
     // The sign-in waiting for the browser to come back, and whether the
     // browser has covered the app since it opened.
     private var pending: MethodChannel.Result? = null
     private var away = false
 
+    private val tabs = NativeTabs()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Over Flutter's view, along the bottom; Flutter pads its pages by the bar's height.
+        addContentView(
+            ComposeView(this).apply { setContent { tabs.Bar() } },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
+        )
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tabs.attach(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "memuki/tabs"))
         // "authenticate" opens a sign-in page in a Custom Tab and answers with
         // the URL the page sends back to the app's scheme. "google" signs in
         // with Credential Manager and answers with the ID token. "passkey"

@@ -19,9 +19,11 @@ import '../components/screen.dart';
 import '../decks/decks_screen.dart';
 import '../notes/note_editor_screen.dart';
 import '../routing/router.dart';
+import '../settings/sync_account_sections.dart';
 import '../stats/stats_screen.dart';
 import '../study/review_screen.dart';
 import '../theme/app_theme.dart';
+import '../theme/breakpoints.dart';
 import '../theme/motion.dart';
 import '../theme/spacing.dart';
 
@@ -68,34 +70,39 @@ class HomeScreen extends ConsumerWidget {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navHome,
-      body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        children: [
-          PageWidth(
-            maxWidth: PageWidth.standard,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (collection != null)
-                  Entrance(child: _Today(collection: collection)),
-                if (sessions.isNotEmpty) ...[
-                  const SizedBox(height: Spacing.xl),
-                  SectionHeader(title: l10n.homeRecentSessions),
-                  RowGroup(
-                    children: [
-                      for (final session in sessions)
-                        _SessionRow(
-                          session: session,
-                          decks: decks,
-                          starts: starts,
-                        ),
-                    ],
-                  ),
+      body: PullToSync(
+        child: ListView(
+          padding: const EdgeInsets.all(Spacing.lg),
+          children: [
+            PageWidth(
+              maxWidth: PageWidth.standard,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Without the rail, which says so, sync's problems show here.
+                  if (WindowSize.of(context) == WindowSize.compact)
+                    const SyncTroubleRow(spacing: Spacing.xl),
+                  if (collection != null)
+                    Entrance(child: _Today(collection: collection)),
+                  if (sessions.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.xl),
+                    SectionHeader(title: l10n.homeRecentSessions),
+                    RowGroup(
+                      children: [
+                        for (final session in sessions)
+                          _SessionRow(
+                            session: session,
+                            decks: decks,
+                            starts: starts,
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

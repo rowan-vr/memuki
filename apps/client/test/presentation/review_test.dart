@@ -17,6 +17,7 @@ import 'package:memuki/services/review_service.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
+import '../helpers/phone.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/test_database.dart';
 
@@ -326,6 +327,15 @@ void main() {
       () => repos.cards.schedulingState(cat),
     );
     expect(burned!.state, StudyCardState.burned);
+  });
+
+  reviewTest('phones show no keys', (tester) async {
+    onPhone();
+    await seed(tester, ['猫']);
+    await study(tester);
+    expect(find.text('Show answer'), findsOneWidget);
+    expect(find.textContaining('to grade'), findsNothing);
+    expect(find.text('Space to reveal'), findsNothing);
   });
 
   reviewTest('keys chosen in the settings replace the defaults', (

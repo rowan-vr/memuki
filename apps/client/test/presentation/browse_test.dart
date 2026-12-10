@@ -25,6 +25,7 @@ import 'package:memuki/services/review_service.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
+import '../helpers/phone.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/test_database.dart';
 
@@ -1087,5 +1088,22 @@ void main() {
       await view(tester, 'Advanced');
       expect(find.text('1 note'), findsOneWidget);
     });
+  });
+
+  browseTest('a phone keeps to Basic, its filters on one scrolling line', (
+    tester,
+  ) async {
+    onPhone();
+    await pump(tester, advanced: false, size: const Size(400, 800));
+    expect(find.bySemanticsLabel(RegExp('^View: ')), findsNothing);
+    expect(find.text('Advanced'), findsNothing);
+    final line = find.ancestor(
+      of: find.bySemanticsLabel(RegExp('^Deck: ')),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(
+      tester.widget<SingleChildScrollView>(line.first).scrollDirection,
+      Axis.horizontal,
+    );
   });
 }

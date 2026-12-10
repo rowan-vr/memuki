@@ -1,10 +1,9 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../../sync/sync_account.dart';
-import '../../sync/sync_api.dart';
 import '../../sync/sync_engine.dart';
 import '../components/animations.dart';
 import '../components/icons.dart';
@@ -13,10 +12,13 @@ import '../developer/developer_tools_provider.dart';
 import '../routing/router.dart';
 import '../settings/sync_account_sections.dart';
 import '../theme/breakpoints.dart';
+import '../theme/spacing.dart';
+import 'native_tab_bar.dart';
 
 /// The app frame around the top-level destinations.
 ///
-/// Uses a [NavBar] along the bottom of compact windows, a [NavRail] on
+/// Uses a [NavBar] along the bottom of compact windows (the phone's own tab
+/// bar on Android and iOS, see [NativeTabBar]), a [NavRail] on
 /// medium windows, and an extended rail with the app's name on expanded
 /// windows.
 ///
@@ -42,22 +44,52 @@ class AppShell extends ConsumerWidget {
         const NavDestination(icon: MemukiIcons.developer, label: 'Developer'),
     ];
     final sync = ref.watch(syncEngineProvider);
-    final signedIn = ref.watch(syncAccountProvider) != null;
-    // Signed in, with changes to push or pull (or a sync running).
-    final showSync = signedIn && (sync.pending || sync.running);
-    // Sync can't continue until the app or the server is updated.
-    final mismatch = signedIn && !sync.running
-        ? switch (sync.error) {
-            final SyncProtocolMismatch e => e,
-            _ => null,
-          }
-        : null;
-    // Sync corrects for it, so it waits while there's syncing to show.
-    final clockWrong = signedIn && sync.clockWrong;
+    final (:mismatch, :clockWrong, pending: showSync) = syncTrouble(ref);
     final selected = navigationShell.currentIndex;
     final page = SwitchTransition(value: selected, child: navigationShell);
 
     final windowSize = WindowSize.of(context);
+    if (windowSize == WindowSize.compact && NativeTabBar.supported) {
+      // Android's Back on another destination goes to Home first, as
+      // Material asks; from Home it leaves the app.
+      return PopScope(
+        canPop:
+            selected == 0 || defaultTargetPlatform != TargetPlatform.android,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _goBranch(0);
+        },
+        child: Scaffold(
+          body: NativeTabBar(
+            // Five at most, as the platforms' guidelines ask: Developer opens
+            // from a row in Settings instead, which stays selected for it.
+            tabs: [
+              for (final (i, name) in _nativeIcons.take(5).indexed)
+                (
+                  icon: name,
+                  label: destinations[i].label,
+                  // Sync's problems on Settings; its progress shows in a pill.
+                  badge: name == 'settings' && (mismatch != null || clockWrong)
+                      ? '!'
+                      : null,
+                ),
+            ],
+            selectedIndex: selected.clamp(0, 4),
+            onSelected: _goBranch,
+            child: Stack(
+              children: [
+                Positioned.fill(child: page),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: Spacing.sm,
+                  child: Center(child: SyncProgressPill()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (windowSize == WindowSize.compact) {
       return Scaffold(
         body: page,
@@ -112,6 +144,16 @@ class AppShell extends ConsumerWidget {
       ),
     );
   }
+
+  /// The destinations' icons on a [NativeTabBar], in branch order.
+  static const _nativeIcons = [
+    'home',
+    'decks',
+    'browse',
+    'stats',
+    'settings',
+    'developer',
+  ];
 
   /// Switches branch. Selecting the current destination again returns to the
   /// branch's initial location.

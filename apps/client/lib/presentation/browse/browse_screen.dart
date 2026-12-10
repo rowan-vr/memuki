@@ -31,6 +31,7 @@ import '../note_types/note_types_screen.dart';
 import '../notes/note_editor_screen.dart';
 import '../notes/tag_editor.dart';
 import '../routing/router.dart';
+import '../shell/native_tab_bar.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
 import '../theme/memuki_colors.dart';
@@ -154,6 +155,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// Switching hands over the search, filters, selection, and the note in
   /// the editor. The note type filter never applies to Basic.
   late final bool _basic = !widget.advanced;
+
+  /// Phones keep to Basic: Advanced's table needs a wider screen.
+  bool get _phone => NativeTabBar.isPhone(context);
 
   /// Bumped when Advanced hands back to Basic, so the editor reloads a note
   /// that may have changed meanwhile.
@@ -1149,6 +1153,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   onSelected: _setMode,
                 ),
               );
+        // On a phone the filters stay on one line, scrolling sideways.
+        Widget filterLine(Wrap filters) => stacked
+            ? SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(spacing: Spacing.sm, children: filters.children),
+              )
+            : filters;
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             Spacing.md,
@@ -1171,7 +1182,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       runSpacing: Spacing.sm,
                       children: [
                         if (!_basic) rowKindSwitch(menu: true),
-                        modeSwitch,
+                        if (!_phone) modeSwitch,
                       ],
                     ),
                   ],
@@ -1200,8 +1211,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       const SizedBox(width: Spacing.md),
                       rowKindSwitch(menu: tight),
                     ],
-                    const SizedBox(width: Spacing.md),
-                    modeSwitch,
+                    if (!_phone) ...[
+                      const SizedBox(width: Spacing.md),
+                      modeSwitch,
+                    ],
                   ],
                 ),
               const SizedBox(height: Spacing.md - 4),
@@ -1209,102 +1222,108 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Wrap(
-                      spacing: Spacing.sm,
-                      runSpacing: Spacing.sm,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (_basic) ...[
-                          _RowKindTabs(
-                            label: l10n.browseShow,
-                            choices: rowKinds,
-                            selected: _cards,
-                            onSelected: _setCards,
-                          ),
-                          SizedBox(
-                            height: _chipHeight(context) - 12,
-                            child: VerticalDivider(
-                              width: Spacing.md,
-                              color: colors.border,
+                    child: filterLine(
+                      Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (_basic) ...[
+                            _RowKindTabs(
+                              label: l10n.browseShow,
+                              choices: rowKinds,
+                              selected: _cards,
+                              onSelected: _setCards,
                             ),
-                          ),
-                        ],
-                        MenuChip<DeckId?>(
-                          height: _chipHeight(context),
-                          semanticLabel: l10n.browseDeck,
-                          tone: active(_deckId),
-                          choices: [
-                            Choice(null, l10n.browseAllDecks),
-                            for (final (deck, depth) in decks)
-                              Choice(
-                                deck.id,
-                                '${'    ' * depth}${deck.name}',
-                                shortLabel: deck.name,
+                            SizedBox(
+                              height: _chipHeight(context) - 12,
+                              child: VerticalDivider(
+                                width: Spacing.md,
+                                color: colors.border,
                               ),
+                            ),
                           ],
-                          selected: _deckId,
-                          onSelected: (id) => setState(() => _deckId = id),
-                        ),
-                        if (!_basic)
-                          MenuChip<NoteTypeId?>(
+                          MenuChip<DeckId?>(
                             height: _chipHeight(context),
-                            semanticLabel: l10n.browseNoteType,
-                            tone: active(_noteTypeId),
+                            semanticLabel: l10n.browseDeck,
+                            tone: active(_deckId),
                             choices: [
-                              Choice(null, l10n.browseAllNoteTypes),
-                              for (final type in types)
-                                Choice(type.id, type.name),
-                            ],
-                            selected: _noteTypeId,
-                            onSelected: (id) =>
-                                setState(() => _noteTypeId = id),
-                          ),
-                        if (tags.isNotEmpty)
-                          MenuChip<TagId?>(
-                            height: _chipHeight(context),
-                            semanticLabel: l10n.browseTag,
-                            tone: active(_tagId),
-                            choices: [
-                              // One Filters control in Basic, with the tags
-                              // in it.
-                              Choice(
-                                null,
-                                _basic ? l10n.browseAnyTag : l10n.browseAllTags,
-                                shortLabel: _basic ? l10n.browseFilters : null,
-                              ),
-                              for (final (tag, depth) in tags)
+                              Choice(null, l10n.browseAllDecks),
+                              for (final (deck, depth) in decks)
                                 Choice(
-                                  tag.id,
-                                  '${'    ' * depth}${tag.name}',
-                                  shortLabel: tag.name,
+                                  deck.id,
+                                  '${'    ' * depth}${deck.name}',
+                                  shortLabel: deck.name,
                                 ),
                             ],
-                            selected: _tagId,
-                            onSelected: (id) => setState(() => _tagId = id),
+                            selected: _deckId,
+                            onSelected: (id) => setState(() => _deckId = id),
                           ),
-                        MenuChip<CardFilter?>(
-                          height: _chipHeight(context),
-                          semanticLabel: l10n.browseCardState,
-                          tone: active(_cardFilter),
-                          choices: [
-                            Choice(null, l10n.browseAnyState),
-                            for (final state in CardFilter.values)
-                              Choice(
-                                state,
-                                cardStateLabel(l10n, state),
-                                shortLabel: cardStateLabel(l10n, state),
-                              ),
-                          ],
-                          selected: _cardFilter,
-                          onSelected: (f) => setState(() => _cardFilter = f),
-                        ),
-                        if (_filtered)
-                          QuietButton(
-                            label: l10n.browseClearAll,
-                            icon: MemukiIcons.close,
-                            onPressed: _clearFilters,
+                          if (!_basic)
+                            MenuChip<NoteTypeId?>(
+                              height: _chipHeight(context),
+                              semanticLabel: l10n.browseNoteType,
+                              tone: active(_noteTypeId),
+                              choices: [
+                                Choice(null, l10n.browseAllNoteTypes),
+                                for (final type in types)
+                                  Choice(type.id, type.name),
+                              ],
+                              selected: _noteTypeId,
+                              onSelected: (id) =>
+                                  setState(() => _noteTypeId = id),
+                            ),
+                          if (tags.isNotEmpty)
+                            MenuChip<TagId?>(
+                              height: _chipHeight(context),
+                              semanticLabel: l10n.browseTag,
+                              tone: active(_tagId),
+                              choices: [
+                                // One Filters control in Basic, with the tags
+                                // in it.
+                                Choice(
+                                  null,
+                                  _basic
+                                      ? l10n.browseAnyTag
+                                      : l10n.browseAllTags,
+                                  shortLabel: _basic
+                                      ? l10n.browseFilters
+                                      : null,
+                                ),
+                                for (final (tag, depth) in tags)
+                                  Choice(
+                                    tag.id,
+                                    '${'    ' * depth}${tag.name}',
+                                    shortLabel: tag.name,
+                                  ),
+                              ],
+                              selected: _tagId,
+                              onSelected: (id) => setState(() => _tagId = id),
+                            ),
+                          MenuChip<CardFilter?>(
+                            height: _chipHeight(context),
+                            semanticLabel: l10n.browseCardState,
+                            tone: active(_cardFilter),
+                            choices: [
+                              Choice(null, l10n.browseAnyState),
+                              for (final state in CardFilter.values)
+                                Choice(
+                                  state,
+                                  cardStateLabel(l10n, state),
+                                  shortLabel: cardStateLabel(l10n, state),
+                                ),
+                            ],
+                            selected: _cardFilter,
+                            onSelected: (f) => setState(() => _cardFilter = f),
                           ),
-                      ],
+                          if (_filtered)
+                            QuietButton(
+                              label: l10n.browseClearAll,
+                              icon: MemukiIcons.close,
+                              onPressed: _clearFilters,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: Spacing.md),

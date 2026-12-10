@@ -12,6 +12,7 @@ import 'package:memuki/services/providers.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
 
+import '../helpers/phone.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/test_database.dart';
 
@@ -282,5 +283,32 @@ void main() {
     );
     await deckAction(tester, 'Vocab', 'Browse');
     expect(find.bySemanticsLabel(RegExp('^Deck: Vocab')), findsOneWidget);
+  });
+
+  decksTest('on a phone, a long press opens the actions', (tester) async {
+    onPhone();
+    await seed(tester, [deck('Vocab')]);
+    await tester.pumpApp(
+      size: const Size(400, 800),
+      database: db,
+      preferences: prefs,
+    );
+    await settle(tester);
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'memuki/tabs',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('select', 1),
+      ),
+      (_) {},
+    );
+    await settle(tester);
+    expect(find.bySemanticsLabel('Actions for Vocab'), findsNothing);
+
+    await tester.longPress(find.text('Vocab'));
+    await settle(tester);
+    expect(find.text('Rename'), findsOneWidget);
+    await tap(tester, find.text('Rename'));
+    await name(tester, 'Words', 'Save');
+    expect((await decks(tester)).single.name, 'Words');
   });
 }

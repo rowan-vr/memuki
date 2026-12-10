@@ -495,8 +495,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final shown = _shown;
     final deckName = _deckName ?? '';
     final shortcuts = ref.watch(reviewShortcutsProvider);
-    String? key(ReviewAction action) =>
-        shortcuts.keys[action]?.map(chordLabel).firstOrNull;
+    String? key(ReviewAction action) => showShortcutKeys
+        ? shortcuts.keys[action]?.map(chordLabel).firstOrNull
+        : null;
     return Screen(
       title: widget.burned ? l10n.studyBurnedTitle(deckName) : deckName,
       body: CallbackShortcuts(
@@ -547,7 +548,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   typedFocus: _typedFocus,
                   onReveal: _busy ? null : _reveal,
                   onGrade: _busy ? null : _grade,
-                  keysHint: _keysHint(l10n, shortcuts),
+                  keysHint: showShortcutKeys
+                      ? _keysHint(l10n, shortcuts)
+                      : null,
                   actions: Menu(
                     items: [
                       MenuItem(
@@ -659,7 +662,7 @@ class _Studying extends StatelessWidget {
   final FocusNode typedFocus;
   final VoidCallback? onReveal;
   final ValueChanged<Grade>? onGrade;
-  final String keysHint;
+  final String? keysHint;
 
   @override
   Widget build(BuildContext context) {
@@ -813,14 +816,16 @@ class _Studying extends StatelessWidget {
                             ],
                           ],
                         ),
-                  const SizedBox(height: Spacing.sm),
-                  Text(
-                    keysHint,
-                    textAlign: TextAlign.center,
-                    style: context.type.caption.copyWith(
-                      color: colors.textFaint,
+                  if (keysHint case final keysHint?) ...[
+                    const SizedBox(height: Spacing.sm),
+                    Text(
+                      keysHint,
+                      textAlign: TextAlign.center,
+                      style: context.type.caption.copyWith(
+                        color: colors.textFaint,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
