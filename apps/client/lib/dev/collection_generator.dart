@@ -172,7 +172,7 @@ class GeneratedCollection {
               grade: Grade.values[random.nextInt(Grade.values.length)],
               responseTime: Duration(milliseconds: 500 + random.nextInt(9500)),
               schedulerId: 'memuki.steps-sm2',
-              schedulerVersion: 1,
+              schedulerVersion: const StepsSm2Scheduler().version,
               presetVersionId: preset.version.id,
             ),
         ];

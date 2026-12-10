@@ -73,6 +73,22 @@ String formatInterval(AppLocalizations l10n, Duration interval) {
   return l10n.durationYears((days / 365).toStringAsFixed(1));
 }
 
+/// How long until [due], counted in study days when [due] falls at the start
+/// of a study day, so a 2-day interval reads "2 days" even late in the
+/// evening. Otherwise, as for steps under a day, the time left.
+String formatDue(
+  AppLocalizations l10n,
+  DateTime due,
+  DateTime now,
+  StudyDay? day,
+) {
+  if (day != null && day.startOf(due) == due) {
+    final days = due.difference(day.startOf(now)).inDays;
+    if (days > 0) return formatInterval(l10n, Duration(days: days));
+  }
+  return formatInterval(l10n, due.difference(now));
+}
+
 /// A card being studied: how it renders, and when each grade would make it
 /// due next.
 typedef _Shown = ({
@@ -542,6 +558,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   // The card shown is one of those left.
                   burnedLeft: widget.burned ? _burned.length : null,
                   shown: shown,
+                  day: _source?.day,
                   revealed: _revealed,
                   typed: _typed,
                   typedFocus: _typedFocus,
@@ -638,6 +655,7 @@ class _Studying extends StatelessWidget {
     required this.queue,
     required this.burnedLeft,
     required this.shown,
+    required this.day,
     required this.revealed,
     required this.typed,
     required this.typedFocus,
@@ -654,6 +672,9 @@ class _Studying extends StatelessWidget {
   final StudyQueue? queue;
   final int? burnedLeft;
   final _Shown shown;
+
+  /// The collection's study days; null in a session of burned cards.
+  final StudyDay? day;
   final bool revealed;
   final TextEditingController typed;
   final FocusNode typedFocus;
@@ -667,7 +688,7 @@ class _Studying extends StatelessWidget {
     final colors = context.colors;
     final now = DateTime.now().toUtc();
     String interval(Grade grade) => switch (shown.due[grade]) {
-      final due? => formatInterval(l10n, due.difference(now)),
+      final due? => formatDue(l10n, due, now, day),
       null => burnedLeft != null ? l10n.studyStaysBurned : l10n.studyBurns,
     };
     final queue = this.queue;

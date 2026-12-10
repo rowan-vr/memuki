@@ -27,6 +27,7 @@ void main() {
     Grade grade, {
     StepsSm2Config? config,
     DateTime? at,
+    Scheduler scheduler = scheduler,
   }) => scheduler.review(
     state,
     grade,
@@ -324,13 +325,36 @@ void main() {
     });
 
     test('Good on the last step returns to review with at least the '
-        'minimum interval', () {
-      expectReview(grade(relearning(3), Grade.good), 2, 230);
+        'minimum interval, and longer than the step Hard repeats', () {
+      // The last step is 2 days, so Good gives 3 rather than the minimum 2.
+      expectReview(grade(relearning(3), Grade.good), 3, 230);
       expectReview(grade(relearning(3, interval: 20), Grade.good), 20, 230);
     });
 
-    test('Easy returns to review at once', () {
-      expectReview(grade(relearning(0), Grade.easy), 2, 230);
+    test('Easy returns to review at once, longer than Good', () {
+      // From a step under a day: the minimum 2, plus at least a day.
+      expectReview(grade(relearning(0), Grade.easy), 3, 230);
+      // 20 × 1.3 = 26.
+      expectReview(grade(relearning(3, interval: 20), Grade.easy), 26, 230);
+    });
+
+    test('on the last step, Hard < Good < Easy', () {
+      final last = relearning(3);
+      expectStep(
+        grade(last, Grade.hard),
+        StudyCardState.relearning,
+        3,
+        dayStart(2),
+      );
+      expectReview(grade(last, Grade.good), 3, 230);
+      expectReview(grade(last, Grade.easy), 4, 230);
+    });
+
+    test('version 1 still graduates Good and Easy at the same interval', () {
+      const v1 = StepsSm2Scheduler(version: 1);
+      expectReview(grade(relearning(3), Grade.good, scheduler: v1), 2, 230);
+      expectReview(grade(relearning(3), Grade.easy, scheduler: v1), 2, 230);
+      expectReview(grade(relearning(0), Grade.easy, scheduler: v1), 2, 230);
     });
   });
 

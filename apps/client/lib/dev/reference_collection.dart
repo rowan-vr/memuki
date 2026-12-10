@@ -378,7 +378,7 @@ class _Generator {
             : Duration(milliseconds: 800 + random.nextInt(8000)),
         dueBefore: state.due,
         schedulerId: 'memuki.steps-sm2',
-        schedulerVersion: 1,
+        schedulerVersion: const StepsSm2Scheduler().version,
         presetVersionId: preset.version.id,
       );
       final next = engine.apply(state, event, settings);
@@ -434,7 +434,7 @@ class _Generator {
               stateBefore: state.state,
               grade: grade,
               schedulerId: 'memuki.steps-sm2',
-              schedulerVersion: 1,
+              schedulerVersion: const StepsSm2Scheduler().version,
               presetVersionId: preset.version.id,
             ),
             settings,

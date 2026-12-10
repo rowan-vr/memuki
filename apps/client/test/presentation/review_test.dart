@@ -13,6 +13,7 @@ import 'package:memuki/presentation/decks/decks_screen.dart';
 import 'package:memuki/presentation/shell/app_shell.dart';
 import 'package:memuki/presentation/study/review_screen.dart';
 import 'package:memuki/scheduler/schedulers.dart';
+import 'package:memuki/scheduler/study_day.dart';
 import 'package:memuki/services/review_service.dart';
 import 'package:memuki/storage/database.dart';
 import 'package:memuki/storage/device_preferences.dart';
@@ -483,6 +484,20 @@ void main() {
       expect(format(const Duration(days: 3)), '3 days');
       expect(format(const Duration(days: 75)), '3 months');
       expect(format(const Duration(days: 548)), '1.5 yr');
+    });
+
+    test('count study days when due at the start of one', () {
+      final day = StudyDay(utcOffset: const Duration(hours: 9));
+      // 20:00 local time, so 03:00 two study days on is only 31 hours away.
+      final now = DateTime.utc(2026, 12, 10, 11);
+      expect(formatDue(l10n, day.startAfter(now, 2), now, day), '2 days');
+      // A step under a day keeps the time left, even past the day's start.
+      expect(
+        formatDue(l10n, now.add(const Duration(hours: 12)), now, day),
+        '12 hr',
+      );
+      // Without study days, as in a session of burned cards.
+      expect(formatDue(l10n, day.startAfter(now, 2), now, null), '1 day');
     });
   });
 }
