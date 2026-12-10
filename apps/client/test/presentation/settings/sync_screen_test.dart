@@ -108,7 +108,7 @@ class FakeSync extends SyncAccountNotifier {
   }
 
   @override
-  Future<void> signInWithPasskey(Uri server) =>
+  Future<void> signInWithPasskey(Uri server, {bool create = false}) =>
       _do('passkey signin', () => state = _account(passkeyMethod));
 
   @override

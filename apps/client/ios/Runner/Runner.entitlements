@@ -2,6 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Passkeys of these RP IDs through the system API; each serves an
+	     apple-app-site-association naming the app (iosPasskeyDomains in
+	     lib/sync/oauth.dart). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:memuki.app</string>
+		<string>webcredentials:sync.staging.memuki.app</string>
+		<string>webcredentials:sync.dev.memuki.app</string>
+	</array>
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>

@@ -79,6 +79,17 @@ The mobile apps reuse these clients where they can:
 
 Passkeys need no setup: the account page offers them on every server. They are bound to `DOMAIN`, or to a parent domain of it if you set `PASSKEY_RP_ID` in `.env` (for example `example.org` for `sync.example.org`). Decide this before anyone registers a passkey: changing it later makes every existing passkey stop working.
 
+The Android app uses these passkeys through the system's own passkey sheet. (The iOS app can only do that for domains listed in the app itself, so on a self-hosted server it uses the server's page in the browser.) For that, the server serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, which tell iOS and Android that the official Memuki app may use passkeys for your domain. They give the app no access to anything else, and your server none to anyone's passkeys. Turn this off with `APP_ASSOCIATION=off` in `.env`; the app then uses passkeys through the server's page in the browser. With `PASSKEY_RP_ID` set to a parent domain, the files must also be served there, for example with a Caddy site for that domain that sends `/.well-known/*` to the sync server:
+
+```caddy
+example.org {
+	handle /.well-known/* {
+		reverse_proxy server:8080
+	}
+	respond 404
+}
+```
+
 Memuki asks providers only for the `openid` scope and stores only the issuer and the user's subject ID; no email or name.
 
 The server runs as user 65532, so make the files readable by it and no one else:

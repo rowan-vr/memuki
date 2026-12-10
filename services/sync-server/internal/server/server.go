@@ -39,6 +39,10 @@ type Options struct {
 	Providers []*oidc.Provider
 	// Passkeys enables passkey sign-in; nil turns it off.
 	Passkeys *webauthn.WebAuthn
+	// AppAssociation lets the official app use the passkeys through the
+	// system passkey API: the server serves the association files and the
+	// native ceremony. Passkeys must then accept AppOrigins.
+	AppAssociation bool
 	// StorageQuotaMB is how much an account may sync, in MiB, unless the
 	// account has its own quota; 0 means no limit.
 	StorageQuotaMB int64
@@ -64,6 +68,7 @@ func New(db *pgxpool.Pool, keys *auth.Keys, opts Options) http.Handler {
 	s.routeApp(mux)
 	s.routeAccountAPI(mux)
 	s.routeAppPasskey(mux)
+	s.routeNativePasskey(mux)
 	s.routeBatches(mux)
 	s.routeKeys(mux)
 	s.routeWeb(mux)

@@ -207,6 +207,9 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     String? ticket,
     bool prf = false,
   }) async {
+    if (usesAppScheme && await systemPasskeysFor(await api.methods())) {
+      return _systemPasskeyProof(api, mode, ticket: ticket, prf: prf);
+    }
     final handoff = prf ? await newPrfHandoffKey() : null;
     final prfKey = handoff == null ? null : await prfHandoffPublic(handoff);
     final code = await browserCode(
@@ -235,6 +238,35 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     );
   }
 
+  /// [_passkeyProof] with the system passkey API.
+  Future<(ProviderProof, _Prf?)> _systemPasskeyProof(
+    SyncApi api,
+    String mode, {
+    String? ticket,
+    bool prf = false,
+  }) async {
+    final pkce = newPkce();
+    final begin = await api.passkeyBegin(mode, pkce.challenge, ticket: ticket);
+    final result = await systemPasskey(
+      begin.optionsJson,
+      create: mode == 'create' || mode == 'add',
+      prf: prf,
+    );
+    final String code;
+    try {
+      code = await api.passkeyFinish(begin.ceremony, result.credential);
+    } on SyncApiException catch (e) {
+      if (e.status != 400) rethrow;
+      final error = (jsonDecode(e.message) as Map<String, dynamic>)['error'];
+      throw SignInCancelled(error as String?);
+    }
+    if (prf && result.prf == null) _log.info('no passkey PRF output');
+    return (
+      ProviderProof(code: code, codeVerifier: pkce.verifier),
+      result.prf == null ? null : (passkey: result.rawId, output: result.prf!),
+    );
+  }
+
   /// Signs in to [server] with [provider], through the browser.
   Future<void> signIn(Uri server, AuthProvider provider) async {
     final api = SyncApi(server, client: _client);
@@ -245,14 +277,19 @@ class SyncAccountNotifier extends Notifier<SyncAccount?> {
     await _signedIn(server, session, provider.name);
   }
 
-  /// Signs in to [server] with a passkey in the browser, where the page also
-  /// offers creating an account with a new one.
-  // shortcut: always the browser page; use the system passkey API on
-  // Windows, macOS, Android, and iOS when their runners are added (#116).
-  Future<void> signInWithPasskey(Uri server) async {
+  /// Signs in to [server] with a passkey, or with [create] makes a new
+  /// account with a new one. In the browser, the sign-in page also offers
+  /// creating one.
+  // shortcut: the browser page on Windows and macOS; use their system passkey
+  // APIs when someone needs it there.
+  Future<void> signInWithPasskey(Uri server, {bool create = false}) async {
     final api = SyncApi(server, client: _client);
     // The same ceremony can unlock this device, in keyState.
-    final (proof, prf) = await _passkeyProof(api, 'signin', prf: true);
+    final (proof, prf) = await _passkeyProof(
+      api,
+      create ? 'create' : 'signin',
+      prf: true,
+    );
     _signInPrf = prf;
     await _signedIn(
       server,

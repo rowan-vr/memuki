@@ -54,6 +54,10 @@ func (s *server) authMethods(w http.ResponseWriter, _ *http.Request) {
 		})
 	}
 	methods.Passkeys = s.opts.Passkeys != nil
+	methods.NativePasskeys = methods.Passkeys && s.opts.AppAssociation
+	if s.opts.Passkeys != nil {
+		methods.PasskeyRpId = s.opts.Passkeys.Config.RPID
+	}
 	writeProto(w, methods)
 }
 
