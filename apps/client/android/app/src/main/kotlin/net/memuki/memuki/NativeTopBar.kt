@@ -1,5 +1,7 @@
 package net.memuki.memuki
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -69,6 +71,8 @@ class NativeTopBar {
 
     // A Flutter dialog's barrier colour while one is open, else transparent.
     private var scrim by mutableStateOf(Color.Transparent)
+    // How long it takes to fade to [scrim], with Flutter's barrier.
+    private var scrimMs by mutableStateOf(0)
     private var channel: MethodChannel? = null
     private var inset = -1f
 
@@ -79,7 +83,10 @@ class NativeTopBar {
                 @Suppress("UNCHECKED_CAST")
                 "show" -> page = Page(call.arguments as Map<String, Any?>)
                 "scrolled" -> scrolled = call.arguments as Boolean
-                "scrim" -> scrim = Color((call.arguments as Number).toLong().toInt())
+                "scrim" -> {
+                    scrimMs = call.argument<Int>("ms")!!
+                    scrim = Color(call.argument<Number>("color")!!.toLong().toInt())
+                }
                 else -> page = null
             }
             result.success(null)
@@ -101,6 +108,7 @@ class NativeTopBar {
             return
         }
         val density = LocalDensity.current
+        val scrim by animateColorAsState(scrim, tween(scrimMs), label = "scrim")
         val base = if (page.dark) darkColorScheme() else lightColorScheme()
         MaterialTheme(colorScheme = base.copy(primary = page.accent), typography = AppFonts.typography()) {
             Box(Modifier.onSizeChanged { report(it.height / density.density) }) {

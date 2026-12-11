@@ -93,9 +93,7 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
     let selected = args["selected"] as? Int ?? 0
     tabBar.selectedItem = tabBar.items?.indices.contains(selected) == true ? tabBar.items?[selected] : nil
     tabBar.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
-    let dim = args["scrim"] as? Int ?? 0
-    scrim.isHidden = dim == 0
-    if dim != 0 { scrim.backgroundColor = UIColor(argb: dim) }
+    scrim.fade(to: args["scrim"] as? Int ?? 0, ms: args["scrimMs"] as? Int ?? 0)
     tabBar.isHidden = false
     view.setNeedsLayout()
   }
@@ -207,9 +205,8 @@ class TopBar: NSObject, UINavigationBarDelegate {
 
   private func handle(_ call: FlutterMethodCall) {
     if call.method == "scrim" {
-      let dim = call.arguments as? Int ?? 0
-      scrim.isHidden = dim == 0
-      if dim != 0 { scrim.backgroundColor = UIColor(argb: dim) }
+      let args = call.arguments as? [String: Any] ?? [:]
+      scrim.fade(to: args["color"] as? Int ?? 0, ms: args["ms"] as? Int ?? 0)
       return
     }
     if call.method == "scrolled" {
@@ -378,6 +375,18 @@ enum AppFonts {
     ])
     let font = UIFont(descriptor: descriptor, size: size)
     return style.map { UIFontMetrics(forTextStyle: $0).scaledFont(for: font) } ?? font
+  }
+}
+
+extension UIView {
+  /// Fades to the colour [argb] (0 for none) over [ms], with Flutter's
+  /// dialog barrier, taking taps while dimmed.
+  fileprivate func fade(to argb: Int, ms: Int) {
+    isHidden = false
+    isUserInteractionEnabled = argb != 0
+    UIView.animate(withDuration: Double(ms) / 1000) {
+      self.backgroundColor = argb == 0 ? .clear : UIColor(argb: argb)
+    }
   }
 }
 

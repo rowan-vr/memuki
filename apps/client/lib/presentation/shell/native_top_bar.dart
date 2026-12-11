@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,7 +105,7 @@ class NativeTopBarInset extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    _TopBars.instance.dimWith(ref.watch(coveringPagesProvider).scrim);
+    _TopBars.instance.dimWith(ref.watch(coveringPagesProvider));
     return ValueListenableBuilder(
       valueListenable: _TopBars.instance.inset,
       builder: (context, inset, child) {
@@ -161,17 +160,22 @@ class _TopBars {
     if (page == _top) _channel.invokeMethod<void>('scrolled', scrolled);
   }
 
-  ValueListenable<Color?>? _scrim;
+  CoveringPages? _covering;
 
-  /// Dims the bar with [scrim], a dialog's barrier colour, as the tab bar.
-  void dimWith(ValueListenable<Color?> scrim) {
-    if (scrim == _scrim) return;
-    _scrim?.removeListener(_sendScrim);
-    _scrim = scrim..addListener(_sendScrim);
+  /// Dims the bar under a dialog's barrier, as the tab bar.
+  void dimWith(CoveringPages covering) {
+    if (covering == _covering) return;
+    _covering?.scrim.removeListener(_sendScrim);
+    _covering = covering..scrim.addListener(_sendScrim);
   }
 
-  void _sendScrim() =>
-      _channel.invokeMethod<void>('scrim', _scrim?.value?.toARGB32() ?? 0);
+  void _sendScrim() {
+    final covering = _covering!;
+    _channel.invokeMethod<void>('scrim', {
+      'color': covering.scrim.value?.toARGB32() ?? 0,
+      'ms': covering.scrimDuration.inMilliseconds,
+    });
+  }
 
   void remove(_NativeTopBarState page) {
     if (!_pages.remove(page)) return;
