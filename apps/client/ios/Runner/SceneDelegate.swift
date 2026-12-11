@@ -105,11 +105,6 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   }
 }
 
-/// The system navigation bar along the top, when Flutter asks for one on
-/// the "memuki/topbar" channel (see NativeTopBar in
-/// lib/presentation/shell/native_top_bar.dart). Each page has an id: one
-/// that was under the shown page pops back to it, a new one with a back
-/// button pushes, anything else replaces the bar's pages.
 /// A blur that fades out over its bottom [fade] points into the content
 /// under it, as iOS 26's own bars do, instead of ending in a hard edge.
 private final class FadingBlur: UIVisualEffectView {
@@ -139,6 +134,11 @@ private final class FadingBlur: UIVisualEffectView {
   }
 }
 
+/// The system navigation bar along the top, when Flutter asks for one on
+/// the "memuki/topbar" channel (see NativeTopBar in
+/// lib/presentation/shell/native_top_bar.dart). Each page has an id: one
+/// that was under the shown page pops back to it, a new one with a back
+/// button pushes, anything else replaces the bar's pages.
 class TopBar: NSObject, UINavigationBarDelegate {
   // Also the menus' icons (see Dialogs).
   fileprivate static let symbols = [
