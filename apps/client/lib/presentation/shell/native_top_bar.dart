@@ -203,6 +203,7 @@ class _TopBars {
       'dark': colors.brightness == Brightness.dark,
       'accent': colors.accent.base.toARGB32(),
       'background': colors.background.toARGB32(),
+      'surface': colors.surface.toARGB32(),
       'text': colors.text.toARGB32(),
     };
     // Maps of lists don't compare by value, so compare their text.

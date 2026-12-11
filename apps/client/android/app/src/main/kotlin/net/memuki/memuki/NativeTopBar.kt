@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -56,12 +55,13 @@ class NativeTopBar {
         val dark = args["dark"] as Boolean
         val accent = argb(args["accent"] as Number)
         val background = argb(args["background"] as Number)
+        val surface = argb(args["surface"] as Number)
         val text = argb(args["text"] as Number)
     }
 
     private var page by mutableStateOf<Page?>(null)
 
-    // Content under the bar: it takes a raised tint, as Material's does.
+    // Content under the bar: it takes the surface colour, as the tab bar has.
     private var scrolled by mutableStateOf(false)
     private var channel: MethodChannel? = null
     private var inset = -1f
@@ -99,7 +99,7 @@ class NativeTopBar {
             TopAppBar(
                 modifier = Modifier.onSizeChanged { report(it.height / density.density) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (scrolled) page.accent.copy(alpha = 0.08f).compositeOver(page.background) else page.background,
+                    containerColor = if (scrolled) page.surface else page.background,
                     titleContentColor = page.text,
                     navigationIconContentColor = page.text,
                     actionIconContentColor = page.text,
