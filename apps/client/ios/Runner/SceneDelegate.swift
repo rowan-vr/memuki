@@ -135,6 +135,8 @@ class TopBar: NSObject, UINavigationBarDelegate {
   ]
 
   private let bar = UINavigationBar()
+  // Over the bar and the status bar while a Flutter dialog is open.
+  private let scrim = UIView()
   private var channel: FlutterMethodChannel?
   private var ids: [Int] = []
   private var inset: CGFloat = 0
@@ -167,6 +169,15 @@ class TopBar: NSObject, UINavigationBarDelegate {
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
     ])
+    scrim.isHidden = true
+    scrim.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(scrim)
+    NSLayoutConstraint.activate([
+      scrim.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      scrim.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      scrim.topAnchor.constraint(equalTo: view.topAnchor),
+      scrim.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+    ])
     let channel = FlutterMethodChannel(name: "memuki/topbar", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call)
@@ -195,6 +206,12 @@ class TopBar: NSObject, UINavigationBarDelegate {
   }
 
   private func handle(_ call: FlutterMethodCall) {
+    if call.method == "scrim" {
+      let dim = call.arguments as? Int ?? 0
+      scrim.isHidden = dim == 0
+      if dim != 0 { scrim.backgroundColor = UIColor(argb: dim) }
+      return
+    }
     if call.method == "scrolled" {
       // Content under the bar: a large title shrinks into it, as when a
       // scroll view drives the bar.

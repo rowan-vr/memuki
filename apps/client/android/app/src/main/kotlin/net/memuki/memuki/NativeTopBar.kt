@@ -1,5 +1,7 @@
 package net.memuki.memuki
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +66,9 @@ class NativeTopBar {
 
     // Content under the bar: it takes the surface colour, as the tab bar has.
     private var scrolled by mutableStateOf(false)
+
+    // A Flutter dialog's barrier colour while one is open, else transparent.
+    private var scrim by mutableStateOf(Color.Transparent)
     private var channel: MethodChannel? = null
     private var inset = -1f
 
@@ -73,6 +79,7 @@ class NativeTopBar {
                 @Suppress("UNCHECKED_CAST")
                 "show" -> page = Page(call.arguments as Map<String, Any?>)
                 "scrolled" -> scrolled = call.arguments as Boolean
+                "scrim" -> scrim = Color((call.arguments as Number).toLong().toInt())
                 else -> page = null
             }
             result.success(null)
@@ -96,34 +103,43 @@ class NativeTopBar {
         val density = LocalDensity.current
         val base = if (page.dark) darkColorScheme() else lightColorScheme()
         MaterialTheme(colorScheme = base.copy(primary = page.accent), typography = AppFonts.typography()) {
-            TopAppBar(
-                modifier = Modifier.onSizeChanged { report(it.height / density.density) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (scrolled) page.surface else page.background,
-                    titleContentColor = page.text,
-                    navigationIconContentColor = page.text,
-                    actionIconContentColor = page.text,
-                ),
-                title = {
-                    androidx.compose.foundation.layout.Column {
-                        Text(page.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        page.subtitle?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = page.text.copy(alpha = 0.7f))
+            Box(Modifier.onSizeChanged { report(it.height / density.density) }) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (scrolled) page.surface else page.background,
+                        titleContentColor = page.text,
+                        navigationIconContentColor = page.text,
+                        actionIconContentColor = page.text,
+                    ),
+                    title = {
+                        androidx.compose.foundation.layout.Column {
+                            Text(page.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            page.subtitle?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = page.text.copy(alpha = 0.7f))
+                            }
                         }
-                    }
-                },
-                navigationIcon = {
-                    if (page.back) {
-                        IconButton(onClick = { channel?.invokeMethod("back", null) }) {
-                            Icon(
-                                if (page.close) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                            )
+                    },
+                    navigationIcon = {
+                        if (page.back) {
+                            IconButton(onClick = { channel?.invokeMethod("back", null) }) {
+                                Icon(
+                                    if (page.close) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null,
+                                )
+                            }
                         }
-                    }
-                },
-                actions = { page.actions.forEach { Action(it, page.accent) } },
-            )
+                    },
+                    actions = { page.actions.forEach { Action(it, page.accent) } },
+                )
+                // A Flutter dialog is open: dim the bar and take its taps.
+                if (scrim.alpha > 0f) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .background(scrim)
+                            .pointerInput(Unit) { detectTapGestures {} },
+                    )
+                }
+            }
         }
     }
 

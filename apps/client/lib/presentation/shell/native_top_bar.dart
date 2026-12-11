@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../components/icons.dart';
 import '../components/screen_action.dart';
@@ -97,27 +99,30 @@ class _NativeTopBarState extends State<NativeTopBar> {
 /// the bar is their top edge now, covering the status bar, so they keep
 /// clear of it or scroll under it (see pagePadding). Above the navigator,
 /// so a page's own context sees it.
-class NativeTopBarInset extends StatelessWidget {
+class NativeTopBarInset extends ConsumerWidget {
   const NativeTopBarInset({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _TopBars.instance.inset,
-    builder: (context, inset, child) {
-      if (inset == 0) return child!;
-      final media = MediaQuery.of(context);
-      return MediaQuery(
-        data: media.copyWith(
-          padding: media.padding.copyWith(top: inset),
-          viewPadding: media.viewPadding.copyWith(top: inset),
-        ),
-        child: child!,
-      );
-    },
-    child: child,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    _TopBars.instance.dimWith(ref.watch(coveringPagesProvider).scrim);
+    return ValueListenableBuilder(
+      valueListenable: _TopBars.instance.inset,
+      builder: (context, inset, child) {
+        if (inset == 0) return child!;
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            padding: media.padding.copyWith(top: inset),
+            viewPadding: media.viewPadding.copyWith(top: inset),
+          ),
+          child: child!,
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 /// The pages wanting the top bar, the one shown last, and the channel.
@@ -155,6 +160,18 @@ class _TopBars {
     page._scrolled = scrolled;
     if (page == _top) _channel.invokeMethod<void>('scrolled', scrolled);
   }
+
+  ValueListenable<Color?>? _scrim;
+
+  /// Dims the bar with [scrim], a dialog's barrier colour, as the tab bar.
+  void dimWith(ValueListenable<Color?> scrim) {
+    if (scrim == _scrim) return;
+    _scrim?.removeListener(_sendScrim);
+    _scrim = scrim..addListener(_sendScrim);
+  }
+
+  void _sendScrim() =>
+      _channel.invokeMethod<void>('scrim', _scrim?.value?.toARGB32() ?? 0);
 
   void remove(_NativeTopBarState page) {
     if (!_pages.remove(page)) return;
