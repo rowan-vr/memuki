@@ -31,6 +31,17 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
     super.viewDidLoad()
     topBar.install(in: view, messenger: binaryMessenger)
     tabBar.delegate = self
+    let tabAppearance = UITabBarAppearance()
+    tabAppearance.configureWithDefaultBackground()
+    let label = AppFonts.body(10, weight: 500)
+    for layout in [
+      tabAppearance.stackedLayoutAppearance, tabAppearance.inlineLayoutAppearance,
+      tabAppearance.compactInlineLayoutAppearance,
+    ] {
+      layout.normal.titleTextAttributes = [.font: label]
+      layout.selected.titleTextAttributes = [.font: label]
+    }
+    tabBar.standardAppearance = tabAppearance
     tabBar.isHidden = true
     tabBar.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(tabBar)
@@ -135,6 +146,19 @@ class TopBar: NSObject, UINavigationBarDelegate {
   func install(in view: UIView, messenger: FlutterBinaryMessenger) {
     bar.delegate = self
     bar.prefersLargeTitles = true
+    let appearance = UINavigationBarAppearance()
+    appearance.configureWithDefaultBackground()
+    appearance.titleTextAttributes = [.font: AppFonts.heading(17, .headline)]
+    appearance.largeTitleTextAttributes = [.font: AppFonts.heading(34, .largeTitle)]
+    let buttons = UIBarButtonItemAppearance()
+    buttons.normal.titleTextAttributes = [.font: AppFonts.body(17, weight: 400, .body)]
+    appearance.buttonAppearance = buttons
+    appearance.backButtonAppearance = buttons
+    let done = UIBarButtonItemAppearance()
+    done.normal.titleTextAttributes = [.font: AppFonts.body(17, weight: 600, .body)]
+    appearance.doneButtonAppearance = done
+    // The scroll-edge look derives from this one, with a clear background.
+    bar.standardAppearance = appearance
     bar.isHidden = true
     bar.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(bar)
@@ -238,11 +262,11 @@ class TopBar: NSObject, UINavigationBarDelegate {
   private func titleView(_ title: String, _ subtitle: String) -> UIView {
     let top = UILabel()
     top.text = title
-    top.font = .preferredFont(forTextStyle: .headline)
+    top.font = AppFonts.heading(17, .headline)
     top.adjustsFontForContentSizeCategory = true
     let bottom = UILabel()
     bottom.text = subtitle
-    bottom.font = .preferredFont(forTextStyle: .caption1)
+    bottom.font = AppFonts.body(12, weight: 500, .caption1)
     bottom.adjustsFontForContentSizeCategory = true
     bottom.textColor = .secondaryLabel
     let stack = UIStackView(arrangedSubviews: [top, bottom])
@@ -300,6 +324,43 @@ class TopBar: NSObject, UINavigationBarDelegate {
     return UIMenu(children: groups.filter { !$0.isEmpty }.map {
       UIMenu(options: .displayInline, children: $0)
     })
+  }
+}
+
+/// The app's own fonts (see pubspec.yaml and memuki_type.dart), read from
+/// Flutter's assets, so the native bars match the pages: headings in Zen
+/// Maru Gothic, everything else in Noto Sans JP. Menus keep the system's.
+enum AppFonts {
+  private static let registered: Void = {
+    for asset in [
+      "assets/fonts/NotoSansJP/NotoSansJP-Variable.ttf",
+      "assets/fonts/ZenMaruGothic/ZenMaruGothic-Bold.ttf",
+    ] {
+      let key = FlutterDartProject.lookupKey(forAsset: asset)
+      if let url = Bundle.main.url(forResource: key, withExtension: nil) {
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+      }
+    }
+  }()
+
+  /// Zen Maru Gothic Bold, following the text size setting like [style].
+  static func heading(_ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
+    _ = registered
+    let font = UIFont(name: "ZenMaruGothic-Bold", size: size) ?? .systemFont(ofSize: size, weight: .bold)
+    return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+  }
+
+  /// Noto Sans JP at [weight] (100–900), following the text size setting
+  /// like [style] when given.
+  static func body(_ size: CGFloat, weight: CGFloat, _ style: UIFont.TextStyle? = nil) -> UIFont {
+    _ = registered
+    let wght = 0x7767_6874  // the 'wght' axis
+    let descriptor = UIFontDescriptor(fontAttributes: [
+      .name: "NotoSansJP-Thin",
+      UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: weight],
+    ])
+    let font = UIFont(descriptor: descriptor, size: size)
+    return style.map { UIFontMetrics(forTextStyle: $0).scaledFont(for: font) } ?? font
   }
 }
 

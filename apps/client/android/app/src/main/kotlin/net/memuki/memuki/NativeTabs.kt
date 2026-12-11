@@ -101,7 +101,7 @@ class NativeTabs {
         }
         val density = LocalDensity.current
         val base = if (tabs.dark) darkColorScheme() else lightColorScheme()
-        MaterialTheme(colorScheme = base.copy(primary = tabs.accent)) {
+        MaterialTheme(colorScheme = base.copy(primary = tabs.accent), typography = AppFonts.typography()) {
             Box(Modifier.onSizeChanged { report(it.height / density.density) }) {
                 NavigationBar(
                     containerColor = tabs.background,

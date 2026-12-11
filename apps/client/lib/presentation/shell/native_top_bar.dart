@@ -55,6 +55,9 @@ class _NativeTopBarState extends State<NativeTopBar> {
   final int _id = _ids++;
   bool _active = false;
 
+  /// Whether this page has content scrolled under the bar.
+  bool _scrolled = false;
+
   @override
   void dispose() {
     _TopBars.instance.remove(this);
@@ -136,27 +139,29 @@ class _TopBars {
     _pages
       ..remove(page)
       ..add(page);
-    _scrolled = false;
     _send();
+    // Native keeps the last page's state: tell it this one's.
+    _channel.invokeMethod<void>('scrolled', page._scrolled);
   }
 
   void update(_NativeTopBarState page) {
     if (page == _top) _send();
   }
 
-  /// Whether the page shown has content scrolled under the bar: iOS
-  /// shrinks a large title, Android tints the bar.
-  bool _scrolled = false;
-
+  /// Whether [page] has content scrolled under the bar: iOS shrinks a
+  /// large title, Android takes the surface colour.
   void scrolled(_NativeTopBarState page, bool scrolled) {
-    if (page != _top || scrolled == _scrolled) return;
-    _scrolled = scrolled;
-    _channel.invokeMethod<void>('scrolled', scrolled);
+    if (scrolled == page._scrolled) return;
+    page._scrolled = scrolled;
+    if (page == _top) _channel.invokeMethod<void>('scrolled', scrolled);
   }
 
   void remove(_NativeTopBarState page) {
     if (!_pages.remove(page)) return;
     _send();
+    if (_top case final top?) {
+      _channel.invokeMethod<void>('scrolled', top._scrolled);
+    }
   }
 
   void _send() {

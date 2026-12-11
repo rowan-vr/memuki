@@ -95,7 +95,7 @@ class NativeTopBar {
         }
         val density = LocalDensity.current
         val base = if (page.dark) darkColorScheme() else lightColorScheme()
-        MaterialTheme(colorScheme = base.copy(primary = page.accent)) {
+        MaterialTheme(colorScheme = base.copy(primary = page.accent), typography = AppFonts.typography()) {
             TopAppBar(
                 modifier = Modifier.onSizeChanged { report(it.height / density.density) },
                 colors = TopAppBarDefaults.topAppBarColors(
