@@ -161,7 +161,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
     "tag": "tag",
   ]
 
-  private let bar = Bar()
+  private let bar = UINavigationBar()
   // The bar's background, from the top of the screen: blurred while content
   // is under the bar. Our own view, as iOS 26 bars draw none of their own
   // and a scroll view's edge effect would draw it, which Flutter has not.
@@ -171,18 +171,12 @@ class TopBar: NSObject, UINavigationBarDelegate {
   private var inset: CGFloat = 0
   // Set while the bar pops a page Flutter already left.
   private var popping = false
-  // Whether the page shown has a large title.
-  private var large = false
 
   func install(in view: UIView, messenger: FlutterBinaryMessenger) {
     bar.delegate = self
-    // Its height changes as large titles come and go: tell Flutter each time.
-    bar.onLayout = { [weak self] in self?.laidOut() }
-    bar.prefersLargeTitles = true
     let appearance = UINavigationBarAppearance()
     appearance.configureWithDefaultBackground()
     appearance.titleTextAttributes = [.font: AppFonts.heading(17, .headline)]
-    appearance.largeTitleTextAttributes = [.font: AppFonts.heading(34, .largeTitle)]
     let buttons = UIBarButtonItemAppearance()
     buttons.normal.titleTextAttributes = [.font: AppFonts.body(17, weight: 400, .body)]
     appearance.buttonAppearance = buttons
@@ -252,10 +246,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
       UIView.animate(withDuration: 0.2) {
         self.backdrop.effect = scrolled ? UIBlurEffect(style: .systemChromeMaterial) : nil
       }
-      // A large title shrinks into the bar, as when a scroll view drives it.
-      guard let item = bar.topItem, large else { return }
-      item.largeTitleDisplayMode = scrolled ? .never : .always
-      UIView.animate(withDuration: 0.25) { self.bar.superview?.layoutIfNeeded() }
       return
     }
     guard call.method == "show", let args = call.arguments as? [String: Any],
@@ -295,8 +285,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
 
   private func fill(_ item: UINavigationItem, _ args: [String: Any], back: Bool, close: Bool) {
     item.title = args["title"] as? String
-    large = args["large"] as? Bool == true
-    item.largeTitleDisplayMode = large ? .always : .never
     item.titleView = (args["subtitle"] as? String).map { titleView(item.title ?? "", $0) }
     // The system back button needs a page under it in the bar; else ours.
     let ownBack = back && (close || ids.count < 2)
@@ -381,17 +369,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
     return UIMenu(children: groups.filter { !$0.isEmpty }.map {
       UIMenu(options: .displayInline, children: $0)
     })
-  }
-}
-
-/// A navigation bar that says when it lays itself out: its height changes
-/// with large titles without the screen around it laying out again.
-private final class Bar: UINavigationBar {
-  var onLayout: (() -> Void)?
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    onLayout?()
   }
 }
 

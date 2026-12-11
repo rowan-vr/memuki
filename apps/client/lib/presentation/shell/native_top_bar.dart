@@ -152,8 +152,8 @@ class _TopBars {
     if (page == _top) _send();
   }
 
-  /// Whether [page] has content scrolled under the bar: iOS shrinks a
-  /// large title, Android takes the surface colour.
+  /// Whether [page] has content scrolled under the bar: iOS fades in a
+  /// blur behind it, Android takes the surface colour.
   void scrolled(_NativeTopBarState page, bool scrolled) {
     if (scrolled == page._scrolled) return;
     page._scrolled = scrolled;
@@ -199,8 +199,6 @@ class _TopBars {
       'title': spec.title,
       'subtitle': ?spec.subtitle,
       'back': spec.onBack != null,
-      // A top-level page: iOS shows its title large.
-      'large': spec.onBack == null,
       'close': spec.close,
       'actions': [
         for (final (i, a) in spec.actions.indexed)
