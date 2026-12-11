@@ -67,7 +67,7 @@ void main() {
     expect(event.dueBefore, isNull);
     expect(event.dueAfter, state.due);
     expect(event.schedulerId, 'memuki.steps-sm2');
-    expect(event.schedulerVersion, 1);
+    expect(event.schedulerVersion, 2);
     expect(
       event.presetVersionId,
       (await repos.presets.preset(japanese.preset.id))!.version.id,

@@ -11,14 +11,17 @@ import 'steps_sm2_config.dart';
 /// Grades on a step: Again returns to the first step, Hard repeats the
 /// current step, Good moves to the next step and graduates after the last,
 /// and Easy graduates immediately. A new card is on the first step.
+///
+/// Version 2 keeps Hard < Good < Easy when a card graduates from
+/// relearning; version 1 could give all three the same interval.
 class StepsSm2Scheduler implements Scheduler {
-  const StepsSm2Scheduler();
+  const StepsSm2Scheduler({this.version = 2});
 
   @override
   String get id => 'memuki.steps-sm2';
 
   @override
-  int get version => 1;
+  final int version;
 
   @override
   StepsSm2Config decodeConfig(Map<String, Object?> json) =>
@@ -93,11 +96,22 @@ class StepsSm2Scheduler implements Scheduler {
     if (step < steps.length) {
       return state.copyWith(step: step, due: _afterStep(steps[step], context));
     }
-    return _toReview(
-      state,
-      math.max(config.minimumInterval, state.interval.inDays),
-      context,
-    );
+    final good = math.max(config.minimumInterval, state.interval.inDays);
+    if (version < 2) return _toReview(state, good, context);
+    // Hard repeats the current step, so graduating must beat it, and Easy
+    // must beat Good.
+    final hard = state.step < steps.length ? steps[state.step].inDays : 0;
+    final goodDays = math.min(config.maximumInterval, math.max(good, hard + 1));
+    final days = grade == Grade.easy
+        ? math.min(
+            config.maximumInterval,
+            math.max(
+              goodDays + 1,
+              (goodDays * config.easyBonusPercent / 100).round(),
+            ),
+          )
+        : goodDays;
+    return _toReview(state, days, context);
   }
 
   ReviewOutcome _review(
@@ -124,7 +138,7 @@ class StepsSm2Scheduler implements Scheduler {
         step: 0,
       );
       final next = config.relearningSteps.isEmpty
-          ? _relearn(relearning, Grade.easy, context, config)
+          ? _relearn(relearning, Grade.good, context, config)
           : relearning.copyWith(
               due: _afterStep(config.relearningSteps.first, context),
             );
