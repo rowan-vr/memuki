@@ -72,4 +72,4 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY: ${{ secrets.ASC_KEY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: bundle exec fastlane ios upload groups:Preview
+        run: bundle exec fastlane ios upload groups:Preview icon:AppIcon-Preview

@@ -187,6 +187,18 @@ The logo masters are SVGs in `docs/brand/`. `apps/client/tool/generate_icons.sh`
 
 On iOS 26 and later the app icon is `ios/Runner/AppIcon.icon`, an Icon Composer file whose layers (back cards, front card, glyphs) get the Liquid Glass treatment. Xcode builds it and derives the icon for older iOS versions from it. Its layer SVGs repeat the geometry of `docs/brand/app-icon.svg`, so a change to the logo means updating both. Icon Composer on a Mac opens the file to preview or adjust it.
 
+Each release channel has its own icon colour, so the installed build shows at a glance; only the coral changes:
+
+| Icon | Channels | Colour (dark mode) | Android | iOS |
+|---|---|---|---|---|
+| Release | release | `#B84A38` (`#EF8C79`) | `ic_launcher` | `AppIcon` |
+| Beta | beta, rc | `#2F7D6D` (`#7CC4B2`) | `ic_launcher_beta` | `AppIcon-Beta` |
+| Dev | dev | `#3D63A8` (`#8FAEEA`) | `ic_launcher_dev` | `AppIcon-Dev` |
+| Preview | preview | `#6E4C9E` (`#B49AE0`) | `ic_launcher_preview` | `AppIcon-Preview` |
+| Local | local builds (no channel) | `#5A5F66` (`#A9AEB5`) | `ic_launcher_local` | `AppIcon-Local` |
+
+`generate_icons.sh` renders the channel icons too, and writes the `AppIcon-<Channel>.icon` copies of `AppIcon.icon`: change only `AppIcon.icon` and rerun it. On Android, `build.gradle.kts` picks the icon from the `MEMUKI_CHANNEL` dart-define; on iOS, the fastlane `upload` lane's `icon` option sets it for store builds, and the Debug configuration uses `AppIcon-Local`.
+
 ### Changing the database schema
 
 Every schema version is kept as a snapshot in `drift_schemas/`, and a test fails when the tables no longer match the snapshot of the current version. To change the schema:

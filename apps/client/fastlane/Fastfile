@@ -27,6 +27,8 @@ platform :ios do
   # groups: comma-separated TestFlight groups to give the build to, which
   # waits for Apple to process it; empty to only upload. external: true when
   # one of them is an external group, which needs Apple's beta review.
+  # icon: the channel's app icon (AppIcon, AppIcon-Preview, AppIcon-Dev or
+  # AppIcon-Beta; tool/generate_icons.sh).
   lane :upload do |options|
     groups = options.fetch(:groups, "").split(",")
     api_key = app_store_connect_api_key(
@@ -50,7 +52,8 @@ platform :ios do
       configuration: "Release",
       export_method: "app-store",
       export_team_id: team,
-      xcargs: "#{auth} DEVELOPMENT_TEAM=#{team} CODE_SIGN_STYLE=Automatic",
+      xcargs: "#{auth} DEVELOPMENT_TEAM=#{team} CODE_SIGN_STYLE=Automatic " \
+              "ASSETCATALOG_COMPILER_APPICON_NAME=#{options.fetch(:icon)}",
       output_directory: "build/ios/fastlane",
     )
 

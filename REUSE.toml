@@ -29,10 +29,10 @@ SPDX-License-Identifier = "BSD-3-Clause"
 # The Memuki logo as launcher icons, rendered from docs/brand.
 [[annotations]]
 path = [
-  "apps/client/ios/Runner/AppIcon.icon/**",
+  "apps/client/ios/Runner/AppIcon*.icon/**",
   "apps/client/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png",
   "apps/client/android/app/src/main/res/mipmap-*/ic_launcher*",
-  "apps/client/android/app/src/main/res/values/ic_launcher_background.xml",
+  "apps/client/android/app/src/main/res/values/ic_launcher_background*.xml",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "Memuki contributors <https://github.com/rowan-vr/memuki>"

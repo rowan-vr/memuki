@@ -267,8 +267,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           case "$CHANNEL" in
-            dev) args=(groups:Dev) ;;
-            beta|rc) args=(groups:Dev,Beta external:true) ;;
-            release) args=() ;;
+            dev) args=(groups:Dev icon:AppIcon-Dev) ;;
+            beta|rc) args=(groups:Dev,Beta external:true icon:AppIcon-Beta) ;;
+            release) args=(icon:AppIcon) ;;
           esac
           bundle exec fastlane ios upload "${args[@]}" changelog:"Memuki $NAME"
