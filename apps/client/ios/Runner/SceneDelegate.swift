@@ -105,32 +105,35 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   }
 }
 
-/// A blur that fades out over its bottom [fade] points into the content
-/// under it, as iOS 26's own bars do, instead of ending in a hard edge.
-private final class FadingBlur: UIVisualEffectView {
-  static let fade: CGFloat = 24
-
-  private final class Gradient: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-  }
-
-  private let gradient = Gradient()
+/// The top bar's background, from the top of the screen: a blur with a
+/// hairline along its bottom, like the system's own bars over content.
+/// Taps go through to the page.
+private final class Glass: UIVisualEffectView {
+  private let hairline = UIView()
 
   init() {
     super.init(effect: nil)
-    // Content shows through the faded strip and takes its taps.
     isUserInteractionEnabled = false
-    (gradient.layer as? CAGradientLayer)?.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
-    mask = gradient
+    hairline.backgroundColor = .separator
+    hairline.alpha = 0
+    hairline.translatesAutoresizingMaskIntoConstraints = false
+    contentView.addSubview(hairline)
+    NSLayoutConstraint.activate([
+      hairline.leadingAnchor.constraint(equalTo: leadingAnchor),
+      hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
+      hairline.bottomAnchor.constraint(equalTo: bottomAnchor),
+      hairline.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
+    ])
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    gradient.frame = bounds
-    let solid = bounds.height > Self.fade ? 1 - Self.fade / bounds.height : 0
-    (gradient.layer as? CAGradientLayer)?.locations = [NSNumber(value: Double(solid)), 1]
+  /// Frosted with content under the bar, clear at the top of the page.
+  func frost(_ on: Bool) {
+    UIView.animate(withDuration: 0.2) {
+      self.effect = on ? UIBlurEffect(style: .systemChromeMaterial) : nil
+      self.hairline.alpha = on ? 1 : 0
+    }
   }
 }
 
@@ -165,7 +168,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
   // The bar's background, from the top of the screen: blurred while content
   // is under the bar. Our own view, as iOS 26 bars draw none of their own
   // and a scroll view's edge effect would draw it, which Flutter has not.
-  private let backdrop = FadingBlur()
+  private let backdrop = Glass()
   private var channel: FlutterMethodChannel?
   private var ids: [Int] = []
   private var inset: CGFloat = 0
@@ -205,7 +208,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
       backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       backdrop.topAnchor.constraint(equalTo: view.topAnchor),
-      backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: FadingBlur.fade),
+      backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
     ])
     let channel = FlutterMethodChannel(name: "memuki/topbar", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
@@ -242,10 +245,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
     }
     if call.method == "scrolled" {
       let scrolled = call.arguments as? Bool == true
-      // Blurred with content under the bar, clear at the top of the page.
-      UIView.animate(withDuration: 0.2) {
-        self.backdrop.effect = scrolled ? UIBlurEffect(style: .systemChromeMaterial) : nil
-      }
+      backdrop.frost(scrolled)
       return
     }
     guard call.method == "show", let args = call.arguments as? [String: Any],
