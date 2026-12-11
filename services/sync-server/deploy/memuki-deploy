@@ -14,7 +14,7 @@
 set -euf
 
 main=/srv/memuki-sync
-files="compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge"
+files="compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge legal/privacy.html legal/terms.html"
 
 fail() {
   echo "memuki-deploy: $1" >&2

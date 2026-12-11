@@ -11,3 +11,17 @@
 }
 
 import /etc/caddy/environments/*.caddy
+
+# memuki.net: for now only the privacy policy and terms, which every deploy
+# ships in legal/.
+memuki.net {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	@legal path /privacy /terms
+	handle @legal {
+		root * /srv/legal
+		try_files {path}.html
+		file_server
+	}
+	respond 404
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Memuki</title>
+<style>
+:root { color-scheme: light dark; --bg: #f3eee6; --text: #2a2724; --muted: #635d55; --accent: #26467a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1a1b1e; --text: #ece9e4; --muted: #a9a6a0; --accent: #86abe2; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+h1, h2, h3, h4 { line-height: 1.25; } h2 { margin-top: 2em; font-size: 1.3em; } h3 { margin-top: 1.5em; font-size: 1.15em; } h4 { margin-top: 1.25em; font-size: 1em; }
+a { color: var(--accent); } .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy policy</h1>
+<p class="muted">Last updated 11 December 2026 · <a href="/terms">Terms of service</a></p>
+
+<p>This policy covers Memuki's online services, listed under <a href="#services">Services</a>. The Memuki app works without them: what you keep only on your device never reaches us. Servers that other people run themselves are not covered; their operators decide how they handle your data.</p>
+
+<h2>Who we are</h2>
+<p>Memuki is run by Rowan van Rooijen, a private individual in the Netherlands, who is the controller of your personal data under the GDPR. Contact: <a href="mailto:privacy@memuki.net">privacy@memuki.net</a>.</p>
+
+<h2>What we do not do</h2>
+<p>No analytics, tracking, advertising, or profiling, and we do not sell or share your data. Our servers do not record IP addresses or keep access logs; your IP address is used only in transit to answer each request. We make no automated decisions about you.</p>
+<p>Each service has its own account, and we never link the accounts of one service to those of another.</p>
+
+<h2>Hosting</h2>
+<p>Contabo GmbH runs our servers in Germany, on our behalf. Your data stays in the EU.</p>
+
+<h2>Why we process your data</h2>
+<p>To provide the services you sign up for (GDPR article 6(1)(b)), and to keep them secure and prevent abuse (article 6(1)(f), our legitimate interest). Each service below lists what that involves.</p>
+
+<h2>Your rights</h2>
+<p>You can access, correct, export, and delete your data, and object to or restrict its processing. Each service below says what you can do yourself; for anything else, email us. You can also complain to the Dutch data protection authority, the <a href="https://autoriteitpersoonsgegevens.nl">Autoriteit Persoonsgegevens</a>, or the one where you live.</p>
+
+<h2>Changes</h2>
+<p>We will announce changes on this page, with the date above, and in the app before they take effect if they reduce your privacy. A new service gets its section here before it launches.</p>
+
+<h2 id="services">Services</h2>
+<ul>
+<li><a href="#sync">Memuki Sync</a>: syncs your collections between your devices.</li>
+</ul>
+
+<h3 id="sync">Memuki Sync</h3>
+<p>The service at sync.memuki.app, with its account page. You need an account to sync; without one, you can still use the app on one device.</p>
+
+<h4>Your collections are end-to-end encrypted</h4>
+<p>The app encrypts your collections, media, and snapshots on your device before uploading them, with keys we never receive. We cannot read your cards, notes, decks, review history, or files. We see only how many there are, how large they are, and when they were uploaded, and count their total size toward your storage quota.</p>
+<p>Your collection key is stored on the server wrapped by your passkeys or your recovery key, so that your devices can unlock it. We cannot unwrap it. This also means we cannot recover your data if you lose every passkey and your recovery key.</p>
+
+<h4>What we store</h4>
+<ul>
+<li><strong>Your account:</strong> a random ID and when it was created.</li>
+<li><strong>Sign-in methods:</strong> for Google, Apple, Microsoft, or another sign-in provider, the provider's identifier and the ID it gives your account. We do not ask for or store your email address or name. For passkeys, the passkey's public key, ID, and when it was added and last used.</li>
+<li><strong>Devices:</strong> each signed-in device's type (app or browser), its name encrypted so we cannot read it, when it signed in, and when it last synced, and hashes of its sign-in tokens.</li>
+<li><strong>Your encrypted collections</strong>, as described above.</li>
+</ul>
+<p>The account page uses one cookie, to keep you signed in. It is needed for the page to work, so we do not ask for consent to it.</p>
+
+<h4>Others involved</h4>
+<ul>
+<li><strong>Sign-in providers:</strong> when you sign in with Google, Apple, Microsoft, or another provider, you share data with that provider under its own privacy policy. It learns that you signed in to Memuki Sync.</li>
+<li><strong>Passkeys</strong> are kept by your device or password manager (such as iCloud Keychain or Google Password Manager), under its own policy.</li>
+</ul>
+
+<h4>How long we keep it</h4>
+<p>Until you delete it. Deleting a collection, a device, a sign-in method, or your whole account, in the app or on the account page, removes it from the database right away; media files of deleted collections are removed shortly after. Sign-in data no longer needed, such as old browser sessions and used tokens, is cleaned up automatically.</p>
+<p>The app exports your collections and deletes your account; the account page shows and removes your sign-in methods and devices.</p>
+</main>
+</body>
+</html>
