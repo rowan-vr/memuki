@@ -17,6 +17,13 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -158,7 +165,7 @@ class NativeTopBar {
         val enabled = action["enabled"] as Boolean
         @Suppress("UNCHECKED_CAST")
         val menu = action["menu"] as List<Map<String, Any?>>?
-        val icon = icon(action["icon"] as String?)
+        val icon = nativeIcon(action["icon"] as String?)
         if (menu != null) {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -177,7 +184,7 @@ class NativeTopBar {
                                     color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
                                 )
                             },
-                            leadingIcon = icon(entry["icon"] as String?)?.let { { Icon(it, contentDescription = null) } },
+                            leadingIcon = nativeIcon(entry["icon"] as String?)?.let { { Icon(it, contentDescription = null) } },
                             enabled = entry["enabled"] as Boolean,
                             onClick = {
                                 open = false
@@ -197,21 +204,29 @@ class NativeTopBar {
             }
         }
     }
-
-    private fun icon(name: String?): ImageVector? = when (name) {
-        "add" -> Icons.Filled.Add
-        "delete" -> Icons.Filled.Delete
-        "edit" -> Icons.Filled.Edit
-        "more" -> Icons.Filled.MoreVert
-        "close" -> Icons.Filled.Close
-        "search" -> Icons.Filled.Search
-        "burned" -> Icons.Filled.LocalFireDepartment
-        "settings" -> Icons.Filled.Settings
-        "stats" -> Icons.Filled.BarChart
-        "undo" -> Icons.AutoMirrored.Filled.Undo
-        else -> null
-    }
 }
 
 // Colours come as ARGB, which a Long carries when the top bit is set.
-private fun argb(n: Number) = Color(n.toLong().toInt())
+internal fun argb(n: Number) = Color(n.toLong().toInt())
+
+// Our icon names (see nativeIconName in native_top_bar.dart) to Material icons.
+internal fun nativeIcon(name: String?): ImageVector? = when (name) {
+    "add" -> Icons.Filled.Add
+    "delete" -> Icons.Filled.Delete
+    "edit" -> Icons.Filled.Edit
+    "more" -> Icons.Filled.MoreVert
+    "close" -> Icons.Filled.Close
+    "search" -> Icons.Filled.Search
+    "burned" -> Icons.Filled.LocalFireDepartment
+    "settings" -> Icons.Filled.Settings
+    "stats" -> Icons.Filled.BarChart
+    "undo" -> Icons.AutoMirrored.Filled.Undo
+    "study" -> Icons.Filled.School
+    "history" -> Icons.Filled.History
+    "decks" -> Icons.Filled.Layers
+    "suspend" -> Icons.Filled.PauseCircle
+    "bury" -> Icons.Filled.VisibilityOff
+    "move" -> Icons.AutoMirrored.Filled.DriveFileMove
+    "tag" -> Icons.AutoMirrored.Filled.Label
+    else -> null
+}

@@ -24,10 +24,12 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   private var tabs: [[String: String]] = []
   private var inset: CGFloat = 0
   private let topBar = TopBar()
+  private let dialogs = Dialogs()
 
   override func viewDidLoad() {
     super.viewDidLoad()
     topBar.install(in: view, messenger: binaryMessenger)
+    dialogs.install(in: self, messenger: binaryMessenger)
     tabBar.delegate = self
     let tabAppearance = UITabBarAppearance()
     tabAppearance.configureWithDefaultBackground()
@@ -109,7 +111,8 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
 /// that was under the shown page pops back to it, a new one with a back
 /// button pushes, anything else replaces the bar's pages.
 class TopBar: NSObject, UINavigationBarDelegate {
-  private static let symbols = [
+  // Also the menus' icons (see Dialogs).
+  fileprivate static let symbols = [
     "add": "plus",
     "delete": "trash",
     "edit": "pencil",
@@ -120,6 +123,13 @@ class TopBar: NSObject, UINavigationBarDelegate {
     "settings": "gearshape",
     "stats": "chart.bar",
     "undo": "arrow.uturn.backward",
+    "study": "graduationcap",
+    "history": "clock.arrow.circlepath",
+    "decks": "square.stack",
+    "suspend": "pause.circle",
+    "bury": "eye.slash",
+    "move": "folder",
+    "tag": "tag",
   ]
 
   private let bar = Bar()
@@ -353,6 +363,195 @@ private final class Bar: UINavigationBar {
   override func layoutSubviews() {
     super.layoutSubviews()
     onLayout?()
+  }
+}
+
+/// The system alerts, action sheets and menus Flutter asks for on the
+/// "memuki/dialogs" channel (see NativeDialogs in
+/// lib/presentation/shell/native_dialogs.dart). "alert" answers with the
+/// button tapped and the field's text; "menu" answers at once and sends
+/// "picked" with its token and the entry tapped; "progress" shows or
+/// updates an alert without buttons until "dismiss".
+class Dialogs: NSObject {
+  private weak var host: UIViewController?
+  private var channel: FlutterMethodChannel?
+  private var progress: UIAlertController?
+  // Placed over the Flutter control a menu opens from, only while it is open.
+  private let menuButton = MenuButton()
+
+  func install(in host: UIViewController, messenger: FlutterBinaryMessenger) {
+    self.host = host
+    menuButton.showsMenuAsPrimaryAction = true
+    menuButton.onEnd = { [weak self] in self?.menuButton.frame = .zero }
+    host.view.addSubview(menuButton)
+    let channel = FlutterMethodChannel(name: "memuki/dialogs", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "alert": self.alert(args, result)
+      case "menu":
+        self.menu(args)
+        result(nil)
+      case "progress":
+        self.showProgress(args)
+        result(nil)
+      default:
+        self.progress?.dismiss(animated: true)
+        self.progress = nil
+        result(nil)
+      }
+    }
+    self.channel = channel
+  }
+
+  /// The controller to present from: the top one.
+  private var top: UIViewController? {
+    var top = host
+    while let next = top?.presentedViewController { top = next }
+    return top
+  }
+
+  private func style(_ controller: UIViewController, _ args: [String: Any]) {
+    controller.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
+    if let accent = args["accent"] as? Int { controller.view.tintColor = UIColor(argb: accent) }
+  }
+
+  private func alert(_ args: [String: Any], _ result: @escaping FlutterResult) {
+    let sheet = args["sheet"] as? Bool == true
+    let alert = UIAlertController(
+      title: args["title"] as? String, message: args["message"] as? String,
+      preferredStyle: sheet ? .actionSheet : .alert)
+    style(alert, args)
+    let field = args["field"] as? [String: Any]
+    var waiting: UIAlertAction?
+    for (i, action) in (args["actions"] as? [[String: Any]] ?? []).enumerated() {
+      let kind = action["style"] as? String
+      let button = UIAlertAction(
+        title: action["label"] as? String,
+        style: kind == "cancel" ? .cancel : kind == "destructive" ? .destructive : .default
+      ) { [weak alert] _ in
+        result(["action": i, "text": alert?.textFields?.first?.text ?? ""])
+      }
+      button.isEnabled = action["enabled"] as? Bool ?? true
+      alert.addAction(button)
+      if kind == "preferred" {
+        alert.preferredAction = button
+        if field != nil { waiting = button }
+      }
+    }
+    if let field {
+      let text = field["text"] as? String ?? ""
+      waiting?.isEnabled = !text.trimmingCharacters(in: .whitespaces).isEmpty
+      alert.addTextField { [weak waiting] input in
+        input.placeholder = field["label"] as? String
+        input.text = text
+        input.autocapitalizationType = .sentences
+        input.clearButtonMode = .whileEditing
+        // The main button waits for a name, as on the desktop.
+        input.addAction(
+          UIAction { _ in
+            waiting?.isEnabled = !(input.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+          }, for: .editingChanged)
+      }
+    }
+    if let popover = alert.popoverPresentationController, let view = host?.view {
+      popover.sourceView = view
+      popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    }
+    top?.present(alert, animated: true) { alert.textFields?.first?.selectAll(nil) }
+  }
+
+  private func menu(_ args: [String: Any]) {
+    let token = args["token"] as? Int ?? 0
+    let r = (args["rect"] as? [Double] ?? [0, 0, 0, 0]).map { CGFloat($0) }
+    let rect = CGRect(x: r[0], y: r[1], width: r[2], height: r[3])
+    let items = args["items"] as? [[String: Any]] ?? []
+    let pick: (Int) -> Void = { [weak self] id in
+      self?.channel?.invokeMethod("picked", arguments: [token, id])
+    }
+    if #available(iOS 17.4, *) {
+      // A pull-down menu from the control, as a menu button opens one.
+      menuButton.menu = Self.menu(items, pick)
+      menuButton.frame = rect
+      menuButton.superview?.bringSubviewToFront(menuButton)
+      menuButton.performPrimaryAction()
+      return
+    }
+    // Before 17.4 a menu cannot be opened from code: an action sheet instead.
+    let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+    style(sheet, args)
+    for item in items {
+      guard let id = item["id"] as? Int else { continue }
+      let action = UIAlertAction(
+        title: item["label"] as? String,
+        style: item["destructive"] as? Bool == true ? .destructive : .default
+      ) { _ in pick(id) }
+      action.isEnabled = item["enabled"] as? Bool ?? true
+      sheet.addAction(action)
+    }
+    sheet.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel))
+    if let popover = sheet.popoverPresentationController {
+      popover.sourceView = host?.view
+      popover.sourceRect = rect
+    }
+    top?.present(sheet, animated: true)
+  }
+
+  /// The entries, in groups between separators and under headings.
+  private static func menu(_ items: [[String: Any]], _ pick: @escaping (Int) -> Void) -> UIMenu {
+    var groups: [(String, [UIMenuElement])] = [("", [])]
+    for item in items {
+      if item["separator"] as? Bool == true {
+        groups.append(("", []))
+        continue
+      }
+      if let heading = item["heading"] as? String {
+        groups.append((heading, []))
+        continue
+      }
+      let id = item["id"] as? Int ?? 0
+      let action = UIAction(
+        title: item["label"] as? String ?? "",
+        subtitle: item["description"] as? String,
+        image: (item["icon"] as? String).flatMap { TopBar.symbols[$0] }
+          .flatMap { UIImage(systemName: $0) }
+      ) { _ in pick(id) }
+      if item["destructive"] as? Bool == true { action.attributes.insert(.destructive) }
+      if item["enabled"] as? Bool == false { action.attributes.insert(.disabled) }
+      if item["selected"] as? Bool == true { action.state = .on }
+      groups[groups.count - 1].1.append(action)
+    }
+    return UIMenu(children: groups.filter { !$0.1.isEmpty }.map {
+      UIMenu(title: $0.0, options: .displayInline, children: $0.1)
+    })
+  }
+
+  private func showProgress(_ args: [String: Any]) {
+    // shortcut: steps as text without a bar (an alert has no place for one); add a custom view if long steps feel stuck.
+    if let progress {
+      progress.title = args["title"] as? String
+      progress.message = args["message"] as? String
+      return
+    }
+    let alert = UIAlertController(
+      title: args["title"] as? String, message: args["message"] as? String, preferredStyle: .alert)
+    style(alert, args)
+    progress = alert
+    top?.present(alert, animated: true)
+  }
+}
+
+/// A button that says when its menu closes, so it can get out of the way.
+private final class MenuButton: UIButton {
+  var onEnd: (() -> Void)?
+
+  override func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+    animator: UIContextMenuInteractionAnimating?
+  ) {
+    super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+    onEnd?()
   }
 }
 

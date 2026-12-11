@@ -207,7 +207,7 @@ class _TopBars {
           {
             'id': i,
             'label': a.label,
-            'icon': ?_iconName(a.menu != null ? MemukiIcons.more : a.icon),
+            'icon': ?nativeIconName(a.menu != null ? MemukiIcons.more : a.icon),
             'enabled': a.onPressed != null || a.menu != null,
             'prominent': a.prominent,
             if (a.menu case final menu?)
@@ -219,7 +219,7 @@ class _TopBars {
                     {
                       'id': j,
                       'label': item.label,
-                      'icon': ?_iconName(item.icon),
+                      'icon': ?nativeIconName(item.icon),
                       'enabled': item.onPressed != null,
                       'destructive': item.destructive,
                     },
@@ -258,8 +258,10 @@ class _TopBars {
   }
 }
 
-/// The name native knows [icon] by, or null to show the label instead.
-String? _iconName(IconData? icon) => icon == null ? null : _iconNames[icon];
+/// The name native knows [icon] by, or null to show the label instead
+/// (in a menu, no icon).
+String? nativeIconName(IconData? icon) =>
+    icon == null ? null : _iconNames[icon];
 
 final _iconNames = {
   MemukiIcons.add: 'add',
@@ -272,4 +274,12 @@ final _iconNames = {
   MemukiIcons.settings: 'settings',
   MemukiIcons.stats: 'stats',
   MemukiIcons.undo: 'undo',
+  MemukiIcons.study: 'study',
+  MemukiIcons.history: 'history',
+  MemukiIcons.decks: 'decks',
+  MemukiIcons.suspend: 'suspend',
+  MemukiIcons.bury: 'bury',
+  MemukiIcons.moveToDeck: 'move',
+  MemukiIcons.drag: 'move',
+  MemukiIcons.tag: 'tag',
 };
