@@ -20,8 +20,6 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   ]
 
   private let tabBar = UITabBar()
-  // Over the bar while a Flutter dialog is open: dims it, and takes its taps.
-  private let scrim = UIView()
   private var channel: FlutterMethodChannel?
   private var tabs: [[String: String]] = []
   private var inset: CGFloat = 0
@@ -45,18 +43,11 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
     tabBar.isHidden = true
     tabBar.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(tabBar)
-    scrim.isHidden = true
-    scrim.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(scrim)
     // Pinned to the bottom edge, the bar grows to cover the home indicator.
     NSLayoutConstraint.activate([
       tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      scrim.leadingAnchor.constraint(equalTo: tabBar.leadingAnchor),
-      scrim.trailingAnchor.constraint(equalTo: tabBar.trailingAnchor),
-      scrim.topAnchor.constraint(equalTo: tabBar.topAnchor),
-      scrim.bottomAnchor.constraint(equalTo: tabBar.bottomAnchor),
     ])
     let channel = FlutterMethodChannel(name: "memuki/tabs", binaryMessenger: binaryMessenger)
     channel.setMethodCallHandler { [weak self] call, result in
@@ -69,7 +60,6 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   private func handle(_ call: FlutterMethodCall) {
     guard call.method == "show", let args = call.arguments as? [String: Any] else {
       tabBar.isHidden = true
-      scrim.isHidden = true
       view.setNeedsLayout()
       return
     }
@@ -93,7 +83,7 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
     let selected = args["selected"] as? Int ?? 0
     tabBar.selectedItem = tabBar.items?.indices.contains(selected) == true ? tabBar.items?[selected] : nil
     tabBar.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
-    scrim.fade(to: args["scrim"] as? Int ?? 0, ms: args["scrimMs"] as? Int ?? 0)
+    tabBar.dim((args["scrim"] as? Int ?? 0) != 0, ms: args["scrimMs"] as? Int ?? 0)
     tabBar.isHidden = false
     view.setNeedsLayout()
   }
@@ -137,8 +127,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
   // is under the bar. Our own view, as iOS 26 bars draw none of their own
   // and a scroll view's edge effect would draw it, which Flutter has not.
   private let backdrop = UIVisualEffectView(effect: nil)
-  // Over the bar and the status bar while a Flutter dialog is open.
-  private let scrim = UIView()
   private var channel: FlutterMethodChannel?
   private var ids: [Int] = []
   private var inset: CGFloat = 0
@@ -186,15 +174,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
       backdrop.topAnchor.constraint(equalTo: view.topAnchor),
       backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
     ])
-    scrim.isHidden = true
-    scrim.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(scrim)
-    NSLayoutConstraint.activate([
-      scrim.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      scrim.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      scrim.topAnchor.constraint(equalTo: view.topAnchor),
-      scrim.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
-    ])
     let channel = FlutterMethodChannel(name: "memuki/topbar", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call)
@@ -225,7 +204,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
   private func handle(_ call: FlutterMethodCall) {
     if call.method == "scrim" {
       let args = call.arguments as? [String: Any] ?? [:]
-      scrim.fade(to: args["color"] as? Int ?? 0, ms: args["ms"] as? Int ?? 0)
+      bar.dim((args["color"] as? Int ?? 0) != 0, ms: args["ms"] as? Int ?? 0)
       return
     }
     if call.method == "scrolled" {
@@ -415,13 +394,15 @@ enum AppFonts {
 }
 
 extension UIView {
-  /// Fades to the colour [argb] (0 for none) over [ms], with Flutter's
-  /// dialog barrier, taking taps while dimmed.
-  fileprivate func fade(to argb: Int, ms: Int) {
-    isHidden = false
-    isUserInteractionEnabled = argb != 0
-    UIView.animate(withDuration: Double(ms) / 1000) {
-      self.backgroundColor = argb == 0 ? .clear : UIColor(argb: argb)
+  /// Greys the accent colour behind a Flutter dialog, as UIKit does behind
+  /// its own, over [ms] with the dialog's barrier, and leaves taps to the
+  /// dialog. No dark layer: the glass bars already show the dimmed page.
+  fileprivate func dim(_ dimmed: Bool, ms: Int) {
+    isUserInteractionEnabled = !dimmed
+    let mode: UIView.TintAdjustmentMode = dimmed ? .dimmed : .automatic
+    guard tintAdjustmentMode != mode else { return }
+    UIView.transition(with: self, duration: Double(ms) / 1000, options: .transitionCrossDissolve) {
+      self.tintAdjustmentMode = mode
     }
   }
 }
