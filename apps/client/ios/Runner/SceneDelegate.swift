@@ -110,6 +110,35 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
 /// lib/presentation/shell/native_top_bar.dart). Each page has an id: one
 /// that was under the shown page pops back to it, a new one with a back
 /// button pushes, anything else replaces the bar's pages.
+/// A blur that fades out over its bottom [fade] points into the content
+/// under it, as iOS 26's own bars do, instead of ending in a hard edge.
+private final class FadingBlur: UIVisualEffectView {
+  static let fade: CGFloat = 24
+
+  private final class Gradient: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+  }
+
+  private let gradient = Gradient()
+
+  init() {
+    super.init(effect: nil)
+    // Content shows through the faded strip and takes its taps.
+    isUserInteractionEnabled = false
+    (gradient.layer as? CAGradientLayer)?.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
+    mask = gradient
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    gradient.frame = bounds
+    let solid = bounds.height > Self.fade ? 1 - Self.fade / bounds.height : 0
+    (gradient.layer as? CAGradientLayer)?.locations = [NSNumber(value: Double(solid)), 1]
+  }
+}
+
 class TopBar: NSObject, UINavigationBarDelegate {
   // Also the menus' icons (see Dialogs).
   fileprivate static let symbols = [
@@ -136,7 +165,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
   // The bar's background, from the top of the screen: blurred while content
   // is under the bar. Our own view, as iOS 26 bars draw none of their own
   // and a scroll view's edge effect would draw it, which Flutter has not.
-  private let backdrop = UIVisualEffectView(effect: nil)
+  private let backdrop = FadingBlur()
   private var channel: FlutterMethodChannel?
   private var ids: [Int] = []
   private var inset: CGFloat = 0
@@ -182,7 +211,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
       backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       backdrop.topAnchor.constraint(equalTo: view.topAnchor),
-      backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+      backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: FadingBlur.fade),
     ])
     let channel = FlutterMethodChannel(name: "memuki/topbar", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
