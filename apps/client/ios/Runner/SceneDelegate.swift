@@ -132,7 +132,11 @@ class TopBar: NSObject, UINavigationBarDelegate {
     "undo": "arrow.uturn.backward",
   ]
 
-  private let bar = UINavigationBar()
+  private let bar = Bar()
+  // The bar's background, from the top of the screen: blurred while content
+  // is under the bar. Our own view, as iOS 26 bars draw none of their own
+  // and a scroll view's edge effect would draw it, which Flutter has not.
+  private let backdrop = UIVisualEffectView(effect: nil)
   // Over the bar and the status bar while a Flutter dialog is open.
   private let scrim = UIView()
   private var channel: FlutterMethodChannel?
@@ -142,15 +146,13 @@ class TopBar: NSObject, UINavigationBarDelegate {
   private var popping = false
   // Whether the page shown has a large title.
   private var large = false
-  // The bar with the system blur, for content under it, and clear, for the
-  // top of a page. A scroll view would switch them; Flutter's pages say when.
-  private let blurred = UINavigationBarAppearance()
-  private var clear = UINavigationBarAppearance()
 
   func install(in view: UIView, messenger: FlutterBinaryMessenger) {
     bar.delegate = self
+    // Its height changes as large titles come and go: tell Flutter each time.
+    bar.onLayout = { [weak self] in self?.laidOut() }
     bar.prefersLargeTitles = true
-    let appearance = blurred
+    let appearance = UINavigationBarAppearance()
     appearance.configureWithDefaultBackground()
     appearance.titleTextAttributes = [.font: AppFonts.heading(17, .headline)]
     appearance.largeTitleTextAttributes = [.font: AppFonts.heading(34, .largeTitle)]
@@ -161,19 +163,28 @@ class TopBar: NSObject, UINavigationBarDelegate {
     let done = UIBarButtonItemAppearance()
     done.normal.titleTextAttributes = [.font: AppFonts.body(17, weight: 600, .body)]
     appearance.doneButtonAppearance = done
-    // Only the background cleared: configureWith… could reset the fonts.
-    clear = appearance.copy()
-    clear.backgroundEffect = nil
-    clear.backgroundColor = .clear
-    clear.shadowColor = .clear
-    setScrolled(false)
+    // Clear: the backdrop is its background. Only the background cleared,
+    // as configureWith… could reset the fonts.
+    appearance.backgroundEffect = nil
+    appearance.backgroundColor = .clear
+    appearance.shadowColor = .clear
+    bar.standardAppearance = appearance
+    bar.scrollEdgeAppearance = appearance
+    bar.compactAppearance = appearance
     bar.isHidden = true
     bar.translatesAutoresizingMaskIntoConstraints = false
+    backdrop.isHidden = true
+    backdrop.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(backdrop)
     view.addSubview(bar)
     NSLayoutConstraint.activate([
       bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      backdrop.topAnchor.constraint(equalTo: view.topAnchor),
+      backdrop.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
     ])
     scrim.isHidden = true
     scrim.translatesAutoresizingMaskIntoConstraints = false
@@ -201,14 +212,6 @@ class TopBar: NSObject, UINavigationBarDelegate {
     }
   }
 
-  /// Blurred with content under the bar, clear at the top of the page.
-  private func setScrolled(_ scrolled: Bool) {
-    let appearance = scrolled ? blurred : clear
-    bar.standardAppearance = appearance
-    bar.scrollEdgeAppearance = appearance
-    bar.compactAppearance = appearance
-  }
-
   // Its background reaches up under the status bar.
   func position(for bar: UIBarPositioning) -> UIBarPosition { .topAttached }
 
@@ -227,8 +230,9 @@ class TopBar: NSObject, UINavigationBarDelegate {
     }
     if call.method == "scrolled" {
       let scrolled = call.arguments as? Bool == true
-      UIView.transition(with: bar, duration: 0.2, options: .transitionCrossDissolve) {
-        self.setScrolled(scrolled)
+      // Blurred with content under the bar, clear at the top of the page.
+      UIView.animate(withDuration: 0.2) {
+        self.backdrop.effect = scrolled ? UIBlurEffect(style: .systemChromeMaterial) : nil
       }
       // A large title shrinks into the bar, as when a scroll view drives it.
       guard let item = bar.topItem, large else { return }
@@ -240,6 +244,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
       let id = args["id"] as? Int
     else {
       bar.isHidden = true
+      backdrop.isHidden = true
       bar.setItems([], animated: false)
       ids = []
       bar.superview?.setNeedsLayout()
@@ -266,6 +271,7 @@ class TopBar: NSObject, UINavigationBarDelegate {
     }
     if let item = bar.topItem { fill(item, args, back: back, close: close) }
     bar.isHidden = false
+    backdrop.isHidden = false
     bar.superview?.setNeedsLayout()
   }
 
@@ -357,6 +363,17 @@ class TopBar: NSObject, UINavigationBarDelegate {
     return UIMenu(children: groups.filter { !$0.isEmpty }.map {
       UIMenu(options: .displayInline, children: $0)
     })
+  }
+}
+
+/// A navigation bar that says when it lays itself out: its height changes
+/// with large titles without the screen around it laying out again.
+private final class Bar: UINavigationBar {
+  var onLayout: (() -> Void)?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    onLayout?()
   }
 }
 
