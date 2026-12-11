@@ -142,11 +142,15 @@ class TopBar: NSObject, UINavigationBarDelegate {
   private var popping = false
   // Whether the page shown has a large title.
   private var large = false
+  // The bar with the system blur, for content under it, and clear, for the
+  // top of a page. A scroll view would switch them; Flutter's pages say when.
+  private let blurred = UINavigationBarAppearance()
+  private var clear = UINavigationBarAppearance()
 
   func install(in view: UIView, messenger: FlutterBinaryMessenger) {
     bar.delegate = self
     bar.prefersLargeTitles = true
-    let appearance = UINavigationBarAppearance()
+    let appearance = blurred
     appearance.configureWithDefaultBackground()
     appearance.titleTextAttributes = [.font: AppFonts.heading(17, .headline)]
     appearance.largeTitleTextAttributes = [.font: AppFonts.heading(34, .largeTitle)]
@@ -157,8 +161,12 @@ class TopBar: NSObject, UINavigationBarDelegate {
     let done = UIBarButtonItemAppearance()
     done.normal.titleTextAttributes = [.font: AppFonts.body(17, weight: 600, .body)]
     appearance.doneButtonAppearance = done
-    // The scroll-edge look derives from this one, with a clear background.
-    bar.standardAppearance = appearance
+    // Only the background cleared: configureWith… could reset the fonts.
+    clear = appearance.copy()
+    clear.backgroundEffect = nil
+    clear.backgroundColor = .clear
+    clear.shadowColor = .clear
+    setScrolled(false)
     bar.isHidden = true
     bar.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(bar)
@@ -193,6 +201,14 @@ class TopBar: NSObject, UINavigationBarDelegate {
     }
   }
 
+  /// Blurred with content under the bar, clear at the top of the page.
+  private func setScrolled(_ scrolled: Bool) {
+    let appearance = scrolled ? blurred : clear
+    bar.standardAppearance = appearance
+    bar.scrollEdgeAppearance = appearance
+    bar.compactAppearance = appearance
+  }
+
   // Its background reaches up under the status bar.
   func position(for bar: UIBarPositioning) -> UIBarPosition { .topAttached }
 
@@ -210,10 +226,13 @@ class TopBar: NSObject, UINavigationBarDelegate {
       return
     }
     if call.method == "scrolled" {
-      // Content under the bar: a large title shrinks into it, as when a
-      // scroll view drives the bar.
+      let scrolled = call.arguments as? Bool == true
+      UIView.transition(with: bar, duration: 0.2, options: .transitionCrossDissolve) {
+        self.setScrolled(scrolled)
+      }
+      // A large title shrinks into the bar, as when a scroll view drives it.
       guard let item = bar.topItem, large else { return }
-      item.largeTitleDisplayMode = call.arguments as? Bool == true ? .never : .always
+      item.largeTitleDisplayMode = scrolled ? .never : .always
       UIView.animate(withDuration: 0.25) { self.bar.superview?.layoutIfNeeded() }
       return
     }
