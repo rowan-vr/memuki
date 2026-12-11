@@ -123,7 +123,7 @@ The memuki.app servers are deployed from GitHub Actions instead of by the update
 | staging | `sync.staging.<domain>` | every beta and release candidate |
 | development | `sync.dev.<domain>` | every dev release, so every push to `main` |
 
-Production is the stack in `/srv/memuki-sync`. Its Caddy also serves the other two, which run in `/srv/memuki-sync-staging` and `/srv/memuki-sync-development` and are created with an empty database and no sign-in providers on their first deploy. Each deploy also ships the service's privacy policy and terms from [`deploy/legal`](../services/sync-server/deploy/legal), which production's Caddy serves at `memuki.net/privacy` and `memuki.net/terms`. See [Channels](VERSIONING.md#channels) for which versions are released when.
+Production is the stack in `/srv/memuki-sync`. Its Caddy also serves the other two, which run in `/srv/memuki-sync-staging` and `/srv/memuki-sync-development` and are created with an empty database and no sign-in providers on their first deploy. Each deploy also ships the service's privacy policy and terms from [`deploy/legal`](../services/sync-server/deploy/legal), and its support page, which production's Caddy serves at `memuki.net/privacy`, `memuki.net/terms`, and `memuki.net/support`. See [Channels](VERSIONING.md#channels) for which versions are released when.
 
 To deploy another version, such as an older one to roll back, run **Deploy sync server** from the Actions tab with the environment and the version. Each deploy shows up under the repository's environments and deployments. Migrations only go forward, so rolling back past a migration fails; see [Updates](#updates).
 
