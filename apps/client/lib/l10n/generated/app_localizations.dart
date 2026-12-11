@@ -3976,6 +3976,36 @@ abstract class AppLocalizations {
   /// **'Show the backup in the file manager'**
   String get backupShowFile;
 
+  /// Settings: heading over the privacy policy, terms of service and support links.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAboutGroup;
+
+  /// Settings and sync sign-in: opens Memuki's privacy policy in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get settingsPrivacy;
+
+  /// Settings and sync sign-in: opens Memuki's terms of service in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of service'**
+  String get settingsTerms;
+
+  /// Settings: opens an email to Memuki's support address.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get settingsSupport;
+
+  /// Sync page: note under the sign-in options, shown only for memuki.app, with links to the terms and privacy policy below it.
+  ///
+  /// In en, this message translates to:
+  /// **'By signing in, you agree to the terms of service and privacy policy of Memuki\'s online services.'**
+  String get syncAgreement;
+
   /// Settings: heading over actions that cannot be undone.
   ///
   /// In en, this message translates to:

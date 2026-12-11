@@ -23,6 +23,11 @@ final _log = Logger('sync.account');
 /// The server apps sync with unless the user picks another.
 final defaultSyncServer = Uri.parse('https://sync.memuki.app');
 
+/// The privacy policy and terms of Memuki's online services, and support.
+final privacyPolicy = Uri.parse('https://memuki.net/privacy');
+final termsOfService = Uri.parse('https://memuki.net/terms');
+final supportEmail = Uri.parse('mailto:support@memuki.net');
+
 const _serverKey = 'sync.server';
 const _accountKey = 'sync.account';
 const _deviceKey = 'sync.device';

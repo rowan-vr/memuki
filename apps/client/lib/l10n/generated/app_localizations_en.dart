@@ -2706,6 +2706,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupShowFile => 'Show the backup in the file manager';
 
   @override
+  String get settingsAboutGroup => 'About';
+
+  @override
+  String get settingsPrivacy => 'Privacy policy';
+
+  @override
+  String get settingsTerms => 'Terms of service';
+
+  @override
+  String get settingsSupport => 'Contact support';
+
+  @override
+  String get syncAgreement =>
+      'By signing in, you agree to the terms of service and privacy policy of Memuki\'s online services.';
+
+  @override
   String get settingsDangerGroup => 'Danger zone';
 
   @override

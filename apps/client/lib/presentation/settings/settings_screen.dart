@@ -186,9 +186,36 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: Spacing.xl),
-                SectionHeader(title: l10n.settingsDangerGroup),
+                SectionHeader(title: l10n.settingsAboutGroup),
                 Entrance(
                   index: 4,
+                  child: RowGroup(
+                    children: [
+                      for (final (icon, title, uri) in [
+                        (
+                          MemukiIcons.privacy,
+                          l10n.settingsPrivacy,
+                          privacyPolicy,
+                        ),
+                        (MemukiIcons.terms, l10n.settingsTerms, termsOfService),
+                        (
+                          MemukiIcons.support,
+                          l10n.settingsSupport,
+                          supportEmail,
+                        ),
+                      ])
+                        ListRow(
+                          leading: Icon(icon, color: muted),
+                          title: title,
+                          onTap: () => ref.read(openBrowserProvider)(uri),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Spacing.xl),
+                SectionHeader(title: l10n.settingsDangerGroup),
+                Entrance(
+                  index: 5,
                   child: RowGroup(
                     children: [
                       ListRow(
