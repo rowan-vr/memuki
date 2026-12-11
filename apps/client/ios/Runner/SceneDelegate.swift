@@ -25,9 +25,11 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
   private var channel: FlutterMethodChannel?
   private var tabs: [[String: String]] = []
   private var inset: CGFloat = 0
+  private let topBar = TopBar()
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    topBar.install(in: view, messenger: binaryMessenger)
     tabBar.delegate = self
     tabBar.isHidden = true
     tabBar.translatesAutoresizingMaskIntoConstraints = false
@@ -89,6 +91,7 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
+    topBar.laidOut()
     let height = tabBar.isHidden ? 0 : tabBar.frame.height
     if height != inset {
       inset = height
@@ -98,6 +101,205 @@ class MainViewController: FlutterViewController, UITabBarDelegate {
 
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
     channel?.invokeMethod("select", arguments: item.tag)
+  }
+}
+
+/// The system navigation bar along the top, when Flutter asks for one on
+/// the "memuki/topbar" channel (see NativeTopBar in
+/// lib/presentation/shell/native_top_bar.dart). Each page has an id: one
+/// that was under the shown page pops back to it, a new one with a back
+/// button pushes, anything else replaces the bar's pages.
+class TopBar: NSObject, UINavigationBarDelegate {
+  private static let symbols = [
+    "add": "plus",
+    "delete": "trash",
+    "edit": "pencil",
+    "more": "ellipsis.circle",
+    "close": "xmark",
+    "search": "magnifyingglass",
+    "burned": "flame",
+    "settings": "gearshape",
+    "stats": "chart.bar",
+    "undo": "arrow.uturn.backward",
+  ]
+
+  private let bar = UINavigationBar()
+  private var channel: FlutterMethodChannel?
+  private var ids: [Int] = []
+  private var inset: CGFloat = 0
+  // Set while the bar pops a page Flutter already left.
+  private var popping = false
+  // Whether the page shown has a large title.
+  private var large = false
+
+  func install(in view: UIView, messenger: FlutterBinaryMessenger) {
+    bar.delegate = self
+    bar.prefersLargeTitles = true
+    bar.isHidden = true
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(bar)
+    NSLayoutConstraint.activate([
+      bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+    ])
+    let channel = FlutterMethodChannel(name: "memuki/topbar", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call)
+      result(nil)
+    }
+    self.channel = channel
+  }
+
+  /// Tells Flutter the bar's height, from the top of the screen.
+  func laidOut() {
+    let height = bar.isHidden ? 0 : bar.frame.maxY
+    if height != inset {
+      inset = height
+      channel?.invokeMethod("inset", arguments: Double(height))
+    }
+  }
+
+  // Its background reaches up under the status bar.
+  func position(for bar: UIBarPositioning) -> UIBarPosition { .topAttached }
+
+  func navigationBar(_ navigationBar: UINavigationBar, shouldPop item: UINavigationItem) -> Bool {
+    if popping { return true }
+    // The back button: Flutter goes back, then shows the page under.
+    channel?.invokeMethod("back", arguments: nil)
+    return false
+  }
+
+  private func handle(_ call: FlutterMethodCall) {
+    if call.method == "scrolled" {
+      // Content under the bar: a large title shrinks into it, as when a
+      // scroll view drives the bar.
+      guard let item = bar.topItem, large else { return }
+      item.largeTitleDisplayMode = call.arguments as? Bool == true ? .never : .always
+      UIView.animate(withDuration: 0.25) { self.bar.superview?.layoutIfNeeded() }
+      return
+    }
+    guard call.method == "show", let args = call.arguments as? [String: Any],
+      let id = args["id"] as? Int
+    else {
+      bar.isHidden = true
+      bar.setItems([], animated: false)
+      ids = []
+      bar.superview?.setNeedsLayout()
+      return
+    }
+    bar.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
+    if let accent = args["accent"] as? Int { bar.tintColor = UIColor(argb: accent) }
+    let back = args["back"] as? Bool ?? false
+    let close = args["close"] as? Bool ?? false
+    if ids.count >= 2, ids[ids.count - 2] == id {
+      popping = true
+      bar.popItem(animated: true)
+      popping = false
+      ids.removeLast()
+    } else if ids.last != id {
+      let item = UINavigationItem()
+      if back, !close, !ids.isEmpty {
+        bar.pushItem(item, animated: !bar.isHidden)
+        ids.append(id)
+      } else {
+        bar.setItems([item], animated: false)
+        ids = [id]
+      }
+    }
+    if let item = bar.topItem { fill(item, args, back: back, close: close) }
+    bar.isHidden = false
+    bar.superview?.setNeedsLayout()
+  }
+
+  private func fill(_ item: UINavigationItem, _ args: [String: Any], back: Bool, close: Bool) {
+    item.title = args["title"] as? String
+    large = args["large"] as? Bool == true
+    item.largeTitleDisplayMode = large ? .always : .never
+    item.titleView = (args["subtitle"] as? String).map { titleView(item.title ?? "", $0) }
+    // The system back button needs a page under it in the bar; else ours.
+    let ownBack = back && (close || ids.count < 2)
+    item.hidesBackButton = ownBack
+    item.leftBarButtonItem =
+      !ownBack
+      ? nil
+      : UIBarButtonItem(
+        image: UIImage(systemName: close ? "xmark" : "chevron.backward"),
+        primaryAction: UIAction { [weak self] _ in
+          self?.channel?.invokeMethod("back", arguments: nil)
+        })
+    let actions = args["actions"] as? [[String: Any]] ?? []
+    // Right to left, as the bar lays them out.
+    item.rightBarButtonItems = actions.reversed().map(button)
+  }
+
+  /// The title with a smaller line under it.
+  // shortcut: hand-made title view (iOS 26's UINavigationItem.subtitle needs Xcode 26), switch once CI builds with it.
+  private func titleView(_ title: String, _ subtitle: String) -> UIView {
+    let top = UILabel()
+    top.text = title
+    top.font = .preferredFont(forTextStyle: .headline)
+    top.adjustsFontForContentSizeCategory = true
+    let bottom = UILabel()
+    bottom.text = subtitle
+    bottom.font = .preferredFont(forTextStyle: .caption1)
+    bottom.adjustsFontForContentSizeCategory = true
+    bottom.textColor = .secondaryLabel
+    let stack = UIStackView(arrangedSubviews: [top, bottom])
+    stack.axis = .vertical
+    stack.alignment = .center
+    stack.isAccessibilityElement = true
+    stack.accessibilityLabel = "\(title), \(subtitle)"
+    stack.accessibilityTraits = .header
+    return stack
+  }
+
+  private func button(_ action: [String: Any]) -> UIBarButtonItem {
+    let id = action["id"] as? Int ?? 0
+    let label = action["label"] as? String ?? ""
+    let image = (action["icon"] as? String).flatMap { Self.symbols[$0] }
+      .flatMap { UIImage(systemName: $0) }
+    let item: UIBarButtonItem
+    if let entries = action["menu"] as? [[String: Any]] {
+      item = UIBarButtonItem(image: image, menu: menu(entries, action: id))
+    } else {
+      // Prominent ones, and those without an icon, show their label.
+      let prominent = action["prominent"] as? Bool == true
+      let icon = prominent ? nil : image
+      let tap = UIAction(title: icon == nil ? label : "", image: icon) { [weak self] _ in
+        self?.channel?.invokeMethod("action", arguments: id)
+      }
+      item = UIBarButtonItem(primaryAction: tap)
+      if prominent { item.style = .done }
+    }
+    item.accessibilityLabel = label
+    item.isEnabled = action["enabled"] as? Bool ?? true
+    return item
+  }
+
+  /// The entries, in groups between separators.
+  private func menu(_ entries: [[String: Any]], action: Int) -> UIMenu {
+    var groups: [[UIMenuElement]] = [[]]
+    for entry in entries {
+      if entry["separator"] as? Bool == true {
+        groups.append([])
+        continue
+      }
+      let index = entry["id"] as? Int ?? 0
+      let element = UIAction(
+        title: entry["label"] as? String ?? "",
+        image: (entry["icon"] as? String).flatMap { Self.symbols[$0] }
+          .flatMap { UIImage(systemName: $0) }
+      ) { [weak self] _ in
+        self?.channel?.invokeMethod("menu", arguments: [action, index])
+      }
+      if entry["destructive"] as? Bool == true { element.attributes.insert(.destructive) }
+      if entry["enabled"] as? Bool == false { element.attributes.insert(.disabled) }
+      groups[groups.count - 1].append(element)
+    }
+    return UIMenu(children: groups.filter { !$0.isEmpty }.map {
+      UIMenu(options: .displayInline, children: $0)
+    })
   }
 }
 

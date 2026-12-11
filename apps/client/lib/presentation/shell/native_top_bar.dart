@@ -1,0 +1,248 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../components/icons.dart';
+import '../components/screen_action.dart';
+import '../theme/app_theme.dart';
+import 'native_tab_bar.dart';
+
+/// What a page puts in the phone's own top bar.
+@immutable
+class TopBarSpec {
+  const TopBarSpec({
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.onBack,
+    this.close = false,
+  });
+
+  final String title;
+
+  /// A line under the title, such as "Unsaved changes".
+  final String? subtitle;
+  final List<ScreenAction> actions;
+
+  /// Goes back, or closes with [close]; no back button when null.
+  final VoidCallback? onBack;
+  final bool close;
+}
+
+/// The phone's own top bar (a UINavigationBar on iOS, a Compose TopAppBar
+/// on Android) over [child], showing [spec] while this page is the one on
+/// screen. Elsewhere [child] alone.
+///
+/// Pages register while their ticker mode is on: the shell keeps the other
+/// tabs' pages offstage, and the navigator those under an opaque page.
+/// The last page registered is shown; when it goes, the one before it is
+/// again. Over the "memuki/topbar" channel Flutter sends "show" with the
+/// page and an id native uses to push or pop its title, or "hide"; native
+/// sends "back", "action" and "menu" for taps, and "inset" with the bar's
+/// height, which pages get as their top padding from [NativeTopBarInset]. "scrolled" tells native
+/// whether the page has content under the bar.
+class NativeTopBar extends StatefulWidget {
+  const NativeTopBar({super.key, required this.spec, required this.child});
+
+  final TopBarSpec spec;
+  final Widget child;
+
+  @override
+  State<NativeTopBar> createState() => _NativeTopBarState();
+}
+
+class _NativeTopBarState extends State<NativeTopBar> {
+  static var _ids = 0;
+  final int _id = _ids++;
+  bool _active = false;
+
+  @override
+  void dispose() {
+    _TopBars.instance.remove(this);
+    super.dispose();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final active = TickerMode.valuesOf(context).enabled;
+    if (active != _active) {
+      _active = active;
+      active
+          ? _TopBars.instance.activate(this)
+          : _TopBars.instance.remove(this);
+    } else if (active) {
+      _TopBars.instance.update(this);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NativeTabBar.isPhone(context)) return widget.child;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) {
+        if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+          _TopBars.instance.scrolled(this, n.metrics.extentBefore > 0);
+        }
+        return false;
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Gives the pages under [child] the top bar's height as their top padding:
+/// the bar is their top edge now, covering the status bar, so they keep
+/// clear of it or scroll under it (see pagePadding). Above the navigator,
+/// so a page's own context sees it.
+class NativeTopBarInset extends StatelessWidget {
+  const NativeTopBarInset({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _TopBars.instance.inset,
+    builder: (context, inset, child) {
+      if (inset == 0) return child!;
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(
+          padding: media.padding.copyWith(top: inset),
+          viewPadding: media.viewPadding.copyWith(top: inset),
+        ),
+        child: child!,
+      );
+    },
+    child: child,
+  );
+}
+
+/// The pages wanting the top bar, the one shown last, and the channel.
+class _TopBars {
+  _TopBars._() {
+    _channel.setMethodCallHandler(_handle);
+  }
+
+  static final instance = _TopBars._();
+  static const _channel = MethodChannel('memuki/topbar');
+
+  final inset = ValueNotifier<double>(0);
+  final _pages = <_NativeTopBarState>[];
+  Map<String, Object?>? _sent;
+
+  _NativeTopBarState? get _top => _pages.lastOrNull;
+
+  void activate(_NativeTopBarState page) {
+    _pages
+      ..remove(page)
+      ..add(page);
+    _scrolled = false;
+    _send();
+  }
+
+  void update(_NativeTopBarState page) {
+    if (page == _top) _send();
+  }
+
+  /// Whether the page shown has content scrolled under the bar: iOS
+  /// shrinks a large title, Android tints the bar.
+  bool _scrolled = false;
+
+  void scrolled(_NativeTopBarState page, bool scrolled) {
+    if (page != _top || scrolled == _scrolled) return;
+    _scrolled = scrolled;
+    _channel.invokeMethod<void>('scrolled', scrolled);
+  }
+
+  void remove(_NativeTopBarState page) {
+    if (!_pages.remove(page)) return;
+    _send();
+  }
+
+  void _send() {
+    final page = _top;
+    if (page == null || !page.mounted) {
+      if (_sent != null) _channel.invokeMethod<void>('hide');
+      _sent = null;
+      return;
+    }
+    final spec = page.widget.spec;
+    final colors = page.context.colors;
+    final message = <String, Object?>{
+      'id': page._id,
+      'title': spec.title,
+      'subtitle': ?spec.subtitle,
+      'back': spec.onBack != null,
+      // A top-level page: iOS shows its title large.
+      'large': spec.onBack == null,
+      'close': spec.close,
+      'actions': [
+        for (final (i, a) in spec.actions.indexed)
+          {
+            'id': i,
+            'label': a.label,
+            'icon': ?_iconName(a.menu != null ? MemukiIcons.more : a.icon),
+            'enabled': a.onPressed != null || a.menu != null,
+            'prominent': a.prominent,
+            if (a.menu case final menu?)
+              'menu': [
+                for (final (j, item) in menu.indexed)
+                  if (item.isSeparator)
+                    {'separator': true}
+                  else if (!item.isHeading)
+                    {
+                      'id': j,
+                      'label': item.label,
+                      'icon': ?_iconName(item.icon),
+                      'enabled': item.onPressed != null,
+                      'destructive': item.destructive,
+                    },
+              ],
+          },
+      ],
+      'dark': colors.brightness == Brightness.dark,
+      'accent': colors.accent.base.toARGB32(),
+      'background': colors.background.toARGB32(),
+      'text': colors.text.toARGB32(),
+    };
+    // Maps of lists don't compare by value, so compare their text.
+    if (message.toString() == _sent.toString()) return;
+    _sent = message;
+    _channel.invokeMethod<void>('show', message);
+  }
+
+  Future<void> _handle(MethodCall call) async {
+    final spec = _top?.widget.spec;
+    if (spec == null) {
+      if (call.method == 'inset') inset.value = (call.arguments as num) * 1.0;
+      return;
+    }
+    switch (call.method) {
+      case 'back':
+        spec.onBack?.call();
+      case 'action':
+        spec.actions[call.arguments as int].onPressed?.call();
+      case 'menu':
+        final [action, item] = (call.arguments as List).cast<int>();
+        spec.actions[action].menu?[item].onPressed?.call();
+      case 'inset':
+        inset.value = (call.arguments as num) * 1.0;
+    }
+  }
+}
+
+/// The name native knows [icon] by, or null to show the label instead.
+String? _iconName(IconData? icon) => icon == null ? null : _iconNames[icon];
+
+final _iconNames = {
+  MemukiIcons.add: 'add',
+  MemukiIcons.delete: 'delete',
+  MemukiIcons.edit: 'edit',
+  MemukiIcons.more: 'more',
+  MemukiIcons.close: 'close',
+  MemukiIcons.search: 'search',
+  MemukiIcons.burned: 'burned',
+  MemukiIcons.settings: 'settings',
+  MemukiIcons.stats: 'stats',
+  MemukiIcons.undo: 'undo',
+};

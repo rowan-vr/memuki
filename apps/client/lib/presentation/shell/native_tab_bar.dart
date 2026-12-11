@@ -79,7 +79,8 @@ final coveringPagesProvider = Provider(
 ///
 /// Flutter sends "show" with the tabs, the selected one, the app's colours
 /// and a scrim colour (0 for none), or "hide". Native sends "select" with a tab's index when one is
-/// tapped and "inset" with the bar's height, by which [child] is padded.
+/// tapped and "inset" with the bar's height, which [child] gets as its
+/// bottom padding.
 class NativeTabBar extends ConsumerStatefulWidget {
   const NativeTabBar({
     super.key,
@@ -172,14 +173,16 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
   Widget build(BuildContext context) {
     _keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     WidgetsBinding.instance.addPostFrameCallback((_) => _send());
-    // The bar covers the bottom system inset too, so drop it from the page.
-    return Padding(
-      padding: EdgeInsets.only(bottom: _inset),
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: _inset > 0,
-        child: widget.child,
+    if (_inset == 0) return widget.child;
+    // The bar is the page's bottom edge now, covering the system's inset:
+    // pages keep clear of it, or scroll under it (see pagePadding).
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(bottom: _inset),
+        viewPadding: media.viewPadding.copyWith(bottom: _inset),
       ),
+      child: widget.child,
     );
   }
 }

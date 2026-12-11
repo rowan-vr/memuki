@@ -114,6 +114,11 @@ void phoneTests() {
       NativeTabBar.supported = true;
       calls = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('memuki/topbar'),
+            (_) async => null,
+          );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(const MethodChannel('memuki/tabs'), (
             call,
           ) async {
@@ -123,6 +128,8 @@ void phoneTests() {
     });
     tearDown(() {
       NativeTabBar.supported = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('memuki/topbar'), null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(const MethodChannel('memuki/tabs'), null);
     });

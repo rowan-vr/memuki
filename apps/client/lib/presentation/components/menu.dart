@@ -115,6 +115,12 @@ class MenuItem {
 
   final _MenuItemKind _kind;
 
+  /// Whether this is a [MenuItem.separator].
+  bool get isSeparator => _kind == _MenuItemKind.separator;
+
+  /// Whether this is a [MenuItem.heading].
+  bool get isHeading => _kind == _MenuItemKind.heading;
+
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;

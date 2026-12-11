@@ -70,9 +70,10 @@ class HomeScreen extends ConsumerWidget {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navHome,
+      scrollsUnderBars: true,
       body: PullToSync(
         child: ListView(
-          padding: const EdgeInsets.all(Spacing.lg),
+          padding: pagePadding(context),
           children: [
             PageWidth(
               maxWidth: PageWidth.standard,

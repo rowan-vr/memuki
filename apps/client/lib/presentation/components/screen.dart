@@ -1,25 +1,43 @@
 import 'package:flutter/material.dart';
 
+import '../shell/native_tab_bar.dart';
+import '../shell/native_top_bar.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
+import 'buttons.dart';
 import 'icons.dart';
+import 'menu.dart';
 import 'pressable.dart';
+import 'screen_action.dart';
 
-/// A page of the app: a [PageHeader] above the [body] on the desk.
+export 'screen_action.dart';
+
+/// A page of the app: a [PageHeader] above the [body] on the desk, or on a
+/// phone the phone's own top bar (see [NativeTopBar]).
 class Screen extends StatelessWidget {
   const Screen({
     super.key,
     required this.title,
     required this.body,
+    this.subtitle,
     this.actions = const [],
     this.onClose,
     this.maxWidth,
+    this.scrollsUnderBars = false,
   });
 
   final String title;
   final Widget body;
+
+  /// Whether [body] scrolls under the phone's own bars, keeping its content
+  /// clear of them with [pagePadding]. Otherwise it is kept out from under
+  /// them.
+  final bool scrollsUnderBars;
+
+  /// A short note beside the title, such as "Unsaved changes".
+  final String? subtitle;
 
   /// Centers the header at this width, to line up with a body laid out in a
   /// [PageWidth] of the same width. Null leaves the header full width.
@@ -29,11 +47,34 @@ class Screen extends StatelessWidget {
   /// beside other content rather than over it.
   final VoidCallback? onClose;
 
-  /// Shown at the end of the header, such as [IconAction]s.
-  final List<Widget> actions;
+  /// At the end of the header.
+  final List<ScreenAction> actions;
 
   @override
   Widget build(BuildContext context) {
+    if (NativeTabBar.isPhone(context)) {
+      final onClose = this.onClose;
+      final canGoBack =
+          onClose != null ||
+          (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: NativeTopBar(
+          spec: TopBarSpec(
+            title: title,
+            subtitle: subtitle,
+            actions: actions,
+            close: onClose != null,
+            onBack: !canGoBack
+                ? null
+                : onClose ?? () => Navigator.of(context).maybePop(),
+          ),
+          child: scrollsUnderBars
+              ? body
+              : SafeArea(left: false, right: false, child: body),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: context.colors.background,
       body: Column(
@@ -52,18 +93,36 @@ class Screen extends StatelessWidget {
                 ),
                 child: PageHeader(
                   title: title,
+                  subtitle: subtitle,
                   actions: actions,
                   onClose: onClose,
                 ),
               ),
             )
           else
-            PageHeader(title: title, actions: actions, onClose: onClose),
+            PageHeader(
+              title: title,
+              subtitle: subtitle,
+              actions: actions,
+              onClose: onClose,
+            ),
           Expanded(child: body),
         ],
       ),
     );
   }
+}
+
+/// [padding] around a page's scrolling content, and on a phone the bars'
+/// height above and below it, so it starts and ends clear of them while
+/// scrolling under them: for a [Screen] that [Screen.scrollsUnderBars].
+EdgeInsets pagePadding(
+  BuildContext context, [
+  EdgeInsets padding = const EdgeInsets.all(Spacing.lg),
+]) {
+  if (!NativeTabBar.isPhone(context)) return padding;
+  final bars = MediaQuery.paddingOf(context);
+  return padding + EdgeInsets.only(top: bars.top, bottom: bars.bottom);
 }
 
 /// Centers a page's content in the space beside the navigation, no wider
@@ -98,12 +157,14 @@ class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
     required this.title,
+    this.subtitle,
     this.actions = const [],
     this.onClose,
   });
 
   final String title;
-  final List<Widget> actions;
+  final String? subtitle;
+  final List<ScreenAction> actions;
 
   /// Shows a close button in place of the back button when given.
   final VoidCallback? onClose;
@@ -149,9 +210,16 @@ class PageHeader extends StatelessWidget {
                 ),
               ),
             ),
+            if (subtitle case final subtitle?)
+              Text(
+                subtitle,
+                style: context.type.label.copyWith(
+                  color: context.colors.textMuted,
+                ),
+              ),
             for (final action in actions) ...[
               const SizedBox(width: Spacing.xs),
-              action,
+              _ActionButton(action),
             ],
           ],
         ),
@@ -200,6 +268,41 @@ class IconAction extends StatelessWidget {
           color: state.enabled ? colors.text : colors.textFaint,
         ),
       ),
+    );
+  }
+}
+
+/// A [ScreenAction] in a [PageHeader].
+class _ActionButton extends StatelessWidget {
+  const _ActionButton(this.action);
+
+  final ScreenAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    if (action.menu case final menu?) {
+      return Menu(
+        items: menu,
+        builder: (context, toggle) => IconAction(
+          icon: MemukiIcons.more,
+          semanticLabel: action.label,
+          onPressed: toggle,
+        ),
+      );
+    }
+    if (action.icon case final icon? when !action.prominent) {
+      return IconAction(
+        icon: icon,
+        semanticLabel: action.label,
+        onPressed: action.onPressed,
+      );
+    }
+    return Button(
+      label: action.label,
+      icon: action.icon,
+      kind: action.prominent ? ButtonKind.primary : ButtonKind.secondary,
+      onPressed: action.onPressed,
     );
   }
 }

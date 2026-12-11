@@ -38,6 +38,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var away = false
 
     private val tabs = NativeTabs()
+    private val topBar = NativeTopBar()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +47,16 @@ class MainActivity : FlutterFragmentActivity() {
             ComposeView(this).apply { setContent { tabs.Bar() } },
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
         )
+        addContentView(
+            ComposeView(this).apply { setContent { topBar.Bar() } },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP),
+        )
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         tabs.attach(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "memuki/tabs"))
+        topBar.attach(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "memuki/topbar"))
         // "authenticate" opens a sign-in page in a Custom Tab and answers with
         // the URL the page sends back to the app's scheme. "google" signs in
         // with Credential Manager and answers with the ID token. "passkey"

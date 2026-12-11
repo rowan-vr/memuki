@@ -242,13 +242,17 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navDecks,
+      scrollsUnderBars: true,
       body: PullToSync(
         child: ListView(
           // Phones need the width for deck names.
-          padding: EdgeInsets.all(
-            WindowSize.of(context) == WindowSize.compact
-                ? Spacing.md
-                : Spacing.lg,
+          padding: pagePadding(
+            context,
+            EdgeInsets.all(
+              WindowSize.of(context) == WindowSize.compact
+                  ? Spacing.md
+                  : Spacing.lg,
+            ),
           ),
           children: [
             PageWidth(

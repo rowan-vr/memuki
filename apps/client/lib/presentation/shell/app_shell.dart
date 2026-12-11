@@ -78,11 +78,15 @@ class AppShell extends ConsumerWidget {
             child: Stack(
               children: [
                 Positioned.fill(child: page),
-                const Positioned(
+                Positioned(
                   left: 0,
                   right: 0,
                   bottom: Spacing.sm,
-                  child: Center(child: SyncProgressPill()),
+                  // Above the tab bar, which is the page's bottom padding.
+                  child: SafeArea(
+                    top: false,
+                    child: const Center(child: SyncProgressPill()),
+                  ),
                 ),
               ],
             ),

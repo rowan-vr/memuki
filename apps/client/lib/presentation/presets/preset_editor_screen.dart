@@ -422,16 +422,11 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
       child: Screen(
         maxWidth: wide ? 640 + 200 : 640,
         title: deck == null ? preset.name : l10n.deckOptionsTitle(deck.name),
+        subtitle: _dirty ? l10n.presetUnsaved : null,
         actions: [
-          if (_dirty)
-            Text(
-              l10n.presetUnsaved,
-              style: context.type.label.copyWith(
-                color: context.colors.textMuted,
-              ),
-            ),
-          Menu(
-            items: [
+          ScreenAction(
+            label: l10n.presetActions(preset.name),
+            menu: [
               MenuItem(
                 label: l10n.presetRename,
                 icon: MemukiIcons.edit,
@@ -444,14 +439,10 @@ class _PresetEditorScreenState extends ConsumerState<PresetEditorScreen> {
                 onPressed: isDefault || presets == null ? null : _delete,
               ),
             ],
-            builder: (context, toggle) => IconAction(
-              icon: MemukiIcons.more,
-              semanticLabel: l10n.presetActions(preset.name),
-              onPressed: toggle,
-            ),
           ),
-          Button(
+          ScreenAction(
             label: l10n.commonSave,
+            prominent: true,
             onPressed: _dirty && errors.isEmpty && !_busy ? _save : null,
           ),
         ],
