@@ -259,6 +259,8 @@ class TopBar: NSObject, UINavigationBarDelegate {
       return
     }
     bar.overrideUserInterfaceStyle = args["dark"] as? Bool == true ? .dark : .light
+    // The glass follows the app's theme too, not the phone's.
+    backdrop.overrideUserInterfaceStyle = bar.overrideUserInterfaceStyle
     if let accent = args["accent"] as? Int { bar.tintColor = UIColor(argb: accent) }
     let back = args["back"] as? Bool ?? false
     let close = args["close"] as? Bool ?? false
