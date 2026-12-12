@@ -2311,6 +2311,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importStepOf(int step, int count) {
+    return 'Step $step of $count';
+  }
+
+  @override
   String get importFileHint =>
       'In Anki, use File › Export and pick “Anki Collection Package”, or “Anki Deck Package” with scheduling information and media included.';
 

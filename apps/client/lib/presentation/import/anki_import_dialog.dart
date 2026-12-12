@@ -25,10 +25,12 @@ import '../components/menu.dart';
 import '../components/panel.dart';
 import '../components/pressable.dart';
 import '../components/rows.dart';
-import '../components/screen.dart' show IconAction;
+import '../components/screen.dart';
 import '../components/segmented_choice.dart';
 import '../components/text_input.dart';
 import '../routing/router.dart';
+import '../shell/native_tab_bar.dart';
+import '../shell/native_top_bar.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
 import '../theme/motion.dart';
@@ -52,27 +54,32 @@ String _brief(Object error) => switch (error) {
 /// importing. Goes to the decks when the import ends with Open decks.
 Future<void> showAnkiImport(BuildContext context) async {
   final colors = context.colors;
-  final openDecks = await showDialog<bool>(
-    context: context,
-    builder: (dialog) {
-      final size = MediaQuery.sizeOf(dialog);
-      return Dialog(
-        backgroundColor: colors.background,
-        surfaceTintColor: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.all(Spacing.xl),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          side: BorderSide(color: colors.border),
-        ),
-        child: SizedBox(
-          width: MediaQuery.textScalerOf(dialog).scale(680),
-          height: (size.height - 2 * Spacing.xl).clamp(0, 760),
-          child: const ScaffoldMessenger(child: AnkiImportDialog()),
-        ),
-      );
-    },
-  );
+  // On a phone a page of its own, each step pushed over the last.
+  final openDecks = NativeTabBar.isPhone(context)
+      ? await Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<bool>(builder: (_) => const AnkiImportDialog()),
+        )
+      : await showDialog<bool>(
+          context: context,
+          builder: (dialog) {
+            final size = MediaQuery.sizeOf(dialog);
+            return Dialog(
+              backgroundColor: colors.background,
+              surfaceTintColor: Colors.transparent,
+              clipBehavior: Clip.antiAlias,
+              insetPadding: const EdgeInsets.all(Spacing.xl),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.md),
+                side: BorderSide(color: colors.border),
+              ),
+              child: SizedBox(
+                width: MediaQuery.textScalerOf(dialog).scale(680),
+                height: (size.height - 2 * Spacing.xl).clamp(0, 760),
+                child: const ScaffoldMessenger(child: AnkiImportDialog()),
+              ),
+            );
+          },
+        );
   if (openDecks == true && context.mounted) const DecksRoute().go(context);
 }
 
@@ -87,6 +94,9 @@ class AnkiImportDialog extends ConsumerStatefulWidget {
 
 class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
   var _step = _Step.file;
+
+  /// On a phone, the steps passed to reach [_step], each a page under it.
+  final _trail = <_Step>[];
   AnkiImportPlan? _plan;
   String? _reading;
 
@@ -152,9 +162,7 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
         _into = into;
         _plan = AnkiImportPlan(package);
         _file = (p.basename(path), size);
-        _forward = true;
         _name.text = p.basenameWithoutExtension(path);
-        _step = _Step.decks;
       });
     } on Object catch (e) {
       setState(() => _error = _brief(e));
@@ -297,6 +305,11 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
       _loadPreview();
     }
     _forward = step.index > _step.index;
+    if (_forward) {
+      _trail.add(_step);
+    } else {
+      _trail.removeWhere((s) => s.index >= step.index);
+    }
     _step = step;
   });
 
@@ -322,12 +335,12 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
     final result = _result;
     final busy = _importing || _reading != null;
     final animate = Motion.enabled(context);
-    final page = result != null
+    Widget content(BuildContext context, _Step step) => result != null
         ? _page(context, l10n.importDone, l10n.importIntroDone, [
             _done(context, result),
           ])
-        : _page(context, titles[_step]!, intros[_step]!, [
-            switch (_step) {
+        : _page(context, titles[step]!, intros[step]!, [
+            switch (step) {
               _Step.file => _fileStep(context),
               _Step.decks => _decksStep(context),
               _Step.noteTypes => _noteTypesStep(context),
@@ -338,13 +351,34 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
             if (_error case final error?) ...[
               const SizedBox(height: Spacing.md),
               Text(
-                _step == _Step.file
+                step == _Step.file
                     ? l10n.importReadFailed(error)
                     : l10n.importFailed(error),
                 style: context.type.body.copyWith(color: context.colors.danger),
               ),
             ],
-          ]);
+          ], step: step);
+    final next = _step == _Step.summary
+        ? ScreenAction(
+            label: l10n.importStart,
+            prominent: true,
+            // What it brings is worked out first.
+            onPressed: busy || _preview == null ? null : _import,
+          )
+        : ScreenAction(
+            label: l10n.importNext,
+            prominent: true,
+            onPressed:
+                busy ||
+                    _plan == null ||
+                    (_step == _Step.noteTypes && _plan!.included.isEmpty)
+                ? null
+                : () => _go(_stepFrom(1)),
+          );
+    if (NativeTabBar.isPhone(context)) {
+      return _phone(context, l10n, content, next);
+    }
+    final page = content(context, _step);
     return PopScope(
       canPop: !_importing,
       child: Material(
@@ -427,23 +461,7 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
                       onPressed: () => _go(_stepFrom(-1)),
                     ),
                   const Spacer(),
-                  if (_step == _Step.summary)
-                    Button(
-                      label: l10n.importStart,
-                      // What it brings is worked out first.
-                      onPressed: busy || _preview == null ? null : _import,
-                    )
-                  else
-                    Button(
-                      label: l10n.importNext,
-                      onPressed:
-                          busy ||
-                              _plan == null ||
-                              (_step == _Step.noteTypes &&
-                                  _plan!.included.isEmpty)
-                          ? null
-                          : () => _go(_stepFrom(1)),
-                    ),
+                  Button(label: next.label, onPressed: next.onPressed),
                 ],
               ),
           ],
@@ -452,24 +470,106 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
     );
   }
 
+  /// The wizard as pages on a phone: each step passed lies under the
+  /// current one, so back, the swipe and the system back go a step back,
+  /// with the phone's own top bar showing the step and Next.
+  Widget _phone(
+    BuildContext context,
+    AppLocalizations l10n,
+    Widget Function(BuildContext, _Step) content,
+    ScreenAction next,
+  ) {
+    final busy = _importing || _reading != null;
+    final done = _result != null;
+    Page<void> page(_Step step) => MaterialPage(
+      key: ValueKey((step, done)),
+      child: Builder(
+        builder: (context) {
+          final current = done || step == _step;
+          return PopScope(
+            canPop: !busy,
+            child: Scaffold(
+              backgroundColor: context.colors.background,
+              body: NativeTopBar(
+                spec: TopBarSpec(
+                  title: l10n.importAnki,
+                  close: done,
+                  actions: [
+                    if (current &&
+                        !done &&
+                        (step != _Step.file || _plan != null))
+                      next,
+                  ],
+                  onBack: busy
+                      ? null
+                      // The first page and Done close the wizard.
+                      : () => Navigator.of(
+                          _trail.isEmpty || done ? this.context : context,
+                        ).maybePop(),
+                ),
+                child: content(context, step),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    return PopScope(
+      canPop: !_importing,
+      child: NavigatorPopHandler(
+        onPopWithResult: (_) => _pages.currentState?.maybePop(),
+        child: Navigator(
+          key: _pages,
+          pages: [
+            if (done)
+              page(_step)
+            else ...[
+              for (final s in _trail) page(s),
+              page(_step),
+            ],
+          ],
+          // A step popped by back or the swipe; Done's pages replacing the
+          // steps' are not.
+          onDidRemovePage: (removed) {
+            if (removed.key == ValueKey((_step, done)) && _trail.isNotEmpty) {
+              _go(_trail.last);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  final _pages = GlobalKey<NavigatorState>();
+
   /// A step's scrolling page: its [title], [intro], then [children].
   Widget _page(
     BuildContext context,
     String title,
     String intro,
-    List<Widget> children,
-  ) => ListView(
-    padding: const EdgeInsets.fromLTRB(
-      Spacing.lg,
-      Spacing.md,
-      Spacing.lg,
-      Spacing.xl,
+    List<Widget> children, {
+    _Step? step,
+  }) => ListView(
+    padding: pagePadding(
+      context,
+      const EdgeInsets.fromLTRB(Spacing.lg, Spacing.md, Spacing.lg, Spacing.xl),
     ),
     children: [
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
 
         children: [
+          // On a phone the top bar names the import, and this says where it is.
+          if (step != null && NativeTabBar.isPhone(context)) ...[
+            Text(
+              AppLocalizations.of(context)
+                  .importStepOf(step.index + 1, _Step.values.length),
+              style: context.type.label.copyWith(
+                color: context.colors.textMuted,
+              ),
+            ),
+            const SizedBox(height: Spacing.xs),
+          ],
           Text(title, style: context.type.heading),
           const SizedBox(height: Spacing.xs),
           Text(
@@ -510,36 +610,49 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
       );
     }
     final pkg = plan.package;
+    final about = Row(
+      children: [
+        IconBadge(icon: MemukiIcons.library, tone: context.colors.accent),
+        const SizedBox(width: Spacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                file.$1,
+                style: context.type.bodyStrong,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                [
+                  l10n.importFileSize(file.$2 / 1e6),
+                  l10n.importNotes(pkg.notes.length),
+                  l10n.importCards(pkg.cards.length),
+                ].join(' · '),
+                style: context.type.caption.copyWith(
+                  color: context.colors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
     return Panel(
       child: Row(
         children: [
-          IconBadge(icon: MemukiIcons.library, tone: context.colors.accent),
+          Expanded(child: about),
           const SizedBox(width: Spacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  file.$1,
-                  style: context.type.bodyStrong,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  [
-                    l10n.importFileSize(file.$2 / 1e6),
-                    l10n.importNotes(pkg.notes.length),
-                    l10n.importCards(pkg.cards.length),
-                  ].join(' · '),
-                  style: context.type.caption.copyWith(
-                    color: context.colors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: Spacing.md),
-          QuietButton(label: l10n.importChooseOther, onPressed: _pick),
+          // Too narrow on a phone for the words: the Choose file icon.
+          if (NativeTabBar.isPhone(context))
+            IconAction(
+              icon: MemukiIcons.moveToDeck,
+              semanticLabel: l10n.importChooseOther,
+              onPressed: _pick,
+            )
+          else
+            QuietButton(label: l10n.importChooseOther, onPressed: _pick),
         ],
       ),
     );
@@ -947,13 +1060,13 @@ class _AnkiImportDialogState extends ConsumerState<AnkiImportDialog> {
             const Spacer(),
             QuietButton(
               label: l10n.importClose,
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: () => Navigator.of(this.context).maybePop(),
             ),
             const SizedBox(width: Spacing.sm),
             Button(
               label: l10n.importOpenDecks,
               icon: MemukiIcons.decks,
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: () => Navigator.of(this.context).pop(true),
             ),
           ],
         ),

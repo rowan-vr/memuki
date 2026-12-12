@@ -3466,6 +3466,12 @@ abstract class AppLocalizations {
   /// **'Step {step} of {count} · {title}'**
   String importStep(int step, int count, String title);
 
+  /// Anki import on a phone: where this step is, above its intro; the top bar has its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {count}'**
+  String importStepOf(int step, int count);
+
   /// Anki import: how to make the file.
   ///
   /// In en, this message translates to:
