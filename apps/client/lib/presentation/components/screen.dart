@@ -60,6 +60,7 @@ class Screen extends StatelessWidget {
       return Scaffold(
         backgroundColor: context.colors.background,
         body: NativeTopBar(
+          scrollsUnder: scrollsUnderBars,
           spec: TopBarSpec(
             title: title,
             subtitle: subtitle,

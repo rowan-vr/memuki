@@ -42,10 +42,20 @@ class TopBarSpec {
 /// height, which pages get as their top padding from [NativeTopBarInset]. "scrolled" tells native
 /// whether the page has content under the bar.
 class NativeTopBar extends StatefulWidget {
-  const NativeTopBar({super.key, required this.spec, required this.child});
+  const NativeTopBar({
+    super.key,
+    required this.spec,
+    required this.child,
+    this.scrollsUnder = false,
+  });
 
   final TopBarSpec spec;
   final Widget child;
+
+  /// Whether [child] scrolls under the bar, which then changes once content
+  /// is under it. A page below the bar, or one whose header stays put (such
+  /// as Browse's), leaves it as it is.
+  final bool scrollsUnder;
 
   @override
   State<NativeTopBar> createState() => _NativeTopBarState();
@@ -82,6 +92,7 @@ class _NativeTopBarState extends State<NativeTopBar> {
   Widget build(BuildContext context) {
     if (!NativeTabBar.isPhone(context)) return widget.child;
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    if (!widget.scrollsUnder) return widget.child;
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (n) {
         if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
@@ -170,6 +181,8 @@ class _TopBars {
   }
 
   void _sendScrim() {
+    // Desktop has no native bar to dim, nor a channel to answer.
+    if (!NativeTabBar.supported) return;
     final covering = _covering!;
     _channel.invokeMethod<void>('scrim', {
       'color': covering.scrim.value?.toARGB32() ?? 0,
