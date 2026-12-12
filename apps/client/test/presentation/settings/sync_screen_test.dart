@@ -264,6 +264,44 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  syncTest('links to the privacy policy, terms and support', (tester) async {
+    final opened = <Uri>[];
+    await tester.pumpApp(
+      size: const Size(1280, 1800),
+      overrides: [
+        syncAccountProvider.overrideWith(() => FakeSync(signedIn: false)),
+        openBrowserProvider.overrideWithValue((uri) async => opened.add(uri)),
+      ],
+    );
+    await _tap(tester, find.text('Settings').first);
+    for (final label in [
+      'Privacy policy',
+      'Terms of service',
+      'Contact support',
+    ]) {
+      await _tap(tester, find.text(label));
+    }
+    expect(opened, [privacyPolicy, termsOfService, supportEmail]);
+
+    opened.clear();
+    await _tap(tester, find.text('Sync account'));
+    final screen = find.byType(SyncScreen);
+    expect(
+      find.descendant(
+        of: screen,
+        matching: find.textContaining('By signing in, you agree'),
+      ),
+      findsOneWidget,
+    );
+    for (final label in ['Terms of service', 'Privacy policy']) {
+      await _tap(
+        tester,
+        find.descendant(of: screen, matching: find.text(label)),
+      );
+    }
+    expect(opened, [termsOfService, privacyPolicy]);
+  });
+
   syncTest('signs in with a provider and shows the account', (tester) async {
     final fake = await _openSync(tester);
     expect(find.text('Sign in to your memuki.app account'), findsOneWidget);
