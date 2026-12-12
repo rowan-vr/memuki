@@ -73,7 +73,7 @@ jobs:
         run: |
           git rev-parse --quiet --verify "refs/tags/sync-v$VERSION" > /dev/null || {
             echo "::error::sync-v$VERSION is not a release"; exit 1; }
-          files=(compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge legal/privacy.html legal/terms.html)
+          files=(compose.yaml compose.edge.yaml compose.environment.yaml Caddyfile Caddyfile.edge legal/privacy.html legal/terms.html legal/support.html)
           mkdir files
           (cd services/sync-server/deploy && cp --parents "${files[@]}" ../../../files/)
           git archive "sync-v$VERSION" services/sync-server/deploy | tar -x --strip-components=3 -C files

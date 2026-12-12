@@ -77,4 +77,7 @@ abstract final class MemukiIcons {
   static const download = LucideIcons.download;
   static const otherDevice = LucideIcons.monitorSmartphone;
   static const storage = LucideIcons.hardDrive;
+  static const privacy = LucideIcons.shieldCheck;
+  static const terms = LucideIcons.scrollText;
+  static const support = LucideIcons.mail;
 }

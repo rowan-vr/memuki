@@ -214,6 +214,27 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                     ),
                   ),
               ],
+            // Self-hosted servers have their own operators and terms.
+            if (_methods != null &&
+                (_serverUri ?? defaultSyncServer) == defaultSyncServer) ...[
+              Text(l10n.syncAgreement, style: muted),
+              Wrap(
+                children: [
+                  QuietButton(
+                    label: l10n.settingsTerms,
+                    tone: QuietTone.neutral,
+                    onPressed: () =>
+                        ref.read(openBrowserProvider)(termsOfService),
+                  ),
+                  QuietButton(
+                    label: l10n.settingsPrivacy,
+                    tone: QuietTone.neutral,
+                    onPressed: () =>
+                        ref.read(openBrowserProvider)(privacyPolicy),
+                  ),
+                ],
+              ),
+            ],
             if (_busy && _methods != null)
               Row(
                 children: [
