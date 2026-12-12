@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memuki/l10n/generated/app_localizations.dart';
@@ -16,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../helpers/media_fakes.dart';
+import '../../helpers/phone.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -51,8 +53,8 @@ void main() {
         if (file != null) FakeFile(p.basename(file), const [], path: file),
       ], directory: directory);
 
-  Future<void> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(900, 900);
+  Future<void> pump(WidgetTester tester, {double width = 900}) async {
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     Widget action(
@@ -141,6 +143,51 @@ void main() {
     expect(find.text(p.basename(saved)), findsOneWidget);
     await tap(tester, 'Finish');
     expect(find.text('Backup saved'), findsNothing);
+  });
+
+  /// What Flutter asks the phone's own dialogs for.
+  List<MethodCall> nativeDialogs(WidgetTester tester) {
+    onPhone();
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('memuki/dialogs'),
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    return calls;
+  }
+
+  testWidgets('on a phone, the progress is a native alert, closed when done', (
+    tester,
+  ) async {
+    final calls = nativeDialogs(tester);
+    picks(directory: folder);
+    await pump(tester, width: 400);
+    await tap(tester, 'back up');
+    await waitFor(tester, find.text('Backup saved'));
+
+    final methods = calls.map((c) => c.method).toList();
+    expect(methods.first, 'progress');
+    expect(methods.last, 'dismiss');
+    expect(
+      (calls.first.arguments as Map)['title'],
+      'Backing up and checking the backup…',
+    );
+  });
+
+  testWidgets('on a phone, a failure closes the progress and says why', (
+    tester,
+  ) async {
+    final calls = nativeDialogs(tester);
+    final bad = File(p.join(temp.path, 'bad.$backupExtension'))
+      ..writeAsStringSync('nope');
+    picks(file: bad.path);
+    await pump(tester, width: 400);
+    await tap(tester, 'restore');
+    await waitFor(tester, find.text('Not a Memuki backup'));
+    expect(calls.map((c) => c.method), contains('dismiss'));
   });
 
   testWidgets('does nothing when no folder is picked', (tester) async {
