@@ -1,5 +1,7 @@
 package net.memuki.memuki
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,8 @@ class NativeTabs {
         val background: Color,
         val text: Color,
         val scrim: Color,
+        // How long the scrim takes to fade to [scrim], with Flutter's barrier.
+        val scrimMs: Int = 0,
     )
 
     private var tabs by mutableStateOf<Tabs?>(null)
@@ -77,6 +81,7 @@ class NativeTabs {
                     background = argb(call.argument<Number>("background")!!),
                     text = argb(call.argument<Number>("text")!!),
                     scrim = argb(call.argument<Number>("scrim")!!),
+                    scrimMs = call.argument<Int>("scrimMs")!!,
                 )
             } else null
             result.success(null)
@@ -100,8 +105,9 @@ class NativeTabs {
             return
         }
         val density = LocalDensity.current
+        val scrim by animateColorAsState(tabs.scrim, tween(tabs.scrimMs), label = "scrim")
         val base = if (tabs.dark) darkColorScheme() else lightColorScheme()
-        MaterialTheme(colorScheme = base.copy(primary = tabs.accent)) {
+        MaterialTheme(colorScheme = base.copy(primary = tabs.accent), typography = AppFonts.typography()) {
             Box(Modifier.onSizeChanged { report(it.height / density.density) }) {
                 NavigationBar(
                     containerColor = tabs.background,
@@ -137,10 +143,10 @@ class NativeTabs {
                     }
                 }
                 // A Flutter dialog is open: dim the bar and take its taps.
-                if (tabs.scrim.alpha > 0f) {
+                if (scrim.alpha > 0f) {
                     Box(
                         Modifier.matchParentSize()
-                            .background(tabs.scrim)
+                            .background(scrim)
                             .pointerInput(Unit) { detectTapGestures {} },
                     )
                 }

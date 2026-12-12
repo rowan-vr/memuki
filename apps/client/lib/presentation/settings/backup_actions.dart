@@ -9,7 +9,6 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/channel.dart';
-
 import '../../l10n/generated/app_localizations.dart';
 import '../../services/backup_service.dart';
 import '../../storage/providers.dart';
@@ -18,6 +17,7 @@ import '../components/icon_badge.dart';
 import '../components/icons.dart';
 import '../components/panel.dart';
 import '../components/pressable.dart';
+import '../shell/native_dialogs.dart';
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -145,6 +145,26 @@ Future<T?> _busy<T>(
   Future<T> Function(void Function(BackupProgress) progress) work,
 ) async {
   final l10n = AppLocalizations.of(context);
+  if (NativeDialogs.use(context)) {
+    NativeDialogs.progress(context, label, '');
+    try {
+      return await work((now) {
+        if (!context.mounted) return;
+        NativeDialogs.progress(
+          context,
+          label,
+          _step(l10n, now),
+          now.total > 0 ? now.done / now.total : null,
+        );
+      });
+    } on Object catch (error) {
+      NativeDialogs.dismiss();
+      if (context.mounted) await _failed(context, error);
+      return null;
+    } finally {
+      NativeDialogs.dismiss();
+    }
+  }
   // showDialog uses the root navigator, not the page's one in the shell.
   final navigator = Navigator.of(context, rootNavigator: true);
   final progress = ValueNotifier<BackupProgress?>(null);
@@ -199,21 +219,21 @@ Future<T?> _busy<T>(
     return result;
   } on Object catch (error) {
     navigator.pop();
-    if (context.mounted) {
-      await showDetails(
-        context,
-        title: l10n.backupFailed,
-        body: _Body([
-          switch (error) {
-            BackupException(:final message) => message,
-            _ => '$error'.split('\n').first,
-          },
-        ]),
-      );
-    }
+    if (context.mounted) await _failed(context, error);
     return null;
   }
 }
+
+Future<void> _failed(BuildContext context, Object error) => showDetails(
+  context,
+  title: AppLocalizations.of(context).backupFailed,
+  body: _Body([
+    switch (error) {
+      BackupException(:final message) => message,
+      _ => '$error'.split('\n').first,
+    },
+  ]),
+);
 
 /// Shows [path] in the system file manager. Failures are only logged: the
 /// path is on screen anyway.

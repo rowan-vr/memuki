@@ -197,21 +197,23 @@ void main() {
       expect(args['accent'], isA<int>());
     });
 
-    testWidgets("native's taps select, and its height pads the page", (
-      tester,
-    ) async {
-      _listen();
-      await pump(tester);
+    testWidgets(
+      "native's taps select, and its height is the page's bottom padding",
+      (tester) async {
+        _listen();
+        await pump(tester);
 
-      await _fromNative(tester, 'select', 1);
-      expect(selected, [1]);
+        await _fromNative(tester, 'select', 1);
+        expect(selected, [1]);
 
-      await _fromNative(tester, 'inset', 56.0);
-      expect(
-        tester.getSize(find.byKey(const Key('page'))).height,
-        tester.view.physicalSize.height / tester.view.devicePixelRatio - 56,
-      );
-    });
+        await _fromNative(tester, 'inset', 56.0);
+        // The page reaches under the bar, which is its bottom padding.
+        expect(
+          MediaQuery.paddingOf(tester.element(find.byKey(const Key('page')))),
+          isA<EdgeInsets>().having((p) => p.bottom, 'bottom', 56),
+        );
+      },
+    );
 
     testWidgets('hides while the keyboard is up', (tester) async {
       final calls = _listen();

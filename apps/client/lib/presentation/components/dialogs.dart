@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../settings/review_shortcuts.dart' show KeyChord;
+import '../shell/native_dialogs.dart';
 import '../theme/app_theme.dart';
 import '../theme/radii.dart';
 import '../theme/spacing.dart';
@@ -19,6 +20,18 @@ Future<bool> confirm(
   required String message,
   required String confirm,
 }) async {
+  if (NativeDialogs.use(context)) {
+    final (action, _) = await NativeDialogs.alert(
+      context,
+      title: title,
+      message: message,
+      actions: [
+        _cancel(context),
+        (label: confirm, style: AlertStyle.preferred, enabled: true),
+      ],
+    );
+    return action == 1;
+  }
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => _DialogFrame(
@@ -47,33 +60,66 @@ Future<bool?> confirmOr(
   required String alternative,
   bool alternativeDestructive = false,
   String? warning,
-}) => showDialog<bool>(
-  context: context,
-  builder: (context) => _DialogFrame(
-    title: title,
-    body: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          message,
-          style: context.type.body.copyWith(color: context.colors.textMuted),
+}) async {
+  if (NativeDialogs.use(context)) {
+    final (action, _) = await NativeDialogs.alert(
+      context,
+      title: title,
+      message: [message, ?warning].join('\n\n'),
+      actions: [
+        _cancel(context),
+        (
+          label: alternative,
+          style: alternativeDestructive
+              ? AlertStyle.destructive
+              : AlertStyle.normal,
+          enabled: true,
         ),
-        if (warning != null) ...[
-          const SizedBox(height: Spacing.md),
-          Text(
-            warning,
-            style: context.type.bodyStrong.copyWith(color: context.colors.text),
-          ),
-        ],
+        (label: confirm, style: AlertStyle.preferred, enabled: true),
       ],
+    );
+    return switch (action) {
+      1 => false,
+      2 => true,
+      _ => null,
+    };
+  }
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => _DialogFrame(
+      title: title,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message,
+            style: context.type.body.copyWith(color: context.colors.textMuted),
+          ),
+          if (warning != null) ...[
+            const SizedBox(height: Spacing.md),
+            Text(
+              warning,
+              style: context.type.bodyStrong.copyWith(
+                color: context.colors.text,
+              ),
+            ),
+          ],
+        ],
+      ),
+      confirm: confirm,
+      onConfirm: () => Navigator.of(context).pop(true),
+      alternative: alternative,
+      alternativeDestructive: alternativeDestructive,
+      onAlternative: () => Navigator.of(context).pop(false),
     ),
-    confirm: confirm,
-    onConfirm: () => Navigator.of(context).pop(true),
-    alternative: alternative,
-    alternativeDestructive: alternativeDestructive,
-    onAlternative: () => Navigator.of(context).pop(false),
-  ),
+  );
+}
+
+AlertAction _cancel(BuildContext context) => (
+  label: AppLocalizations.of(context).commonCancel,
+  style: AlertStyle.cancel,
+  enabled: true,
 );
 
 /// Asks for a name, such as of a new deck, in a field labelled [label] that
@@ -85,15 +131,29 @@ Future<String?> promptName(
   required String label,
   required String confirm,
   String initial = '',
-}) => showDialog<String>(
-  context: context,
-  builder: (context) => _NameDialog(
-    title: title,
-    label: label,
-    confirm: confirm,
-    initial: initial,
-  ),
-);
+}) async {
+  if (NativeDialogs.use(context)) {
+    final (action, name) = await NativeDialogs.alert(
+      context,
+      title: title,
+      field: (label, initial),
+      actions: [
+        _cancel(context),
+        (label: confirm, style: AlertStyle.preferred, enabled: true),
+      ],
+    );
+    return action == 1 && name.isNotEmpty ? name : null;
+  }
+  return showDialog<String>(
+    context: context,
+    builder: (context) => _NameDialog(
+      title: title,
+      label: label,
+      confirm: confirm,
+      initial: initial,
+    ),
+  );
+}
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog({
@@ -163,35 +223,52 @@ Future<Choice<T>?> choose<T>(
   BuildContext context, {
   required String title,
   required List<Choice<T>> choices,
-}) => showDialog<Choice<T>>(
-  context: context,
-  builder: (context) => _DialogFrame(
-    title: title,
-    body: Flexible(
-      child: SingleChildScrollView(
-        child: RowGroup(
-          children: [
-            for (final choice in choices)
-              Opacity(
-                opacity: choice.enabled ? 1 : 0.5,
-                child: ListRow(
-                  title: choice.label,
-                  subtitle: choice.detail,
-                  leading: choice.icon == null
-                      ? null
-                      : Icon(choice.icon, color: context.colors.textMuted),
-                  trailing: const SizedBox.shrink(),
-                  onTap: choice.enabled
-                      ? () => Navigator.of(context).pop(choice)
-                      : null,
+}) async {
+  if (NativeDialogs.use(context)) {
+    // shortcut: an action sheet has no second line, so iOS drops each
+    // choice's detail; give them a list of their own if one is needed.
+    final (action, _) = await NativeDialogs.alert(
+      context,
+      title: title,
+      sheet: true,
+      actions: [
+        for (final c in choices)
+          (label: c.label, style: AlertStyle.normal, enabled: c.enabled),
+        _cancel(context),
+      ],
+    );
+    return action != null && action < choices.length ? choices[action] : null;
+  }
+  return showDialog<Choice<T>>(
+    context: context,
+    builder: (context) => _DialogFrame(
+      title: title,
+      body: Flexible(
+        child: SingleChildScrollView(
+          child: RowGroup(
+            children: [
+              for (final choice in choices)
+                Opacity(
+                  opacity: choice.enabled ? 1 : 0.5,
+                  child: ListRow(
+                    title: choice.label,
+                    subtitle: choice.detail,
+                    leading: choice.icon == null
+                        ? null
+                        : Icon(choice.icon, color: context.colors.textMuted),
+                    trailing: const SizedBox.shrink(),
+                    onTap: choice.enabled
+                        ? () => Navigator.of(context).pop(choice)
+                        : null,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
-  ),
-);
+  );
+}
 
 /// A dialog with [title] over [body], and Cancel beside a button labelled
 /// [confirm] when there is one.

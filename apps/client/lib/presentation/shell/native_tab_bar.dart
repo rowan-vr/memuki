@@ -26,9 +26,14 @@ class CoveringPages extends NavigatorObserver {
 
   /// The barrier colour of the dialog on top, if one is.
   final scrim = ValueNotifier<Color?>(null);
+
+  /// How long the bars take to fade to [scrim]: the transition of the
+  /// route that changed it, so they keep step with its barrier.
+  Duration scrimDuration = Duration.zero;
   final _routes = <ModalRoute<dynamic>>[];
 
-  void _update() {
+  void _update([Duration duration = Duration.zero]) {
+    scrimDuration = duration;
     covered.value = _routes.whereType<PageRoute<dynamic>>().length > 1;
     scrim.value = switch (_routes.lastOrNull) {
       final PopupRoute<dynamic> r => r.barrierColor,
@@ -42,13 +47,15 @@ class CoveringPages extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (_onRoot(route)) _routes.add(route as ModalRoute);
-    _update();
+    _update(route is ModalRoute ? route.transitionDuration : Duration.zero);
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.remove(route);
-    _update();
+    _update(
+      route is ModalRoute ? route.reverseTransitionDuration : Duration.zero,
+    );
   }
 
   @override
@@ -78,8 +85,9 @@ final coveringPagesProvider = Provider(
 /// through the "memuki/tabs" channel.
 ///
 /// Flutter sends "show" with the tabs, the selected one, the app's colours
-/// and a scrim colour (0 for none), or "hide". Native sends "select" with a tab's index when one is
-/// tapped and "inset" with the bar's height, by which [child] is padded.
+/// and a scrim colour (0 for none) to fade to over "scrimMs", or "hide". Native sends "select" with a tab's index when one is
+/// tapped and "inset" with the bar's height, which [child] gets as its
+/// bottom padding.
 class NativeTabBar extends ConsumerStatefulWidget {
   const NativeTabBar({
     super.key,
@@ -161,6 +169,7 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
       'text': colors.textMuted.toARGB32(),
       // Over the bar, so it dims and can't be tapped with a dialog open.
       'scrim': _covering.scrim.value?.toARGB32() ?? 0,
+      'scrimMs': _covering.scrimDuration.inMilliseconds,
     };
     // Maps of lists don't compare by value, so compare their text.
     if (message.toString() == _sent.toString()) return;
@@ -172,14 +181,16 @@ class _NativeTabBarState extends ConsumerState<NativeTabBar> {
   Widget build(BuildContext context) {
     _keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     WidgetsBinding.instance.addPostFrameCallback((_) => _send());
-    // The bar covers the bottom system inset too, so drop it from the page.
-    return Padding(
-      padding: EdgeInsets.only(bottom: _inset),
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: _inset > 0,
-        child: widget.child,
+    if (_inset == 0) return widget.child;
+    // The bar is the page's bottom edge now, covering the system's inset:
+    // pages keep clear of it, or scroll under it (see pagePadding).
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(bottom: _inset),
+        viewPadding: media.viewPadding.copyWith(bottom: _inset),
       ),
+      child: widget.child,
     );
   }
 }

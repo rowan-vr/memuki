@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'presentation/routing/router.dart';
 import 'presentation/settings/appearance_settings.dart';
+import 'presentation/shell/native_top_bar.dart';
 import 'sync/sync_engine.dart';
 
 class MemukiApp extends ConsumerWidget {
@@ -25,6 +26,7 @@ class MemukiApp extends ConsumerWidget {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => NativeTopBarInset(child: child!),
     );
   }
 }

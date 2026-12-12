@@ -105,8 +105,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     return Screen(
       maxWidth: 1400,
       title: l10n.statsTitle,
+      scrollsUnderBars: true,
       body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
+        padding: pagePadding(context),
         children: [
           PageWidth(
             maxWidth: 1400,

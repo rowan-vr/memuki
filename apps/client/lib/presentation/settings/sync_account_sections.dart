@@ -1375,6 +1375,8 @@ class PullToSync extends ConsumerWidget {
     if (ref.watch(syncAccountProvider) == null) return child;
     return RefreshIndicator.adaptive(
       color: context.colors.accent.base,
+      // Below the phone's top bar when the page scrolls under it.
+      edgeOffset: MediaQuery.paddingOf(context).top,
       onRefresh: ref.read(syncEngineProvider.notifier).syncNow,
       child: child,
     );

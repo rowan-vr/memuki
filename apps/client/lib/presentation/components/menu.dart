@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shell/native_dialogs.dart';
 import '../theme/app_theme.dart';
 import '../theme/memuki_colors.dart';
 import '../theme/motion.dart';
@@ -17,6 +18,9 @@ import 'segmented_choice.dart';
 /// right-click does. It opens towards the room there is, and closes as a
 /// [Menu] does.
 void showMenuAt(BuildContext context, Offset position, List<MenuItem> items) {
+  if (NativeDialogs.use(context)) {
+    return NativeDialogs.menu(context, position & Size.zero, items);
+  }
   final overlay = Overlay.of(context);
   final scope = FocusScopeNode(debugLabel: 'Context menu');
   late final OverlayEntry entry;
@@ -115,6 +119,12 @@ class MenuItem {
 
   final _MenuItemKind _kind;
 
+  /// Whether this is a [MenuItem.separator].
+  bool get isSeparator => _kind == _MenuItemKind.separator;
+
+  /// Whether this is a [MenuItem.heading].
+  bool get isHeading => _kind == _MenuItemKind.heading;
+
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -167,6 +177,13 @@ class _MenuState extends State<Menu> {
 
   void _toggle() {
     final box = context.findRenderObject() as RenderBox?;
+    if (box != null && NativeDialogs.use(context)) {
+      return NativeDialogs.menu(
+        context,
+        box.localToGlobal(Offset.zero) & box.size,
+        widget.items,
+      );
+    }
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (box != null && overlay != null) {

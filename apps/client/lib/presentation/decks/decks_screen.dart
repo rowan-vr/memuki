@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -242,13 +241,17 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navDecks,
+      scrollsUnderBars: true,
       body: PullToSync(
         child: ListView(
           // Phones need the width for deck names.
-          padding: EdgeInsets.all(
-            WindowSize.of(context) == WindowSize.compact
-                ? Spacing.md
-                : Spacing.lg,
+          padding: pagePadding(
+            context,
+            EdgeInsets.all(
+              WindowSize.of(context) == WindowSize.compact
+                  ? Spacing.md
+                  : Spacing.lg,
+            ),
           ),
           children: [
             PageWidth(
@@ -624,40 +627,26 @@ class _DeckRow extends StatelessWidget {
                     ),
                   ),
           ),
-          // Phones open the actions by long-pressing the row instead.
-          if (!phone) ...[
-            const SizedBox(width: Spacing.xs),
-            Menu(
-              items: items,
-              builder: (context, toggle) => IconAction(
-                icon: MemukiIcons.more,
-                semanticLabel: l10n.decksDeckActions(deck.name),
-                onPressed: toggle,
-              ),
+          // Also on phones, where long-pressing the row opens them too.
+          const SizedBox(width: Spacing.xs),
+          Menu(
+            items: items,
+            builder: (context, toggle) => IconAction(
+              icon: MemukiIcons.more,
+              semanticLabel: l10n.decksDeckActions(deck.name),
+              onPressed: toggle,
             ),
-          ],
+          ),
         ],
       ),
     );
     if (!phone) return row;
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: l10n.decksDeckActions(deck.name)): () {
-          final box = context.findRenderObject()! as RenderBox;
-          showMenuAt(
-            context,
-            box.localToGlobal(box.size.centerRight(Offset.zero)),
-            items,
-          );
-        },
+    return GestureDetector(
+      onLongPressStart: (details) {
+        HapticFeedback.mediumImpact();
+        showMenuAt(context, details.globalPosition, items);
       },
-      child: GestureDetector(
-        onLongPressStart: (details) {
-          HapticFeedback.mediumImpact();
-          showMenuAt(context, details.globalPosition, items);
-        },
-        child: row,
-      ),
+      child: row,
     );
   }
 }

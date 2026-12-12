@@ -58,9 +58,9 @@ void main() {
       Screen(
         title: 'Decks',
         actions: [
-          IconAction(
+          ScreenAction(
             icon: MemukiIcons.add,
-            semanticLabel: 'Add deck',
+            label: 'Add deck',
             onPressed: () => added++,
           ),
         ],

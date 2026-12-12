@@ -32,6 +32,7 @@ import '../notes/note_editor_screen.dart';
 import '../notes/tag_editor.dart';
 import '../routing/router.dart';
 import '../shell/native_tab_bar.dart';
+import '../shell/native_top_bar.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
 import '../theme/memuki_colors.dart';
@@ -847,11 +848,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final titleBar = _TitleBar(onBack: _basic ? null : () => _setMode(true));
 
     // A workspace rather than a page: no app bar across the top. The title
-    // and back button head the sidebar, or the toolbar without one.
-    return Scaffold(
+    // and back button head the sidebar, or the toolbar without one; on a
+    // phone, the phone's own top bar.
+    final page = Scaffold(
       backgroundColor: context.colors.background,
       body: SafeArea(
-        bottom: false,
+        // On a phone, the tab bar is the bottom edge.
+        bottom: _phone,
         child: CallbackShortcuts(
           bindings: {
             SingleActivator(
@@ -974,7 +977,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           types,
                           tagTree,
                           loaded,
-                          title: !sidebar ? titleBar : null,
+                          title: !sidebar && !_phone ? titleBar : null,
                           columnsMenu: BrowseColumnsMenu(
                             columns: [
                               for (final c in columns)
@@ -1065,6 +1068,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           ),
         ),
       ),
+    );
+    if (!_phone) return page;
+    return NativeTopBar(
+      spec: TopBarSpec(
+        title: l10n.navBrowse,
+        onBack: _basic ? null : () => _setMode(true),
+      ),
+      child: page,
     );
   }
 

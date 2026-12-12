@@ -67,8 +67,9 @@ class SettingsScreen extends ConsumerWidget {
     return Screen(
       maxWidth: PageWidth.standard,
       title: l10n.navSettings,
+      scrollsUnderBars: true,
       body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
+        padding: pagePadding(context),
         children: [
           PageWidth(
             maxWidth: PageWidth.standard,

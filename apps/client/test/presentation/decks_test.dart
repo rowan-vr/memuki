@@ -285,30 +285,57 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Deck: Vocab')), findsOneWidget);
   });
 
-  decksTest('on a phone, a long press opens the actions', (tester) async {
-    onPhone();
-    await seed(tester, [deck('Vocab')]);
-    await tester.pumpApp(
-      size: const Size(400, 800),
-      database: db,
-      preferences: prefs,
-    );
-    await settle(tester);
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'memuki/tabs',
-      const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('select', 1),
-      ),
-      (_) {},
-    );
-    await settle(tester);
-    expect(find.bySemanticsLabel('Actions for Vocab'), findsNothing);
+  decksTest(
+    'on a phone, the menu button and a long press open native actions',
+    (tester) async {
+      onPhone();
+      // The platform's menu and alert: this one renames to "Words".
+      final native = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('memuki/dialogs'),
+        (call) async {
+          native.add(call);
+          return call.method == 'alert' ? {'action': 1, 'text': 'Words'} : null;
+        },
+      );
+      await seed(tester, [deck('Vocab')]);
+      await tester.pumpApp(
+        size: const Size(400, 800),
+        database: db,
+        preferences: prefs,
+      );
+      await settle(tester);
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'memuki/tabs',
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('select', 1),
+        ),
+        (_) {},
+      );
+      await settle(tester);
 
-    await tester.longPress(find.text('Vocab'));
-    await settle(tester);
-    expect(find.text('Rename'), findsOneWidget);
-    await tap(tester, find.text('Rename'));
-    await name(tester, 'Words', 'Save');
-    expect((await decks(tester)).single.name, 'Words');
-  });
+      await tester.longPress(find.text('Vocab'));
+      await settle(tester);
+      await tap(tester, find.bySemanticsLabel('Actions for Vocab'));
+      final menus = native.where((c) => c.method == 'menu').toList();
+      expect(menus, hasLength(2));
+      // No Flutter menu.
+      expect(find.text('Rename'), findsNothing);
+
+      final menu = (menus.last.arguments as Map).cast<String, Object?>();
+      final rename = (menu['items']! as List)
+          .cast<Map<Object?, Object?>>()
+          .firstWhere((e) => e['label'] == 'Rename');
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'memuki/dialogs',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('picked', [menu['token'], rename['id']]),
+        ),
+        (_) {},
+      );
+      await settle(tester);
+      expect(native.last.method, 'alert');
+      expect((await decks(tester)).single.name, 'Words');
+    },
+  );
 }

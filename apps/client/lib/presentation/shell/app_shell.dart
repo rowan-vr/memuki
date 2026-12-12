@@ -82,7 +82,11 @@ class AppShell extends ConsumerWidget {
                   left: 0,
                   right: 0,
                   bottom: Spacing.sm,
-                  child: Center(child: SyncProgressPill()),
+                  // Above the tab bar, which is the page's bottom padding.
+                  child: SafeArea(
+                    top: false,
+                    child: Center(child: SyncProgressPill()),
+                  ),
                 ),
               ],
             ),

@@ -199,13 +199,14 @@ class _NoteTypeEditorScreenState extends ConsumerState<NoteTypeEditorScreen> {
         maxWidth: PageWidth.standard,
         title: _saved!.name,
         actions: [
-          IconAction(
+          ScreenAction(
             icon: MemukiIcons.delete,
-            semanticLabel: l10n.noteTypeDelete,
+            label: l10n.noteTypeDelete,
             onPressed: _busy ? null : _delete,
           ),
-          Button(
+          ScreenAction(
             label: l10n.commonSave,
+            prominent: true,
             onPressed: _dirty && problems.isEmpty && !_busy ? _save : null,
           ),
         ],
